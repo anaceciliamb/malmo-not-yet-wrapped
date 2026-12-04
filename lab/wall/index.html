@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The wall · lab</title>
+<meta name="theme-color" content="#0b0b0c">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/base.css">
+<style>
+  :root{--bg:#0b0b0c}
+  #aurora{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.55}
+  #scroll{position:fixed;inset:0;z-index:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+    padding:calc(env(safe-area-inset-top,0px) + 18px) var(--gutter) 18px;background:linear-gradient(var(--bg) 40%,rgba(11,11,12,0))}
+  header h1{font:800 clamp(40px,9vw,88px)/.86 var(--font-display);font-stretch:75%;letter-spacing:-.035em;margin:0}
+  header .meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:400 11px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-align:right}
+  #sound{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);
+    font:400 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+  #sound svg{width:14px;height:14px;fill:currentColor} #sound[aria-pressed="false"] .w{display:none} #sound[aria-pressed="true"] .m{display:none}
+  #tip{margin:0;padding:0 var(--gutter) 12px;font:italic 400 20px/1.1 var(--font-serif);color:var(--mute);position:relative;z-index:4}
+
+  #grid{display:flex;gap:10px;padding:8px var(--gutter) 160px;align-items:flex-start}
+  #grid[aria-busy="true"]{min-height:60vh}
+  .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;will-change:transform}
+  .card{position:relative;aspect-ratio:4/5;perspective:1200px;cursor:pointer;outline:none;border-radius:6px;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+  .flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.35,.4,1)}
+  .card.is-flipped .flip{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:6px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#141416}
+  .face img,.face canvas{display:block;width:100%;height:100%;object-fit:cover}
+  .back{transform:rotateY(180deg);background:var(--c)}
+  .card{transition:transform .35s cubic-bezier(.2,.9,.3,1.2),filter .35s}
+  .card .front{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+  .card:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
+  @media (hover:hover) and (pointer:fine){.card:hover{transform:translateY(-4px) scale(1.02);z-index:2}}
+  .card.is-held{transform:scale(.97)}
+  .card.is-playing .face{box-shadow:0 0 0 2px var(--c),0 0 28px -4px var(--c)}
+  .card.is-new .face{animation:glow 1.4s ease-out}
+  @keyframes glow{0%{box-shadow:0 0 0 3px var(--c),0 0 80px 10px var(--c)}100%{box-shadow:0 0 0 0 var(--c),0 0 0 0 transparent}}
+  /* now playing chip */
+  .np{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:flex-end;gap:2px;padding:7px 9px;border-radius:999px;
+    background:rgba(11,11,12,.86);color:var(--ink);font:400 10px/1 var(--font-mono);letter-spacing:.06em;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
+  .np span{margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .np i{width:3px;height:10px;background:var(--c);transform-origin:50% 100%;animation:eq .9s ease-in-out infinite}
+  .np i:nth-child(2){animation-delay:-.3s}.np i:nth-child(3){animation-delay:-.6s}
+  .card.is-loading .np i{animation:none;transform:scaleY(.3)}
+  @keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+  .card.is-playing:not(.is-flipped) .np{opacity:1;transform:none}
+  .rm{position:absolute;right:8px;top:8px;padding:6px 10px;border-radius:999px;background:rgba(11,11,12,.8);color:var(--ink);font:400 10px var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+
+  #add{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:6;transform:translateX(-50%);
+    display:inline-flex;align-items:center;gap:10px;padding:16px 26px;border-radius:999px;background:var(--ink);color:#0b0b0c;
+    font:800 20px/1 var(--font-display);font-stretch:85%;letter-spacing:-.01em;box-shadow:0 10px 40px -10px rgba(0,0,0,.8),0 0 0 6px rgba(11,11,12,.5);transition:transform .2s}
+  #add:active{transform:translateX(-50%) scale(.96)} #add:disabled{opacity:.7}
+  #add svg{width:16px;height:16px;fill:currentColor}
+  .fade{position:fixed;left:0;right:0;bottom:0;height:140px;z-index:2;pointer-events:none;background:linear-gradient(rgba(11,11,12,0),var(--bg))}
+  #reset{display:block;margin:-120px auto 140px;position:relative;z-index:3;padding:8px 12px;color:var(--mute);font:400 10px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;text-decoration:underline}
+  @media (max-width:560px){#grid{gap:8px}.col{gap:8px}header{padding-bottom:12px}#tip{font-size:18px}}
+  @media (prefers-reduced-motion:reduce){.flip{transition:transform .01s}.card,.np{transition:none}.np i{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="aurora" aria-hidden="true"></canvas>
+<div id="scroll">
+  <header>
+    <h1 id="title"></h1>
+    <div class="meta">
+      <span id="count"></span>
+      <button id="sound" type="button" aria-pressed="false"><svg class="w" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="m" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm18.6 0-1.4-1.4L17.6 10.2 15 7.6 13.6 9l2.6 2.6-2.6 2.6 1.4 1.4 2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6z"/></svg><span>Sound off</span></button>
+    </div>
+  </header>
+  <p id="tip"></p>
+  <main id="grid"></main>
+  <button id="reset" type="button"></button>
+</div>
+<div class="fade" aria-hidden="true"></div>
+<button id="add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg><span></span></button>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
