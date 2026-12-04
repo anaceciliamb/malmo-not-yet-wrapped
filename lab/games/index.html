@@ -14,7 +14,8 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js",
+  "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
 } }
 </script>
 <style>
@@ -78,6 +79,8 @@
     { id: 'bugle', ch: '16:00', name: 'Bugle at four', chapter: 'office', how: 'Hold to fill your lungs, let go as the clock hits 16:00.' },
     { id: 'clockout', ch: '16:00', name: 'Clock out', chapter: 'office', how: 'Drag the minute hand to 16:00. It resists. When it lands, every laptop shuts.' },
     { id: 'cork', ch: '16:00', name: 'Pop the cork', chapter: 'office', how: 'Shake the bottle by dragging, then flick up. The cork lands somewhere in the office.' },
+    { id: 'stack', ch: '18:00', name: 'Dumpling tower', chapter: 'sajja', how: 'Chopsticks swing a chrome dumpling over the turning plate. Tap to drop. Ten high, or it topples.' },
+    { id: 'flick', ch: '18:00', name: 'Dumpling pong', chapter: 'sajja', how: 'Flick dumplings down the table into the bowl, the cup, or a colleague’s wine. Six throws.' },
     { id: 'noodles', ch: '18:00', name: 'Play with your food', chapter: 'sajja', how: 'Tip the bowl. Push the noodles into a drawing, pour sauce, drop shrimps with chopsticks.' },
     { id: 'drizzle', ch: '18:00', name: 'Spin & drizzle', chapter: 'sajja', how: 'Hold to drizzle sauce on a turning plate, flick to spin, then place the dumplings. The plate is yours.' },
     { id: 'dumpling', ch: '18:00', name: 'Make a dumpling', chapter: 'sajja', how: 'Roll, drop the filling, pinch the pleats, steam. Four gestures.' },
@@ -159,7 +162,7 @@
       grp.innerHTML = `<em>${chap === 'office' ? '16:00 Office' : '18:00 Såjja'}</em>`;
       GAMES.filter((g) => g.chapter === chap).forEach((g, i) => {
         const b = document.createElement('button'); b.className = 'tab'; b.role = 'tab'; b.dataset.id = g.id;
-        b.innerHTML = `<span>${'abcdef'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
+        b.innerHTML = `<span>${'abcdefghijkl'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
       });
       tabs.appendChild(grp);
     });
