@@ -1,0 +1,134 @@
+/* ===== 02 · Dinner @ Såjja ===== */
+.chapter--sajja .sj-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+.chapter--sajja.sj-front .sj-canvas{z-index:3}
+.chapter--sajja .sj-ln{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+.chapter--sajja .sj-ln>span,.chapter--sajja .sj-ln>em{display:inline-block}
+.chapter--sajja .sj-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ghost serif headline behind the 3D */
+.chapter--sajja .sj-ghost{position:absolute;left:-10%;right:-10%;top:50%;margin-top:-.5em;line-height:1;text-align:center;
+  white-space:nowrap;color:var(--ink);opacity:.07;pointer-events:none;font-size:30vw;will-change:transform}
+.chapter--sajja .sj-ghost span{display:inline-block}
+.chapter--sajja .sj-ghost.in span{animation:sjGhost 1.6s var(--ease-out) both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes sjGhost{from{opacity:0;transform:translateY(30%) skewX(-12deg);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+
+/* 0 · title */
+.chapter--sajja .sj-kick{display:flex;align-items:center;gap:10px;color:var(--b)}
+.chapter--sajja .sj-kick span{display:inline-block}
+.chapter--sajja .sj-dot{width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 12px var(--a)}
+.chapter--sajja .sj-goo{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chapter--sajja .sj-tt{font-family:var(--font-display);font-weight:800;font-variation-settings:"wdth" 75,"opsz" 96;letter-spacing:-.04em}
+.chapter--sajja .sj-tt18{font-family:var(--font-serif);font-style:italic;font-weight:400;letter-spacing:-.02em}
+.chapter--sajja .sj-tfill text{fill:var(--ink)}
+.chapter--sajja .sj-tfill .sj-tt18{fill:var(--b)}
+.chapter--sajja .sj-tghost text{fill:none;stroke:var(--ink);stroke-width:1.2;opacity:.28}
+.chapter--sajja .sj-tghost .sj-tt18{stroke:var(--b)}
+.chapter--sajja .sj-tfill,.chapter--sajja .sj-tghost{transform-box:fill-box;transform-origin:0 100%}
+.chapter--sajja .sj-colblobs{opacity:.9}
+.chapter--sajja .sj-venue{position:absolute;left:var(--gutter);right:var(--gutter);bottom:calc(var(--safe-b) + 64px);
+  font-size:clamp(30px,4.4vw,62px);line-height:1;display:flex;flex-wrap:wrap;gap:0 .3em}
+.chapter--sajja .sj-venue em{color:var(--d)}
+
+/* 1 · stat */
+.chapter--sajja .sj-s1{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;padding-bottom:20vh}
+.chapter--sajja .sj-k1{color:var(--b);display:flex;flex-wrap:wrap;gap:0 .6em;margin-bottom:1vh}
+.chapter--sajja .sj-num{font-size:min(60vw,54vh);line-height:.8;color:var(--b);font-variation-settings:"wdth" 75,"opsz" 96;
+  letter-spacing:-.07em;transform-origin:10% 80%;text-shadow:0 0 60px rgba(255,120,40,.35);font-variant-numeric:tabular-nums}
+.chapter--sajja .sj-num.done{color:var(--ink)}
+.chapter--sajja .sj-s1-copy{margin-top:2.4vh;max-width:30ch}
+.chapter--sajja .sj-line{font-weight:700;font-variation-settings:"wdth" 85;font-size:clamp(22px,3vw,40px);line-height:1.02;letter-spacing:-.025em}
+.chapter--sajja .sj-sub{font-size:clamp(20px,2.4vw,32px);color:var(--d);margin-top:.5em;line-height:1.05}
+@media (min-aspect-ratio:4/5){
+  .chapter--sajja .sj-s1{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-content:center;column-gap:4vw;padding-bottom:22vh}
+  .chapter--sajja .sj-k1{grid-column:1/-1}
+  .chapter--sajja .sj-s1-copy{align-self:end;margin:0 0 4vh;max-width:none}
+  .chapter--sajja .sj-s1-copy .sj-ln{white-space:nowrap}
+}
+@media (max-aspect-ratio:4/5){
+  .chapter--sajja .sj-s1{justify-content:flex-start;padding-top:4vh}
+  .chapter--sajja .sj-num{font-size:min(68vw,40vh)}
+}
+
+/* 2 · chopsticks toy */
+.chapter--sajja [data-slide="chopsticks"]{touch-action:none}
+@media (hover:hover){.chapter--sajja [data-slide="chopsticks"]{cursor:none}}
+.chapter--sajja .sj-s2{position:relative;height:100%}
+.chapter--sajja .sj-head{position:absolute;left:0;top:0}
+.chapter--sajja .sj-head .t-kicker{color:var(--c)}
+.chapter--sajja .sj-head h2{font-size:clamp(54px,9vw,140px);margin-top:.15em}
+.chapter--sajja .sj-cue{display:flex;align-items:center;gap:10px;margin-top:18px;color:var(--mute);transition:opacity .6s}
+.chapter--sajja .sj-cue i{width:10px;height:10px;border-radius:50%;background:var(--c);position:relative}
+.chapter--sajja .sj-cue i::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid var(--c);animation:sjPing 1.6s var(--ease-out) infinite}
+.chapter--sajja .sj-cue.used{opacity:.35}
+@keyframes sjPing{from{transform:scale(.4);opacity:1}to{transform:scale(2.2);opacity:0}}
+.chapter--sajja .sj-count{position:absolute;right:0;top:0;font-size:clamp(64px,12vw,170px);color:var(--b);font-variant-numeric:tabular-nums;transform-origin:100% 0}
+.chapter--sajja .sj-count .of{opacity:.35}
+.chapter--sajja .sj-result{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.chapter--sajja .sj-result.show{opacity:1}
+.chapter--sajja .sj-res-a{font-size:clamp(44px,8vw,128px);line-height:.92;text-shadow:0 4px 40px rgba(18,4,6,.8)}
+.chapter--sajja .sj-res-b{margin-top:16px;color:var(--b)}
+.chapter--sajja .sj-result.show .sj-res-a{animation:sjPop 1s var(--ease-back) both}
+.chapter--sajja .sj-result.show .sj-res-b{animation:sjPop .9s .25s var(--ease-out) both}
+@keyframes sjPop{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}
+.chapter--sajja.sj-won .sj-head,.chapter--sajja.sj-won .sj-cue{opacity:.25;transition:opacity .6s}
+@media (max-aspect-ratio:4/5){
+  .chapter--sajja .sj-count{font-size:clamp(52px,15vw,110px);top:1.4em}
+  .chapter--sajja .sj-head h2{font-size:clamp(52px,15vw,110px)}
+}
+
+/* 3 · top 5 */
+.chapter--sajja .sj-s3{height:100%;display:flex;flex-direction:column;justify-content:center;max-width:min(820px,56vw)}
+.chapter--sajja .sj-k3{color:var(--c);margin-bottom:2vh}
+.chapter--sajja .sj-list{list-style:none;border-top:1px solid rgba(246,241,234,.2)}
+.chapter--sajja .sj-list li{display:grid;grid-template-columns:1.5em 1fr auto;align-items:center;gap:0 .6em;padding:.5em 0;
+  border-bottom:1px solid rgba(246,241,234,.2);font-size:clamp(20px,3vw,44px);color:var(--d);transition:color .5s,padding .6s var(--ease-out)}
+.chapter--sajja .sj-list .n{font-family:var(--font-mono);font-size:.42em;opacity:.8;align-self:center}
+.chapter--sajja .sj-list .nm{display:flex;flex-direction:column;min-width:0}
+.chapter--sajja .sj-list .name{font-weight:800;font-variation-settings:"wdth" 78,"opsz" 96;letter-spacing:-.035em;line-height:.95;
+  transition:font-size .65s var(--ease-out);font-size:1em}
+.chapter--sajja .sj-list li{cursor:pointer}
+.chapter--sajja .sj-list .more{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .65s var(--ease-out),opacity .45s var(--ease-out),margin .65s var(--ease-out)}
+.chapter--sajja .sj-list .more-in{overflow:hidden;min-height:0;display:flex;flex-direction:column;gap:.35em}
+.chapter--sajja .sj-list .sub{font-family:var(--font-mono);font-size:max(11px,.3em);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.chapter--sajja .sj-list .hint{font-family:var(--font-mono);font-size:max(10px,.24em);letter-spacing:.08em;color:var(--c);opacity:.85}
+.chapter--sajja .sj-list.tapped .hint{display:none}
+.chapter--sajja .sj-list li:not(.on):hover .name{opacity:.8}
+.chapter--sajja .sj-list .arr{width:0;height:0;border-left:.34em solid currentColor;border-top:.22em solid transparent;border-bottom:.22em solid transparent;opacity:.9}
+.chapter--sajja .sj-list .eq{display:none;gap:3px;align-items:flex-end;height:.6em}
+.chapter--sajja .sj-list .eq i{width:4px;background:var(--ink);border-radius:1px;height:40%;animation:sjEq .9s ease-in-out infinite alternate}
+.chapter--sajja .sj-list .eq i:nth-child(2){animation-delay:-.3s}.chapter--sajja .sj-list .eq i:nth-child(3){animation-delay:-.6s}
+@keyframes sjEq{from{height:20%}to{height:100%}}
+.chapter--sajja .sj-list li.on{color:var(--ink);padding:.7em 0}
+.chapter--sajja .sj-list li.on .name{font-size:1.28em}
+.chapter--sajja .sj-list li.on .more{grid-template-rows:1fr;opacity:1;margin-top:.5em}
+.chapter--sajja .sj-list li.on .arr{display:none}
+.chapter--sajja .sj-list li.on .eq{display:flex}
+.chapter--sajja .sj-list li.on .n{color:var(--a);opacity:1}
+@media (max-aspect-ratio:4/5){
+  .chapter--sajja .sj-s3{max-width:none;justify-content:flex-start;padding-top:1vh}
+  .chapter--sajja .sj-list li{font-size:clamp(19px,6vw,30px);padding:.42em 0}
+  .chapter--sajja .sj-list li.on{padding:.55em 0}
+}
+
+/* 4 · later */
+.chapter--sajja .sj-s4{position:relative;height:100%}
+.chapter--sajja .sj-k4{color:var(--d)}
+.chapter--sajja .sj-later{font-size:clamp(84px,13vw,210px);line-height:.9;margin-top:.1em;
+  background:linear-gradient(100deg,var(--ink) 30%,#ff8ab3 60%,#3df2ff 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chapter--sajja .sj-s4-foot{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.chapter--sajja .sj-next{color:#3df2ff}
+.chapter--sajja .sj-next b{display:inline-block;animation:sjNudge 1.2s var(--ease-io) infinite alternate}
+@keyframes sjNudge{to{transform:translateX(6px)}}
+
+@media (prefers-reduced-motion:reduce){
+  .chapter--sajja .sj-ghost.in span,.chapter--sajja .sj-cue i::after,.chapter--sajja .sj-list .eq i,.chapter--sajja .sj-next b{animation:none}
+}
+
+/* top-5 "Next" button (appears after the first tap) */
+.chapter--sajja .sj-nextbtn{align-self:flex-start;margin-top:2.4vh;padding:12px 18px;border-radius:999px;border:1px solid rgba(246,241,234,.35);
+  color:var(--ink);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s var(--ease-out),transform .5s var(--ease-out),background .3s}
+.chapter--sajja .sj-nextbtn.show{opacity:1;transform:none;pointer-events:auto}
+.chapter--sajja .sj-nextbtn:hover{background:rgba(246,241,234,.1)}
+.chapter--sajja .sj-nextbtn b{display:inline-block;margin-left:.3em;transition:transform .3s var(--ease-out)}
+.chapter--sajja .sj-nextbtn:hover b{transform:translateX(4px)}
+@media (prefers-reduced-motion:reduce){.chapter--sajja .sj-list .more,.chapter--sajja .sj-list .name{transition:none}}

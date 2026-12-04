@@ -1,0 +1,147 @@
+/* ===== Chapter 01 · Pre-drinks @ the Office ===== */
+.chapter--office{--lime:#c8ff3d;--gold:#ffc93d;--ice:#3df2ff;--tang:#ff7a3d}
+.chapter--office .chapter-layer canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chapter--office .slide{display:flex;flex-direction:column}
+.chapter--office .oc-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.chapter--office .oc-k b{color:var(--lime);font-weight:700}
+
+/* reveal primitives */
+.chapter--office .rv{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease-out) var(--d,0s),transform 1.1s var(--ease-out) var(--d,0s)}
+.chapter--office .is-in .rv{opacity:1;transform:none}
+.chapter--office .ln{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+.chapter--office .ln>span{display:inline-block;transform:translateY(110%) rotate(4deg);transform-origin:0 100%;transition:transform 1.1s var(--ease-out) var(--d,0s)}
+.chapter--office .is-in .ln>span{transform:none}
+
+/* ---------- 0 · title ---------- */
+.chapter--office .oc-title{justify-content:space-between}
+.chapter--office .oc-clock{display:flex;align-items:flex-start;font-weight:800;color:var(--lime);
+  font-size:min(37vw,40vh);line-height:1;letter-spacing:-.05em;font-variation-settings:"wdth" 75,"opsz" 96;
+  margin-left:-.04em;margin-top:.04em;filter:drop-shadow(0 0 40px rgba(200,255,61,.18))}
+.chapter--office .oc-reel{height:.84em;overflow:hidden;position:relative;letter-spacing:0;margin-right:-.035em}
+.chapter--office .oc-strip{display:flex;flex-direction:column;transition:transform 1.15s cubic-bezier(.3,1.25,.5,1) var(--d,0s)}
+.chapter--office .oc-strip>i{font-style:normal;display:block;height:.84em;line-height:.84em;text-align:center}
+.chapter--office .oc-colon{height:.84em;line-height:.84em;margin:0 .01em 0 -.01em;animation:oc-blink 1s steps(1) infinite}
+@keyframes oc-blink{50%{opacity:.15}}
+.chapter--office .oc-strip.spin{filter:blur(0)}
+.chapter--office .is-in .oc-strip{transform:translateY(calc(var(--n) * -.84em))}
+.chapter--office .oc-title .oc-k{margin-bottom:10px}
+
+.chapter--office .oc-band{position:absolute;left:0;right:0;top:54%;transform:rotate(-7deg);transform-origin:50% 50%;pointer-events:none}
+.chapter--office .oc-track{display:flex;gap:.22em;white-space:nowrap;font-weight:800;text-transform:uppercase;
+  font-size:min(21vw,25vh);line-height:.8;letter-spacing:-.04em;font-variation-settings:"wdth" 75;will-change:transform}
+.chapter--office .oc-track>span{display:block}
+.chapter--office .oc-track .ghost{color:transparent;-webkit-text-stroke:2px rgba(246,241,234,.35)}
+.chapter--office .oc-track .hero{color:var(--ink);text-shadow:0 .04em 0 rgba(0,0,0,.25)}
+.chapter--office .oc-venue{align-self:flex-end;text-align:right;font-family:var(--font-serif);font-style:italic;
+  font-size:clamp(40px,7vw,112px);line-height:.9;letter-spacing:-.02em}
+.chapter--office .oc-venue small{display:block;font-family:var(--font-mono);font-style:normal;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-top:12px}
+
+/* ---------- 1 · 0 meetings ---------- */
+.chapter--office .oc-meet{justify-content:center}
+.chapter--office .oc-meet .wrap{max-width:min(620px,52vw)}
+.chapter--office .oc-zero{font-weight:800;color:var(--lime);font-size:min(46vw,58vh);line-height:.78;letter-spacing:-.06em;
+  font-variation-settings:"wdth" 75,"opsz" 96;margin:.04em 0 0 -.05em;display:inline-block;transform-origin:30% 80%}
+.chapter--office .oc-zero.land{animation:oc-land .9s var(--ease-back)}
+@keyframes oc-land{0%{transform:scale(.6) rotate(-8deg)}60%{transform:scale(1.08) rotate(2deg)}100%{transform:none}}
+.chapter--office .oc-meet h3{font-weight:800;font-size:clamp(44px,7.2vw,108px);line-height:.86;letter-spacing:-.045em;font-variation-settings:"wdth" 80;margin-top:.08em}
+.chapter--office .oc-meet p{font-family:var(--font-serif);font-style:italic;font-size:clamp(22px,2.4vw,34px);line-height:1.05;margin-top:18px;color:var(--gold);max-width:16em}
+.chapter--office .oc-meet .oc-k{margin-top:20px}
+
+/* ---------- 2 · pop ---------- */
+.chapter--office .oc-pop{justify-content:space-between}
+.chapter--office .oc-pop h2{font-weight:800;font-size:clamp(48px,8vw,124px);line-height:.84;letter-spacing:-.045em;font-variation-settings:"wdth" 78;margin-top:10px}
+.chapter--office .oc-pop h2 em{font-family:var(--font-serif);font-weight:400;font-style:italic;letter-spacing:-.02em;color:var(--gold)}
+.chapter--office .oc-hit{position:absolute;top:22%;bottom:12%;width:min(46vw,380px);left:50%;transform:translateX(-50%);cursor:grab;touch-action:none;z-index:2}
+.chapter--office .oc-hit:active{cursor:grabbing}
+.chapter--office .oc-cue{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .4s}
+.chapter--office .oc-cue i{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;border:1.5px solid var(--lime);animation:oc-ping 1.6s var(--ease-out) infinite}
+.chapter--office .oc-cue i:nth-child(2){animation-delay:.5s}
+.chapter--office .oc-cue>span{position:absolute;left:46px;top:-8px;white-space:nowrap;font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--lime)}
+.chapter--office .oc-cue>span::before{content:"";display:inline-block;width:22px;height:1px;background:var(--lime);vertical-align:middle;margin-right:8px}
+@keyframes oc-ping{0%{transform:scale(.35);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.chapter--office .is-popped .oc-cue{opacity:0}
+.chapter--office .oc-boom{position:absolute;left:0;right:0;top:40%;text-align:center;pointer-events:none;font-weight:800;color:var(--gold);
+  font-size:min(42vw,44vh);line-height:.8;letter-spacing:-.06em;font-variation-settings:"wdth" 75;opacity:0;transform:scale(.3) rotate(-14deg)}
+.chapter--office .is-popped .oc-boom{animation:oc-boom 1.9s var(--ease-out) forwards}
+@keyframes oc-boom{0%{opacity:0;transform:scale(.3) rotate(-14deg);filter:blur(0)}14%{opacity:1;transform:scale(1.12) rotate(-6deg)}30%{transform:scale(1) rotate(-8deg)}
+  80%{opacity:1;transform:scale(1.04) rotate(-8deg);filter:blur(0)}100%{opacity:0;transform:scale(1.5) rotate(-8deg);filter:blur(12px)}}
+.chapter--office .oc-after{font-family:var(--font-serif);font-style:italic;font-size:clamp(28px,3.6vw,54px);line-height:1;max-width:12em;opacity:0;transform:translateY(20px);transition:opacity .8s var(--ease-out) .5s,transform 1s var(--ease-out) .5s}
+.chapter--office .oc-after b{font-family:var(--font-display);font-style:normal;font-weight:800;color:var(--lime);font-variation-settings:"wdth" 80;letter-spacing:-.03em}
+.chapter--office .is-popped .oc-after{opacity:1;transform:none}
+.chapter--office .oc-pop .oc-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+
+/* ---------- 3 · top 5 ---------- */
+.chapter--office .oc-top{justify-content:center}
+.chapter--office .oc-top .wrap{width:min(640px,100%)}
+.chapter--office .oc-top h2{font-weight:800;color:var(--gold);font-size:clamp(26px,3vw,40px);line-height:.95;letter-spacing:-.03em;font-variation-settings:"wdth" 85;margin:10px 0 18px}
+.chapter--office .oc-top h2 em{font-family:var(--font-serif);font-weight:400;color:var(--ink)}
+.chapter--office .oc-list{list-style:none;border-top:1.5px solid rgba(200,255,61,.5)}
+.chapter--office .oc-list li{display:grid;grid-template-columns:1.6em 1fr 24px;align-items:center;column-gap:10px;padding:14px 0;border-bottom:1.5px solid rgba(200,255,61,.5);
+  font-weight:800;font-size:clamp(22px,2.7vw,36px);letter-spacing:-.035em;line-height:.95;font-variation-settings:"wdth" 82;color:var(--lime);cursor:pointer;outline:none;
+  opacity:0;transform:translateX(-40px);
+  transition:opacity .7s var(--ease-out) var(--d),transform 1s var(--ease-out) var(--d),font-size .75s var(--ease-out),padding .75s var(--ease-out),color .5s var(--ease-out)}
+.chapter--office .is-in .oc-list li{opacity:1;transform:none}
+.chapter--office .oc-list li:nth-child(even){color:var(--gold)}
+.chapter--office .oc-list li.open{color:var(--ink);font-size:clamp(32px,4.4vw,60px);padding:22px 0 20px}
+.chapter--office .oc-list li:not(.open) br{display:none}
+.chapter--office .oc-list li:hover:not(.open) .ttl,.chapter--office .oc-list li:focus-visible .ttl{opacity:.75}
+.chapter--office .oc-list li .n{font-family:var(--font-mono);font-weight:400;font-size:13px;letter-spacing:0;color:var(--ink);opacity:.8;align-self:center}
+.chapter--office .oc-list .tx{display:block;min-width:0}
+.chapter--office .oc-list .sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .75s var(--ease-out)}
+.chapter--office .oc-list .sub>span{overflow:hidden;min-height:0}
+.chapter--office .oc-list li.open .sub{grid-template-rows:1fr}
+.chapter--office .oc-list .sub small{display:block;font-family:var(--font-mono);font-weight:400;font-size:11px;line-height:1.3;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding-top:10px}
+.chapter--office .oc-list .hint{display:block;font-family:var(--font-mono);font-style:normal;font-weight:400;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime);padding-top:6px;transition:opacity .4s}
+.chapter--office .oc-list.touched .hint{display:none}
+.chapter--office .oc-list .ic{position:relative;width:24px;height:24px;align-self:center}
+.chapter--office .oc-list .bars,.chapter--office .oc-list .ar{position:absolute;transition:opacity .4s var(--ease-out),transform .6s var(--ease-out)}
+.chapter--office .oc-list .bars{inset:1px;display:flex;gap:3px;align-items:flex-end;justify-content:center;opacity:0;transform:scale(.4)}
+.chapter--office .oc-list .bars i{width:4px;height:100%;background:var(--lime);transform-origin:50% 100%;animation:oc-eq .9s ease-in-out infinite alternate}
+.chapter--office .oc-list .bars i:nth-child(2){animation-delay:-.3s}.chapter--office .oc-list .bars i:nth-child(3){animation-delay:-.6s}
+@keyframes oc-eq{0%{transform:scaleY(.25)}100%{transform:scaleY(1)}}
+.chapter--office .oc-list .ar{left:7px;top:5px;width:0;height:0;border-left:11px solid currentColor;border-top:7px solid transparent;border-bottom:7px solid transparent;opacity:.9}
+.chapter--office .oc-list li.open .bars{opacity:1;transform:none}
+.chapter--office .oc-list li.open .ar{opacity:0;transform:scale(.3)}
+.chapter--office .oc-foot5{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:16px;min-height:38px}
+.chapter--office .oc-next{font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#0b0a06;background:var(--lime);
+  padding:11px 18px;border-radius:999px;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s var(--ease-out),transform .6s var(--ease-out)}
+.chapter--office .oc-top.touched .oc-next{opacity:1;transform:none;pointer-events:auto}
+.chapter--office .oc-bugle{margin-top:14px;color:var(--gold)}
+.chapter--office .oc-gloves{text-align:right;line-height:1.7}
+
+/* ---------- 4 · 18:00 is calling ---------- */
+.chapter--office .oc-call{justify-content:flex-end}
+.chapter--office .oc-call .big{font-weight:800;font-size:min(36vw,44vh);line-height:.8;letter-spacing:-.055em;font-variation-settings:"wdth" 75;
+  color:transparent;-webkit-text-stroke:2px var(--lime);margin-left:-.04em;transition:color .9s var(--ease-out) 1.6s}
+.chapter--office .oc-call.is-in .big{color:var(--lime)}
+.chapter--office .oc-call .row{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.chapter--office .oc-call .serif{font-family:var(--font-serif);font-style:italic;font-size:clamp(44px,7vw,110px);line-height:.85;letter-spacing:-.02em}
+.chapter--office .oc-call p{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;line-height:1.6;color:var(--mute);max-width:24em}
+.chapter--office .oc-call p b{color:var(--ink);font-weight:700}
+
+/* phone */
+@media (max-width:760px){
+  .chapter--office .oc-meet{justify-content:flex-start}
+  .chapter--office .oc-meet .wrap{max-width:none}
+  .chapter--office .oc-meet p{max-width:12em}
+  .chapter--office .oc-band{top:44%}
+  .chapter--office .oc-clock{font-size:45vw}
+  .chapter--office .oc-call .big{font-size:50vw}
+  .chapter--office .oc-hit{width:72vw;top:26%}
+  .chapter--office .oc-cue>span{display:none}
+  .chapter--office .oc-top .wrap{margin-top:-4vh}
+  .chapter--office .oc-call .row{flex-direction:column;align-items:flex-start;gap:14px}
+  .chapter--office .oc-boom{top:36%}
+  .chapter--office .oc-pop .oc-bottom{flex-direction:column;align-items:flex-start;gap:12px}
+  .chapter--office .oc-gloves{text-align:left}
+  .chapter--office .oc-foot5{margin-top:12px}
+}
+
+/* reduced motion: fades only */
+.chapter--office.oc-reduced .rv,.chapter--office.oc-reduced .ln>span,.chapter--office.oc-reduced .oc-list li{transform:none!important}
+.chapter--office.oc-reduced .oc-strip{transition-duration:.01s!important}
+.chapter--office.oc-reduced .oc-colon,.chapter--office.oc-reduced .oc-cue i,.chapter--office.oc-reduced .bars i{animation:none}
+.chapter--office.oc-reduced .oc-list li,.chapter--office.oc-reduced .oc-list .sub{transition-property:opacity,color}
+.chapter--office.oc-reduced .is-popped .oc-boom{animation:none;opacity:1;transform:rotate(-8deg)}
+.chapter--office.oc-reduced .oc-zero.land{animation:none}
+html.copy-edit .chapter--office .oc-band,html.copy-edit .chapter--office .oc-cue{pointer-events:auto}
