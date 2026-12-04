@@ -110,6 +110,7 @@ const venueAt = (h) => (h < 18 ? 0 : h < 21 ? 1 : 2);
 
 const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
 const W = createWorld(document.querySelector('.fx-gl'));
+W.swarm.calm('.read, .pop.on .game, .endcard.on .ess, .stops');
 const heroes = V.map((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; return w; });
 
 const ui = document.getElementById('ui'), dial = document.getElementById('dial'), timeEl = document.getElementById('time'), pop = document.getElementById('pop'), hint = document.getElementById('hint');
@@ -197,7 +198,7 @@ onFrame((now, dt) => {
   if (h < 17.5) sc = SCENES.office; else if (h < 18) sc = mixScene(SCENES.office, SCENES.sajja, smooth(17.5, 18, h));
   else if (h < 20.5) sc = SCENES.sajja; else if (h < 21) sc = mixScene(SCENES.sajja, SCENES.camping, smooth(20.5, 21, h));
   else sc = mixScene(SCENES.camping, SCENES.end, smooth(22, 23, h));
-  if (intro > 0) au.set(sc);
+  if (intro > 0) { au.set(sc); W.swarm.setVenue(atEnd ? 'end' : V[vi]); }
   // objects: each owns a window of the night; they spin out and in at the borders
   const mobile = innerWidth < 760, vh = W.viewH(), vw = vh * W.cam.aspect;
   const wins = [[15, 16, 17.6, 18.05], [17.6, 18.05, 20.6, 21.05], [20.6, 21.05, 22.1, 22.6]];
@@ -216,7 +217,7 @@ onFrame((now, dt) => {
 });
 
 const inv = makeInvite(W, '../../../assets/invite.webp').catch((e) => (console.error(e), null));
-await openingShatter({ el: document.getElementById('op'), inv, au, top: 90, bottom: 130 });
+await openingShatter({ el: document.getElementById('op'), inv, au, swarm: W.swarm, top: 90, bottom: 130 });
 ui.classList.add('on'); draw(); au.set(SCENES.office);
 tween(1200, (v) => (intro = v));
 </script>

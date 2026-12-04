@@ -100,6 +100,7 @@ wireCalendar(document, copy);
 const V = ['office', 'sajja', 'camping', 'end'];
 const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
 const W = createWorld(document.querySelector('.fx-gl'));
+W.swarm.calm('.label, .play, .top, .sheet.on .game, .endroom .ess');
 const rooms = [...document.querySelectorAll('.room')];
 const heroes = V.slice(0, 3).map((v) => { const o = makeHero[v](); W.scene.add(o); o.visible = false; return o; });
 const spins = heroes.map((h, i) => { const s = spinner(h, rooms[i].querySelector('.hit')); W.before.add(s); return s; });
@@ -113,7 +114,7 @@ const prevB = document.querySelector('.arrow.l'), nextB = document.querySelector
 const go = (i) => {
   idx = Math.max(0, Math.min(3, i)); track.style.transform = `translateX(${-idx * 100}vw)`;
   chips.forEach((c, k) => c.setAttribute('aria-current', k === idx ? 'true' : 'false'));
-  prevB.disabled = idx === 0; nextB.disabled = idx === 3; au.set(SCENES[V[idx]]); closeSheet();
+  prevB.disabled = idx === 0; nextB.disabled = idx === 3; au.set(SCENES[V[idx]]); W.swarm.setVenue(V[idx]); closeSheet();
 };
 chips.forEach((c) => c.addEventListener('click', () => go(+c.dataset.go)));
 prevB.addEventListener('click', () => go(idx - 1)); nextB.addEventListener('click', () => go(idx + 1));
@@ -158,7 +159,7 @@ onFrame((now, dt) => {
 });
 
 const inv = makeInvite(W, '../../../assets/invite.webp').catch((e) => (console.error(e), null));
-await openingShatter({ el: document.getElementById('op'), inv, au, top: 90, bottom: 130 });
+await openingShatter({ el: document.getElementById('op'), inv, au, swarm: W.swarm, top: 90, bottom: 130 });
 document.getElementById('ui').classList.add('on'); go(0);
 tween(1400, (t) => (intro = t));
 </script>

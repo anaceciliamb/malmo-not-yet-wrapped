@@ -115,7 +115,7 @@ export function tween(ms, fn, ez = ease) {
 
 // shared opening: poster + one button. Returns a promise that resolves after the shatter.
 // layout: { el (container with .op-kick, .op-go), inv, au, top, bottom }
-export function openingShatter({ el, inv: invP, au, top = 120, bottom = 150, ms = 2000 }) {
+export function openingShatter({ el, inv: invP, au, swarm, top = 120, bottom = 150, ms = 2000 }) {
   let inv = null;
   const fit = () => { if (!inv) return; const g = Math.max(16, innerWidth * 0.05); inv.fit(inv.contain(g, top, innerWidth - 2 * g, innerHeight - top - bottom)); };
   const ready = Promise.resolve(invP).then((i) => { inv = i; fit(); }).catch((e) => console.error(e));
@@ -129,6 +129,7 @@ export function openingShatter({ el, inv: invP, au, top = 120, bottom = 150, ms 
       await ready;
       if (!inv) { el.remove(); return res(); }
       if (pt) inv.hit(...pt);
+      setTimeout(() => swarm?.burst(inv.mesh.position.clone()), reduced ? 0 : 120);
       tween(ms, (t) => (inv.U.uP.value = t), (t) => t).then(() => { inv.mesh.visible = false; removeEventListener('resize', fit); el.remove(); res(); });
     };
     el.addEventListener('click', go);

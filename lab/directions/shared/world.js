@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { onFrame, ptr, reduced } from './core.js';
+import { makeSwarm } from './swarm.js';
 export { THREE };
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
@@ -26,6 +27,7 @@ export function createWorld(canvas, { fov = 35 } = {}) {
     paused: false,
   };
   W.resize(); addEventListener('resize', () => W.resize());
+  W.swarm = makeSwarm(W, { dumplingGeo });
   onFrame((now, dt) => { if (W.paused) return; W.before.forEach((f) => f.frame?.(now, dt)); renderer.render(scene, cam); });
   return W;
 }

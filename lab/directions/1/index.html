@@ -119,6 +119,7 @@ wireCalendar(document, copy);
 
 const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
 const W = createWorld(document.querySelector('.fx-gl'));
+W.swarm.calm('.ch .head, .ch .slot, #end .ess, #open .date');
 const open = document.getElementById('open'), openPin = open.querySelector('.pin');
 const chs = [...document.querySelectorAll('.ch')];
 const rail = document.getElementById('rail'), chips = [...rail.querySelectorAll('.chip')];
@@ -143,6 +144,7 @@ chips.forEach((c) => c.addEventListener('click', (e) => {
   const y = s.id === 'end' ? s.offsetTop : s.offsetTop + (s.offsetHeight - innerHeight) * 0.45;
   scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
 }));
+let burst = false;
 const prog = (el) => clamp((scrollY - el.offsetTop) / (el.offsetHeight - innerHeight));
 const scenes = ['office', 'sajja', 'camping'];
 
@@ -152,6 +154,8 @@ onFrame(() => {
   const p = prog(open);
   openPin.style.setProperty('--p', smooth(0.25, 0.85, p).toFixed(3));
   if (inv) { inv.U.uP.value = smooth(0.02, 0.75, p); inv.mesh.visible = p < 0.99; }
+  if (inv && p > 0.06 && !burst) { burst = true; W.swarm.burst(inv.mesh.position.clone()); }
+  if (p < 0.02 && burst) { burst = false; W.swarm.setVenue('none'); }
   let scene = mixScene(SCENES.invite, SCENES.burst, smooth(0, 0.5, p));
   if (p > 0.6) scene = mixScene(SCENES.burst, SCENES.end, smooth(0.6, 1, p));
   rail.classList.toggle('on', p > 0.9);
@@ -180,6 +184,7 @@ onFrame(() => {
   const endR = document.getElementById('end').getBoundingClientRect();
   if (endR.top < innerHeight * 0.6) { scene = SCENES.end; current = 3; }
   chips.forEach((c, i) => c.setAttribute('aria-current', i === current ? 'true' : 'false'));
+  if (current >= 0) W.swarm.setVenue(['office', 'sajja', 'camping', 'end'][current]); else if (p > 0.6 && burst) W.swarm.setVenue('party');
   au.set(scene);
 });
 </script>

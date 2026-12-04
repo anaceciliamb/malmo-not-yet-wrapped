@@ -36,7 +36,8 @@ li a:hover{padding-left:12px;color:var(--a)}
 import { aurora, SCENES, fill } from './shared/core.js';
 const copy = {
   kicker: 'Malmö office · v2 · sketches',
-  title1: 'Five', title2: 'directions',
+  title1: 'Six', title2: 'directions',
+  '6.t': 'The show, then the pass', '6.d': 'Five beats from the date to Camping, then your pass. Play each real game to stamp it.',
   '1.t': 'One scroll', '1.d': 'The invite shatters as you scroll. One page, three pinned scenes, games inline.',
   '2.t': 'Three rooms', '2.d': 'Three full-screen rooms side by side. One chrome object each. Almost no text.',
   '3.t': 'The clock', '3.d': 'One scene, one control. Drag the hand from 16:00 to late and the night changes with it.',
@@ -44,7 +45,7 @@ const copy = {
   '5.t': 'The invite is the map', '5.d': 'The invite stays the hub. Pick a part of it and its shards fly out to build the venue.',
 };
 fill(document, copy);
-document.getElementById('list').innerHTML = [1, 2, 3, 4, 5].map((n) => `<li><a href="${n}/"><span class="n">0${n}</span><span class="t">${copy[n + '.t']}<small>${copy[n + '.d']}</small></span><span class="go">→</span></a></li>`).join('');
+document.getElementById('list').innerHTML = [6, 1, 2, 3, 4, 5].map((n) => `<li><a href="${n}/"><span class="n">0${n}</span><span class="t">${copy[n + '.t']}<small>${copy[n + '.d']}</small></span><span class="go">→</span></a></li>`).join('');
 aurora(document.querySelector('.fx-aurora'), { ...SCENES.end, intensity: 0.45 });
 </script>
 </body>

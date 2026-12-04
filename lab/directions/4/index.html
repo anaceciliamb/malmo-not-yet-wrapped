@@ -157,6 +157,7 @@ slots.innerHTML = V.map((v, i) => `<button class="slot" data-i="${i}" style="--r
 
 const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
 const W = createWorld(document.querySelector('.fx-gl'));
+W.swarm.calm('.pass-wrap, .under, .sheet.on .title, .sheet.on .line, .sheet.on .game, .sheet.on .stampit');
 const heroes = V.map((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; return w; });
 const sheet = document.getElementById('sheet'), stage = document.getElementById('stage'), pass = document.getElementById('pass'), wrap = document.getElementById('wrap');
 const stampit = document.getElementById('stampit'), countEl = document.getElementById('count'), flipB = document.getElementById('flip');
@@ -179,11 +180,12 @@ const openCh = (i) => {
   if (!games[i]) games[i] = mountGame(host, v, { accent: ACCENT[v], onDone: (d) => { if (d?.song) state.song = d.song; stampit.classList.add('on'); } });
   games[i].el.style.display = '';
   stampit.classList.toggle('on', games[i].el.classList.contains('done') && !state.stamps[i]);
-  stage.classList.add('away'); sheet.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); au.set(SCENES[v]);
+  stage.classList.add('away'); sheet.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); au.set(SCENES[v]); W.swarm.setVenue(v);
 };
 const closeCh = (stamp) => {
   const i = open; open = -1; sheet.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); stage.classList.remove('away'); stampit.classList.remove('on');
   au.set(state.stamps.every(Boolean) || (stamp && state.stamps.filter(Boolean).length === 2) ? SCENES.end : SCENES.invite);
+  W.swarm.setVenue(state.stamps.filter(Boolean).length + (stamp && !state.stamps[i] ? 1 : 0) === 3 ? 'end' : 'party');
   if (stamp && i >= 0 && !state.stamps[i]) {
     state.stamps[i] = true;
     setTimeout(() => {
@@ -213,7 +215,7 @@ onFrame((now, dt) => {
 updateCount();
 
 const inv = makeInvite(W, '../../../assets/invite.webp').catch((e) => (console.error(e), null));
-await openingShatter({ el: document.getElementById('op'), inv, au, top: 90, bottom: 130 });
+await openingShatter({ el: document.getElementById('op'), inv, au, swarm: W.swarm, top: 90, bottom: 130 });
 stage.classList.add('on'); au.set(SCENES.invite);
 tween(1100, (t) => { wrap.style.opacity = t; wrap.style.transform = `translateY(${(1 - t) * 80}px) rotateX(${(1 - t) * 30}deg)`; }).then(() => { wrap.style.opacity = ''; wrap.style.transform = ''; });
 </script>

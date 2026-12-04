@@ -90,6 +90,7 @@ const PARTS = [
 
 const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
 const W = createWorld(document.querySelector('.fx-gl'));
+W.swarm.calm('.venue.on .head, .venue.on .gslot .game, .venue.on .ess, .chips');
 const heroes = {}; ['office', 'sajja', 'camping'].forEach((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; heroes[v] = w; });
 const hub = document.getElementById('hub'), hots = document.getElementById('hots'), chipsEl = document.getElementById('chips'), venue = document.getElementById('venue');
 const vw = document.getElementById('vw'), vline = document.getElementById('vline'), gslot = document.getElementById('gslot'), essEl = document.getElementById('ess');
@@ -124,6 +125,8 @@ const games = {};
 const openPart = async (i) => {
   if (busy || open >= 0 || !inv) return; busy = true; open = i; setRegion(i); mark(i);
   const P = PARTS[i]; au.set(SCENES[P.v]);
+  const cu = (P.a[0] + P.a[2]) / 2, cv = (P.a[1] + P.a[3]) / 2;
+  W.swarm.setVenue(P.v, { from: W.toWorld(rect.x + cu * rect.w, rect.y + (1 - cv) * rect.h) });
   hub.classList.add('away'); venue.setAttribute('aria-hidden', 'false');
   vw.textContent = P.w; vline.textContent = P.v === 'end' ? '' : copy[P.v + '.line'];
   document.getElementById('vhead').hidden = P.v === 'end'; essEl.hidden = P.v !== 'end'; gslot.hidden = P.v === 'end';
@@ -134,7 +137,7 @@ const openPart = async (i) => {
   busy = false; document.getElementById('close').focus({ preventScroll: true });
 };
 const closePart = async () => {
-  if (busy || open < 0) return; busy = true; venue.classList.remove('on'); venue.setAttribute('aria-hidden', 'true'); au.set(SCENES.invite);
+  if (busy || open < 0) return; busy = true; venue.classList.remove('on'); venue.setAttribute('aria-hidden', 'true'); au.set(SCENES.invite); W.swarm.setVenue('party');
   const was = open; open = -1;
   await tween(1300, (t) => { inv.U.uRP.value = 1 - t; inv.U.uDim.value = 1 - t; }, (t) => t);
   hub.classList.remove('away'); busy = false; hover = -1; mark(-1);
@@ -166,6 +169,7 @@ onFrame((now, dt) => {
 
 inv = await makeInvite(W, '../../../assets/invite.webp', { gx: 64, gy: 36 }).catch((e) => (console.error(e), null));
 layout();
+W.swarm.setVenue('party');
 if (inv) { inv.U.uDim.value = 1; tween(1200, (t) => (inv.U.uDim.value = 1 - t)); }
 </script>
 </body>
