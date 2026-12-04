@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karaoke booth · lab</title>
+<meta name="theme-color" content="#07061a">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/base.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+} }
+</script>
+<style>
+  /* demo chrome only (not part of the booth module) */
+  #lab{position:absolute;left:0;right:0;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:calc(env(safe-area-inset-top,0px) + 14px) var(--gutter) 0;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  #lab .lab-k{color:var(--mute);white-space:nowrap}
+  #lab .seg{display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  #lab .seg button{padding:8px 11px;border-radius:999px;color:var(--mute);font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;transition:background .25s,color .25s}
+  #lab .seg button[aria-pressed="true"]{background:#f6f1ea;color:#07061a}
+  #lab .acts{display:flex;gap:6px}
+  #lab .acts button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+  #lab .acts svg{width:16px;height:16px;fill:currentColor}
+  #app:not(.sound) #b-sound .i-wave{display:none} #app.sound #b-sound .i-mute{display:none}
+  #booth{position:absolute;inset:0;z-index:2}
+  #lab .segs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  #lab .seg--s[hidden]{display:none}
+  @media (max-width:520px){#lab .lab-k{display:none}#lab{align-items:flex-start}#lab .seg button{padding:7px 9px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="app" style="background:#07061a">
+  <canvas id="aurora" aria-hidden="true"></canvas>
+  <div id="booth"></div>
+  <div id="grain" aria-hidden="true"></div>
+  <nav id="lab" aria-label="Demo controls">
+    <span class="lab-k">Lab · booth</span>
+    <div class="segs">
+      <div class="seg" role="group" aria-label="Variant" id="seg-v">
+        <button data-v="booth">Booth</button><button data-v="sing">Just sing</button><button data-v="roulette">Roulette</button>
+      </div>
+      <div class="seg seg--s" role="group" aria-label="Booth ending" id="seg-e">
+        <button data-e="duet">Duet</button><button data-e="pledge">Pledge</button><button data-e="rate">Rate</button>
+      </div>
+    </div>
+    <div class="acts">
+      <button id="b-sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="i-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="i-mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="b-restart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </nav>
+</div>
+<script type="module">
+  import { Aurora } from '../../js/aurora.js';
+  import { Sound } from '../../js/audio.js';
+  import { fakeMicStream, selfTest, takes } from './voice.js';
+
+  const q = new URLSearchParams(location.search);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const app = document.getElementById('app');
+  const aurora = new Aurora(document.getElementById('aurora'), { reduced });
+  aurora.set({ palette: ['#ff2fd0', '#3d5bff', '#9b5cff', '#3df2ff'], bg: '#07061a', intensity: .9, spread: .22, scale: 1.05 });
+  addEventListener('resize', () => aurora.resize());
+  const ptr = { sx: 0, sy: 0 }; let last = 0;
+  const tick = (now) => { aurora.frame(now, last ? now - last : 16, ptr); last = now; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+
+  const sound = new Sound();
+  sound.onChange((on) => app.classList.toggle('sound', on));
+  document.getElementById('b-sound').onclick = () => sound.toggle();
+
+  // test hooks: ?fakemic = synth voice through the real capture path; ?nomic = mic denied
+  if (q.has('fakemic') || q.has('nomic')) {
+    navigator.mediaDevices ||= {};
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (q.has('nomic')) throw new DOMException('Permission denied', 'NotAllowedError');
+      return fakeMicStream(sound.ctx());
+    };
+  }
+
+  const variants = { booth: './booth.js', sing: './sing.js', roulette: './roulette.js' };
+  let variant = variants[q.get('v')] ? q.get('v') : 'booth';
+  let ending = ['duet', 'pledge', 'rate'].includes(q.get('ending')) ? q.get('ending') : 'duet';
+  const segV = [...document.querySelectorAll('#seg-v button')], segE = [...document.querySelectorAll('#seg-e button')];
+  const sync = () => {
+    segV.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === variant)));
+    segE.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.e === ending)));
+    document.getElementById('seg-e').hidden = variant !== 'booth';
+    const u = new URL(location.href); u.searchParams.set('v', variant); history.replaceState(null, '', u);
+  };
+
+  const host = document.getElementById('booth');
+  let booth = null, busy = Promise.resolve();
+  function boot(reset) {
+    busy = busy.then(async () => {
+      booth?.destroy(); booth = null;
+      if (reset) { try { localStorage.removeItem('kb-roulette'); } catch { /* private mode */ } }
+      const mod = await import(variants[variant]);
+      booth = await mod.default(host, { sound, reduced, ending, onDone: (r) => { console.info('[lab] done', r); boot(true); } });
+      booth.start(); window.__booth = booth;
+    });
+    return busy;
+  }
+  segV.forEach((b) => (b.onclick = () => { variant = b.dataset.v; sync(); boot(); }));
+  segE.forEach((b) => (b.onclick = () => { ending = b.dataset.e; sync(); booth?.setEnding?.(ending); }));
+  document.getElementById('b-restart').onclick = () => boot(true); // restart also clears a roulette result (demo only)
+  sync();
+  window.__kb = { selfTest, takes, sound };
+  await boot();
+</script>
+</body>
+</html>

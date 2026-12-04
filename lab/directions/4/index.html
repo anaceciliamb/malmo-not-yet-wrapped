@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>4 · The pass</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>
+html,body{height:100%;overflow:hidden}
+.stage{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  padding:calc(var(--safe-t) + 20px) var(--gutter) calc(var(--safe-b) + 20px);perspective:1400px;visibility:hidden}
+.stage.on{visibility:visible}
+.stage.away .pass-wrap,.stage.away .under{opacity:0;transform:translateY(40px) scale(.92);pointer-events:none}
+.pass-wrap{position:relative;width:min(390px,86vw);aspect-ratio:.6;max-height:calc(100svh - 150px);transform-style:preserve-3d;
+  transition:opacity .6s,transform .9s var(--ease-out)}
+@supports not (aspect-ratio:1){.pass-wrap{height:600px}}
+.pass{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1.1s var(--ease-io);
+  transform:rotateY(calc(var(--flip,0)*180deg + var(--rx,0)*1deg)) rotateX(calc(var(--ry,0)*1deg))}
+.face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;
+  background:linear-gradient(160deg,#16131f,#0a0910 60%,#120c18);box-shadow:inset 0 0 0 1px rgba(246,241,234,.14),0 40px 80px rgba(0,0,0,.55);
+  -webkit-mask:radial-gradient(circle 15px at 0 31%,#0000 97%,#000),radial-gradient(circle 15px at 100% 31%,#0000 97%,#000);
+  -webkit-mask-composite:source-in;mask:radial-gradient(circle 15px at 0 31%,#0000 97%,#000),radial-gradient(circle 15px at 100% 31%,#0000 97%,#000);mask-composite:intersect;
+  display:flex;flex-direction:column}
+.face::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.1;
+  background:linear-gradient(115deg,transparent 38%,#c8ff3d 44%,#3df2ff 48%,#ff4fd8 52%,transparent 58%);
+  background-size:300% 100%;background-position:calc(50% + var(--rx,0)*6%) 0}
+.back{transform:rotateY(180deg)}
+.head{padding:22px 22px 0;height:31%;display:flex;flex-direction:column;justify-content:space-between}
+.head .kick{color:var(--mute);display:flex;justify-content:space-between}
+.head .date{font-size:clamp(70px,24vw,104px);color:var(--a);line-height:.78}
+.head .date .dot{color:var(--ink)}
+.head .day{font-size:22px;margin-top:4px;padding-bottom:14px}
+.perf{height:0;border-top:2px dashed rgba(246,241,234,.22);margin:0 20px}
+.slots{flex:1;display:flex;flex-direction:column;padding:6px 22px 0}
+.slot{flex:1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;position:relative}
+.slot:last-child{border-bottom:0}
+.slot .w{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--mute);display:block}
+.slot .t{font-weight:800;font-size:26px;letter-spacing:-.03em;font-variation-settings:"wdth" 85;display:block;line-height:1}
+.slot .g{font-family:var(--font-serif);font-style:italic;font-size:17px;color:var(--mute)}
+.ring{width:72px;height:72px;border-radius:50%;border:1.5px dashed rgba(246,241,234,.3);display:grid;place-items:center;position:relative;transition:border-color .3s,transform .4s var(--ease-back)}
+.slot:hover .ring{border-color:var(--ink);transform:scale(1.06)}
+.ring .plus{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.ring svg{position:absolute;inset:-12px;width:96px;height:96px;opacity:0;transform:scale(2.2) rotate(var(--r,-12deg))}
+.slot.stamped .ring{border-color:transparent}
+.slot.stamped .ring .plus{display:none}
+.slot.stamped .ring svg{opacity:.95;transform:scale(1) rotate(var(--r,-12deg));transition:transform .45s cubic-bezier(.5,0,.2,1.4),opacity .1s}
+.slot.stamped.no-anim .ring svg{transition:none}
+.pledge{padding:12px 22px 18px;border-top:2px dashed rgba(246,241,234,.22);margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pledge .k{color:var(--mute)}
+.pledge .s{font-family:var(--font-serif);font-style:italic;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%}
+.back-in{padding:24px 22px;display:flex;flex-direction:column;gap:16px;height:100%}
+.back-in .ess{gap:14px}
+.back-in .ess-date{font-size:64px}
+.back-in .ess-day{font-size:22px}
+.back-in .ess-list li{grid-template-columns:3.6em 1fr auto;padding:9px 0}
+.back-in .ess-list .t{font-size:20px}
+.back-in .ess-list .p{font-size:17px}
+.back-in .ess-cta{flex-direction:column}
+.back-in .ess-cta .btn{justify-content:center}
+.under{display:flex;gap:8px;align-items:center;transition:opacity .6s,transform .9s var(--ease-out)}
+.count{color:var(--mute)}
+/* chapter sheet */
+.sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;
+  padding:calc(var(--safe-t) + 22px) var(--gutter) calc(var(--safe-b) + 24px);visibility:hidden;opacity:0;transition:opacity .6s,visibility 0s .6s}
+.sheet.on{visibility:visible;opacity:1;transition:opacity .6s}
+.sheet .title{font-size:clamp(54px,9vw,130px);line-height:.82}
+.sheet .line{font-size:clamp(22px,2.6vw,36px);margin-top:.3em}
+.sheet .x{position:absolute;top:calc(var(--safe-t) + 16px);right:var(--gutter);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);font-size:22px;box-shadow:inset 0 0 0 1px var(--line)}
+.sheet .bottom{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.sheet .stampit{opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .4s,transform .5s var(--ease-back)}
+.sheet .stampit.on{opacity:1;transform:none;pointer-events:auto}
+@media (min-width:900px){.sheet .bottom{position:absolute;right:var(--gutter);bottom:calc(var(--safe-b) + 40px);width:auto;align-items:flex-end}
+  .sheet{align-items:flex-start;text-align:left}}
+</style>
+</head>
+<body>
+<canvas class="fx-aurora" aria-hidden="true"></canvas>
+<canvas class="fx-gl" aria-hidden="true"></canvas>
+<div class="fx-grain" aria-hidden="true"></div>
+
+<div class="op" id="op" role="button" tabindex="0">
+  <div class="op-top"><div class="t-kicker op-kick" data-c="open.kicker"></div></div>
+  <div class="op-bot"><span class="btn sheen" data-c="open.go"></span></div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="pass-wrap" id="wrap">
+    <div class="pass" id="pass">
+      <div class="face front">
+        <div class="head">
+          <div class="kick t-kicker"><span data-c="pass.kicker"></span><span data-c="pass.no"></span></div>
+          <div><div class="date t-display"><span data-c="end.day"></span><span class="dot">.</span><span data-c="end.month"></span></div><div class="day t-serif" data-c="pass.day"></div></div>
+        </div>
+        <div class="perf"></div>
+        <div class="slots" id="slots"></div>
+        <div class="pledge"><span class="k t-kicker" data-c="pass.song"></span><span class="s" id="song" data-c="pass.songEmpty"></span></div>
+      </div>
+      <div class="face back"><div class="back-in" id="back"></div></div>
+    </div>
+  </div>
+  <div class="under">
+    <span class="count t-kicker" id="count"></span>
+    <button class="btn ghost g-small" id="flip" data-c="pass.flip"></button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" aria-hidden="true">
+  <button class="x" id="x" aria-label="Back to pass">×</button>
+  <div><div class="title t-display" id="s-title"></div><div class="line t-serif" id="s-line"></div></div>
+  <div class="bottom"><div id="s-game"></div><button class="btn stampit" id="stampit" data-c="pass.stampit"></button></div>
+</div>
+
+<script type="module">
+import { aurora, SCENES, ACCENT, fill, essentials, wireCalendar, FACT_COPY, onFrame, lerp, ptr, reduced, openingShatter, tween, ease } from '../shared/core.js';
+import { createWorld, makeInvite, makeHero, spinner } from '../shared/world.js';
+import { mountGame, copy as gameCopy } from '../shared/games.js';
+
+const copy = {
+  ...FACT_COPY,
+  'open.kicker': 'Malmö office · Christmas party',
+  'open.go': 'Get your pass',
+  'pass.kicker': 'Malmö office', 'pass.no': 'Pass',
+  'pass.day': 'Wednesday',
+  'pass.song': 'Your song', 'pass.songEmpty': '—',
+  'pass.flip': 'Turn over', 'pass.flipBack': 'Front',
+  'pass.count': '{n} of 3 stamps',
+  'pass.full': 'Complete',
+  'pass.stampit': 'Stamp it',
+  'slot.empty': 'Play',
+  'office.line': 'Office. Bugle at four.', 'office.game': gameCopy['office.name'],
+  'sajja.line': 'Dinner. Såjja.', 'sajja.game': gameCopy['sajja.name'],
+  'camping.line': 'Karaoke. Camping.', 'camping.game': gameCopy['camping.name'],
+  'stamp.ring': 'Malmö · 9 Dec 2026 · ',
+};
+const V = ['office', 'sajja', 'camping'];
+fill(document, copy);
+document.getElementById('back').innerHTML = essentials(copy);
+wireCalendar(document, copy);
+
+// ---- stamps (ink-textured svg)
+const stampSVG = (v, i) => `<svg viewBox="0 0 96 96" aria-hidden="true"><defs>
+  <filter id="ink${i}"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="${i * 7}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6"/><feComposite in="SourceGraphic" operator="in"/></filter>
+  <path id="rp${i}" d="M48 48 m-34 0 a34 34 0 1 1 68 0 a34 34 0 1 1 -68 0"/></defs>
+  <g filter="url(#ink${i})" fill="none" stroke="${ACCENT[v]}" color="${ACCENT[v]}">
+  <circle cx="48" cy="48" r="44" stroke-width="3"/><circle cx="48" cy="48" r="26" stroke-width="1.5"/>
+  <text font-family="Space Mono" font-size="8.4" letter-spacing="1.6" fill="currentColor" stroke="none"><textPath href="#rp${i}">${(copy['stamp.ring'] + copy[`plan.${i + 1}.p`].toUpperCase() + ' · ').toUpperCase()}</textPath></text>
+  <text x="48" y="54" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="${i === 2 ? 17 : 16}" fill="currentColor" stroke="none">${copy[`plan.${i + 1}.w`]}</text></g></svg>`;
+const slots = document.getElementById('slots');
+slots.innerHTML = V.map((v, i) => `<button class="slot" data-i="${i}" style="--r:${[-14, 9, -6][i]}deg">
+  <span><span class="w">${copy[`plan.${i + 1}.w`]}</span><span class="t">${copy[`plan.${i + 1}.p`]}</span><span class="g">${copy[v + '.game']}</span></span>
+  <span class="ring"><span class="plus">${copy['slot.empty']}</span>${stampSVG(v, i)}</span></button>`).join('');
+
+const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
+const W = createWorld(document.querySelector('.fx-gl'));
+const heroes = V.map((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; return w; });
+const sheet = document.getElementById('sheet'), stage = document.getElementById('stage'), pass = document.getElementById('pass'), wrap = document.getElementById('wrap');
+const stampit = document.getElementById('stampit'), countEl = document.getElementById('count'), flipB = document.getElementById('flip');
+const spins = heroes.map((w) => { const s = spinner(w, sheet); W.before.add(s); return s; });
+
+// state is local only (a real build might keep it in localStorage so the pass survives a reload)
+const state = { stamps: [false, false, false], song: '' };
+let open = -1, done = false, show = [0, 0, 0], flipped = false;
+const games = {};
+
+const updateCount = () => {
+  const n = state.stamps.filter(Boolean).length;
+  countEl.textContent = n === 3 ? copy['pass.full'] : copy['pass.count'].replace('{n}', n);
+};
+const openCh = (i) => {
+  open = i; done = state.stamps[i]; const v = V[i];
+  document.getElementById('s-title').textContent = copy[`plan.${i + 1}.w`];
+  document.getElementById('s-line').textContent = copy[v + '.line'];
+  const host = document.getElementById('s-game'); host.querySelectorAll('.game').forEach((g) => (g.style.display = 'none'));
+  if (!games[i]) games[i] = mountGame(host, v, { accent: ACCENT[v], onDone: (d) => { if (d?.song) state.song = d.song; stampit.classList.add('on'); } });
+  games[i].el.style.display = '';
+  stampit.classList.toggle('on', games[i].el.classList.contains('done') && !state.stamps[i]);
+  stage.classList.add('away'); sheet.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); au.set(SCENES[v]);
+};
+const closeCh = (stamp) => {
+  const i = open; open = -1; sheet.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); stage.classList.remove('away'); stampit.classList.remove('on');
+  au.set(state.stamps.every(Boolean) || (stamp && state.stamps.filter(Boolean).length === 2) ? SCENES.end : SCENES.invite);
+  if (stamp && i >= 0 && !state.stamps[i]) {
+    state.stamps[i] = true;
+    setTimeout(() => {
+      slots.children[i].classList.add('stamped'); updateCount();
+      if (state.song) document.getElementById('song').textContent = state.song;
+      // thump: the pass dips under the stamp
+      tween(500, (t) => wrap.style.setProperty('transform', `scale(${1 - Math.sin(t * Math.PI) * 0.025})`)).then(() => (wrap.style.transform = ''));
+    }, 650);
+  }
+};
+slots.addEventListener('click', (e) => { const s = e.target.closest('.slot'); if (s && !flipped) openCh(+s.dataset.i); });
+document.getElementById('x').addEventListener('click', () => closeCh(false));
+stampit.addEventListener('click', () => closeCh(true));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && open >= 0) closeCh(false); });
+flipB.addEventListener('click', () => { flipped = !flipped; pass.style.setProperty('--flip', flipped ? 1 : 0); flipB.textContent = flipped ? copy['pass.flipBack'] : copy['pass.flip']; });
+
+// pointer tilt on the pass
+onFrame((now, dt) => {
+  pass.style.setProperty('--rx', (ptr.sx * 10).toFixed(2)); pass.style.setProperty('--ry', (ptr.sy * 8).toFixed(2));
+  const mobile = innerWidth < 900, vh = W.viewH(), vw = vh * W.cam.aspect, k = 1 - Math.pow(0.01, dt / 1000);
+  heroes.forEach((w, i) => {
+    show[i] = lerp(show[i], open === i ? 1 : 0, k); w.visible = show[i] > 0.01;
+    w.scale.setScalar((mobile ? Math.min(0.95, vw / 3.3) : 1.5) * (0.3 + 0.7 * ease(show[i])));
+    w.position.set(mobile ? 0 : vw * 0.05, (mobile ? 0.02 * vh : 0) + (1 - show[i]) * -1.5, 0);
+  });
+});
+updateCount();
+
+const inv = makeInvite(W, '../../../assets/invite.webp').catch((e) => (console.error(e), null));
+await openingShatter({ el: document.getElementById('op'), inv, au, top: 90, bottom: 130 });
+stage.classList.add('on'); au.set(SCENES.invite);
+tween(1100, (t) => { wrap.style.opacity = t; wrap.style.transform = `translateY(${(1 - t) * 80}px) rotateX(${(1 - t) * 30}deg)`; }).then(() => { wrap.style.opacity = ''; wrap.style.transform = ''; });
+</script>
+</body>
+</html>

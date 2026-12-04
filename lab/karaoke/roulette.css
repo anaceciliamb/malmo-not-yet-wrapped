@@ -1,0 +1,50 @@
+/* ===== Song roulette (roulette.js) — scoped under .kb--roulette ===== */
+.kb--roulette .rl-step{display:grid;grid-template-columns:1fr;align-content:safe end;gap:clamp(18px,3vh,32px)}
+.kb--roulette .rl-left,.kb--roulette .rl-right{display:flex;flex-direction:column;gap:clamp(14px,2.2vh,22px);min-width:0}
+@media (min-width:900px){
+  .kb--roulette .rl-step{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:end;padding-right:var(--gutter);column-gap:clamp(32px,5vw,80px)}
+}
+.kb--roulette .rl-step>:first-child{margin-top:0}
+
+/* the drum */
+.rl-drum{--ih:80px;position:relative;height:clamp(240px,38vh,380px);width:100%;max-width:680px;perspective:900px;perspective-origin:50% 50%;
+  overflow:hidden;cursor:grab;touch-action:none;border-radius:4px;
+  -webkit-mask:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.rl-drum:active{cursor:grabbing}
+.kb--roulette.is-landed .rl-drum{cursor:not-allowed}
+.rl-cyl{position:absolute;left:0;right:0;top:50%;height:0;transform-style:preserve-3d}
+.rl-item{position:absolute;left:0;right:0;top:calc(var(--ih) / -2);height:var(--ih);display:flex;align-items:center;padding-left:44px;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;white-space:nowrap}
+.rl-item span{display:block;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-weight:800;font-variation-settings:"wdth" 75,"opsz" 96;letter-spacing:-.04em;
+  line-height:1;font-size:calc(var(--ih) * .6);color:rgba(246,241,234,.9);transition:color .15s,text-shadow .15s}
+.rl-item.on span{color:#fff1fb;text-shadow:0 0 .04em #fff,0 0 .14em var(--neon),0 0 .4em var(--neon),0 0 .9em rgba(255,47,208,.45)}
+.rl-line{position:absolute;left:30px;right:0;height:1px;top:50%;background:linear-gradient(90deg,var(--neon),rgba(255,47,208,.15));box-shadow:0 0 10px var(--neon)}
+.rl-line--t{margin-top:calc(var(--ih) / -2)} .rl-line--b{margin-top:calc(var(--ih) / 2)}
+.rl-flap{position:absolute;left:4px;top:50%;width:26px;height:20px;transform-origin:4px 50%;transform:translateY(-50%);
+  background:var(--neon);clip-path:polygon(0 0,100% 50%,0 100%);filter:drop-shadow(0 0 8px var(--neon))}
+.kb--roulette.is-spinning .rl-item span{color:rgba(246,241,234,.75)}
+
+.rl-spin{min-width:180px}
+.rl-spin.is-locked{background:transparent!important;color:var(--mute)!important;border-style:dashed!important;border-color:rgba(246,241,234,.38)!important;box-shadow:none!important;cursor:not-allowed}
+
+/* ticket printing out of a slot */
+.rl-slot{position:relative;overflow:hidden;padding:0 0 24px;margin-bottom:-24px;border-top:2px solid rgba(246,241,234,.22);max-width:600px;width:100%}
+.rl-slot::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(rgba(0,0,0,.5),transparent);z-index:2;pointer-events:none}
+.kb--roulette:not(.has-ticket) .rl-ticket{transform:translateY(-102%);visibility:hidden}
+.rl-ticket{max-width:none}
+.rl-tk-line{font-family:var(--font-mono,"Space Mono",monospace);font-weight:700;font-size:clamp(15px,1.6vw,19px);letter-spacing:.04em}
+.rl-sign{position:relative;display:flex;align-items:flex-end;height:54px;margin-top:6px;border-bottom:1px solid rgba(11,6,18,.35)}
+.rl-sign>span{position:absolute;left:0;bottom:-18px;font-family:var(--font-mono,"Space Mono",monospace);font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+.rl-sign svg{width:200px;height:56px;overflow:visible}
+.rl-sign path{fill:none;stroke:#1d0b4f;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.rl-ticket .kb-tk-main{padding-bottom:30px}
+.rl-actions{margin-top:6px}
+.rl-signed{color:var(--hot);text-shadow:0 0 12px var(--neon);margin-right:8px}
+@media (max-width:899px){
+  .kb--roulette .rl-step{padding-top:calc(env(safe-area-inset-top,0px) + 124px)}
+  .rl-drum{height:clamp(220px,34vh,300px)}
+  .rl-item{padding-left:36px}
+}
+@media (max-width:899px){
+  .kb--roulette .rl-step{-webkit-mask:linear-gradient(transparent 96px,#000 128px);mask:linear-gradient(transparent 96px,#000 128px)}
+}

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3 · The clock</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>
+html,body{height:100%;overflow:hidden}
+body{user-select:none;-webkit-user-select:none}
+.ui{position:fixed;inset:0;z-index:5;opacity:0;visibility:hidden;transition:opacity 1s}
+.ui.on{opacity:1;visibility:visible}
+.read{position:absolute;left:var(--gutter);top:calc(var(--safe-t) + 22px);pointer-events:none}
+.read .time{font-size:clamp(92px,15vw,240px);line-height:.8;font-variant-numeric:tabular-nums}
+.read .line{font-size:clamp(24px,3vw,44px);margin-top:.25em;height:1.1em;position:relative}
+.read .line span{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .5s,transform .6s var(--ease-out)}
+.read .line span:not(.on){opacity:0;transform:translateY(12px)}
+.stops{position:absolute;right:var(--gutter);top:calc(var(--safe-t) + 22px);display:flex;gap:6px}
+svg.dial{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dial .band{fill:none;stroke:transparent;stroke-width:90;cursor:grab;pointer-events:stroke;touch-action:none}
+.dial .arc{fill:none;stroke:rgba(246,241,234,.22);stroke-width:1.5}
+.dial .arc-done{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.dial .tick{stroke:rgba(246,241,234,.5);stroke-width:1.5}
+.dial .tick.major{stroke:var(--ink);stroke-width:2.5}
+.dial text{fill:var(--mute);font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-anchor:middle;text-transform:uppercase}
+.dial text.on{fill:var(--ink)}
+.dial .hand{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.dial .knob{cursor:grab;touch-action:none}
+.dial .knob circle.o{fill:var(--ink)}
+.dial .knob circle.i{fill:#07060d}
+.dial .knob:active{cursor:grabbing}
+.dial .knob:focus{outline:none}
+.dial .knob:focus-visible circle.o{stroke:var(--a);stroke-width:4}
+.hint{position:absolute;left:50%;bottom:calc(var(--safe-b) + 14px);transform:translateX(-50%);color:var(--mute);transition:opacity .6s;pointer-events:none}
+.pop{position:absolute;right:var(--gutter);top:50%;transform:translate(0,-50%) scale(.9);opacity:0;pointer-events:none;transition:opacity .5s,transform .7s var(--ease-back);width:min(360px,calc(100% - 2*var(--gutter)))}
+.pop.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}
+.pop .game{width:100%}
+.endcard{position:absolute;left:var(--gutter);right:var(--gutter);top:calc(var(--safe-t) + 70px);display:flex;justify-content:center;opacity:0;pointer-events:none;transition:opacity .6s}
+.endcard.on{opacity:1;pointer-events:auto}
+.endcard .ess{width:min(720px,100%)}
+.endcard .ess-date{font-size:clamp(72px,13vw,190px)}
+.ui.at-end .read{opacity:0}
+.read{transition:opacity .5s}
+@media (max-width:760px){
+  .stops{display:none}
+  .pop{left:var(--gutter);right:var(--gutter);top:auto;bottom:calc(var(--safe-b) + 250px);transform:translateY(20px) scale(.96)}
+  .pop.on{transform:none}
+  .pop .game{margin:0 auto}
+  .endcard{top:calc(var(--safe-t) + 40px)}
+}
+</style>
+</head>
+<body>
+<canvas class="fx-aurora" aria-hidden="true"></canvas>
+<canvas class="fx-gl" aria-hidden="true"></canvas>
+<div class="fx-grain" aria-hidden="true"></div>
+
+<div class="op" id="op" role="button" tabindex="0">
+  <div class="op-top"><div class="t-kicker op-kick" data-c="open.kicker"></div></div>
+  <div class="op-bot"><span class="btn sheen" data-c="open.go"></span></div>
+</div>
+
+<div class="ui" id="ui">
+  <div class="read" aria-live="polite">
+    <div class="time t-display" id="time">16:00</div>
+    <div class="line t-serif"><span data-k="office" data-c="office.line"></span><span data-k="sajja" data-c="sajja.line"></span><span data-k="camping" data-c="camping.line"></span></div>
+  </div>
+  <nav class="stops" aria-label="Stops">
+    <button class="chip" data-stop="0" data-c="plan.1.w"></button>
+    <button class="chip" data-stop="1" data-c="plan.2.w"></button>
+    <button class="chip" data-stop="2" data-c="plan.3.w"></button>
+    <button class="chip" data-stop="3" data-c="nav.end"></button>
+  </nav>
+  <div class="endcard" id="endcard"></div>
+  <div class="pop" id="pop"></div>
+  <svg class="dial" id="dial" aria-hidden="false"></svg>
+  <div class="hint t-kicker" id="hint" data-c="hint"></div>
+</div>
+
+<script type="module">
+import { aurora, SCENES, ACCENT, mixScene, fill, essentials, wireCalendar, FACT_COPY, onFrame, clamp, lerp, smooth, ease, reduced, openingShatter, tween } from '../shared/core.js';
+import { createWorld, makeInvite, makeHero } from '../shared/world.js';
+import { mountGame } from '../shared/games.js';
+
+const copy = {
+  ...FACT_COPY,
+  'open.kicker': 'Malmö office · Christmas party · 9.12',
+  'open.go': 'Open',
+  'nav.end': 'Info',
+  'hint': 'Drag the hand',
+  'late': 'Late',
+  'office.line': 'Office. Bugle at four.',
+  'sajja.line': 'Dinner. Såjja.',
+  'camping.line': 'Karaoke. Camping.',
+  'dial.label': 'Time of night',
+};
+fill(document, copy);
+document.getElementById('endcard').innerHTML = essentials(copy);
+wireCalendar(document, copy);
+
+// time model: t 0..1 maps 16:00 → 23:00. 21:00+ reads "Late", 22:30+ is the info stop.
+const H0 = 16, H1 = 23, STOPS = [16, 18, 21, 23], V = ['office', 'sajja', 'camping'];
+const hourAt = (t) => H0 + t * (H1 - H0), tAt = (h) => (h - H0) / (H1 - H0);
+const venueAt = (h) => (h < 18 ? 0 : h < 21 ? 1 : 2);
+
+const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
+const W = createWorld(document.querySelector('.fx-gl'));
+const heroes = V.map((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; return w; });
+
+const ui = document.getElementById('ui'), dial = document.getElementById('dial'), timeEl = document.getElementById('time'), pop = document.getElementById('pop'), hint = document.getElementById('hint');
+const lines = [...document.querySelectorAll('.line span')], endcard = document.getElementById('endcard'), chips = [...document.querySelectorAll('[data-stop]')];
+let t = 0, tShown = 0, G = null, dragging = false, intro = 0;
+
+// ---- dial geometry: an arc rising from the bottom edge, like a horizon
+const geom = () => {
+  const Wd = innerWidth, Hd = innerHeight, mobile = Wd < 760;
+  const R = mobile ? Math.max(Wd * 0.78, 260) : Math.min(Wd * 0.36, Hd * 0.58);
+  const cx = Wd / 2, cy = Hd + R * (mobile ? 0.45 : 0.42) - (mobile ? 30 : 10);
+  const max = Math.min(1.05, Math.asin(Math.min(1, (Wd / 2 - (mobile ? 58 : 40)) / R)));
+  return { R, cx, cy, a0: -max, a1: max };
+};
+const pt = (g, a, r = g.R) => [g.cx + r * Math.sin(a), g.cy - r * Math.cos(a)];
+const angAt = (g, tt) => lerp(g.a0, g.a1, tt);
+const draw = () => {
+  G = geom(); const g = G, arcPath = (a, b, r = g.R) => { const [x0, y0] = pt(g, a, r), [x1, y1] = pt(g, b, r); return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`; };
+  let ticks = '';
+  for (let m = 0; m <= (H1 - H0) * 60; m += 15) {
+    const h = H0 + m / 60, a = angAt(g, m / ((H1 - H0) * 60)), major = m % 60 === 0;
+    const [x0, y0] = pt(g, a, g.R + (major ? 14 : 8)), [x1, y1] = pt(g, a, g.R + 2);
+    ticks += `<line class="tick${major ? ' major' : ''}" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`;
+  }
+  const labels = STOPS.map((h, i) => { const [x, y] = pt(g, angAt(g, tAt(h)), g.R + 34); return `<text data-i="${i}" x="${x}" y="${y}">${[copy['plan.1.w'], copy['plan.2.w'], copy['plan.3.w'], copy['nav.end']][i]}</text>`; }).join('');
+  dial.innerHTML = `<path class="arc" d="${arcPath(g.a0, g.a1)}"/><path class="arc-done" id="done"/>${ticks}${labels}
+    <path class="band" id="band" d="${arcPath(g.a0, g.a1)}"/>
+    <line class="hand" id="hand"/>
+    <g class="knob" id="knob" tabindex="0" role="slider" aria-label="${copy['dial.label']}" aria-valuemin="0" aria-valuemax="100"><circle class="o" r="22"/><circle class="i" r="6"/></g>`;
+  bindDrag(); render();
+};
+const render = () => {
+  if (!G) return; const g = G, a = angAt(g, tShown), [kx, ky] = pt(g, a), [hx, hy] = pt(g, a, g.R * 0.35);
+  const knob = dial.querySelector('#knob'); knob.setAttribute('transform', `translate(${kx} ${ky})`);
+  knob.setAttribute('aria-valuenow', Math.round(t * 100)); knob.setAttribute('aria-valuetext', timeText(hourAt(t)));
+  const hand = dial.querySelector('#hand'); hand.setAttribute('x1', hx); hand.setAttribute('y1', hy); hand.setAttribute('x2', kx); hand.setAttribute('y2', ky);
+  const [x0, y0] = pt(g, g.a0); dial.querySelector('#done').setAttribute('d', tShown > 0.001 ? `M${x0} ${y0} A${g.R} ${g.R} 0 0 1 ${kx} ${ky}` : '');
+  const h = hourAt(tShown); dial.querySelectorAll('text').forEach((tx, i) => tx.classList.toggle('on', Math.abs(h - STOPS[i]) < 0.17));
+};
+const timeText = (h) => { const m5 = Math.round(h * 12) / 12; if (m5 >= 21) return copy.late; const hh = Math.floor(m5 + 1e-6), mm = Math.round((m5 - hh) * 60); return `${hh}:${String(mm).padStart(2, '0')}`; };
+
+const setT = (v, snap = false) => {
+  t = clamp(v);
+  if (snap) { const h = hourAt(t); const near = STOPS.find((s) => Math.abs(h - s) < 0.45); if (near != null) t = tAt(near); }
+  hint.style.opacity = 0;
+};
+const bindDrag = () => {
+  const start = (e) => { dragging = true; e.target.setPointerCapture?.(e.pointerId); move(e); hidePop(); };
+  const move = (e) => {
+    if (!dragging) return; const a = Math.atan2(e.clientX - G.cx, G.cy - e.clientY);
+    setT((a - G.a0) / (G.a1 - G.a0));
+  };
+  const end = () => { if (!dragging) return; dragging = false; setT(t, true); };
+  ['#knob', '#band'].forEach((s) => { const el = dial.querySelector(s); el.addEventListener('pointerdown', start); el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); });
+  dial.querySelector('#knob').addEventListener('keydown', (e) => {
+    const step = 0.25 / (H1 - H0);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); hidePop(); setT(t + step); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); hidePop(); setT(t - step); }
+  });
+};
+addEventListener('resize', draw);
+chips.forEach((c) => c.addEventListener('click', () => { hidePop(); setT(tAt(STOPS[+c.dataset.stop])); }));
+
+// ---- games pop up at the three stops once the hand rests there
+const games = {}; let popFor = -1;
+const showPop = (i) => {
+  if (popFor === i) return; popFor = i; pop.querySelectorAll('.game').forEach((x) => (x.style.display = 'none'));
+  if (!games[i]) games[i] = mountGame(pop, V[i], { accent: ACCENT[V[i]] });
+  games[i].el.style.display = ''; pop.classList.add('on');
+};
+const hidePop = () => { popFor = -1; pop.classList.remove('on'); };
+
+onFrame((now, dt) => {
+  const k = 1 - Math.pow(0.004, dt / 1000);
+  tShown = reduced ? t : lerp(tShown, t, dragging ? Math.min(1, k * 3) : k); if (Math.abs(tShown - t) < 0.0015) tShown = t;
+  render();
+  const h = hourAt(tShown);
+  timeEl.textContent = timeText(h);
+  const vi = venueAt(Math.round(h * 12) / 12), atEnd = h > 22.3;
+  lines.forEach((l, i) => l.classList.toggle('on', i === vi));
+  ui.classList.toggle('at-end', atEnd); endcard.classList.toggle('on', atEnd);
+  chips.forEach((c, i) => c.setAttribute('aria-current', Math.abs(hourAt(t) - STOPS[i]) < 0.05 ? 'true' : 'false'));
+  // aurora: blend across each boundary half hour
+  let sc;
+  if (h < 17.5) sc = SCENES.office; else if (h < 18) sc = mixScene(SCENES.office, SCENES.sajja, smooth(17.5, 18, h));
+  else if (h < 20.5) sc = SCENES.sajja; else if (h < 21) sc = mixScene(SCENES.sajja, SCENES.camping, smooth(20.5, 21, h));
+  else sc = mixScene(SCENES.camping, SCENES.end, smooth(22, 23, h));
+  if (intro > 0) au.set(sc);
+  // objects: each owns a window of the night; they spin out and in at the borders
+  const mobile = innerWidth < 760, vh = W.viewH(), vw = vh * W.cam.aspect;
+  const wins = [[15, 16, 17.6, 18.05], [17.6, 18.05, 20.6, 21.05], [20.6, 21.05, 22.1, 22.6]];
+  heroes.forEach((w, i) => {
+    const [a, b, c, d] = wins[i], pres = smooth(a, b, h) * (1 - smooth(c, d, h)) * intro;
+    w.visible = pres > 0.01;
+    const po = mobile && popFor >= 0 ? 0.62 : 1, s = (mobile ? Math.min(1, vw / 3.2) : 1.45) * (0.2 + 0.8 * ease(pres)) * po;
+    w.scale.setScalar(s);
+    w.position.set(mobile ? 0 : vw * 0.02, (mobile ? (po < 1 ? vh * 0.2 : vh * 0.02) : vh * 0.06) + (1 - pres) * (h < b ? -0.6 : 0.6), 0);
+    w.rotation.y = (h - 16) * 1.6 + (1 - pres) * (h < b ? -2 : 2);
+    w.rotation.x = Math.sin(now / 2000 + i) * 0.08;
+  });
+  const rest = !dragging && Math.abs(tShown - t) < 0.004, hr = hourAt(t);
+  const at = [16, 18, 21].findIndex((s) => Math.abs(hr - s) < 1e-6);
+  if (rest && at >= 0 && intro >= 1) showPop(at); else if (dragging || at < 0) hidePop();
+});
+
+const inv = makeInvite(W, '../../../assets/invite.webp').catch((e) => (console.error(e), null));
+await openingShatter({ el: document.getElementById('op'), inv, au, top: 90, bottom: 130 });
+ui.classList.add('on'); draw(); au.set(SCENES.office);
+tween(1200, (v) => (intro = v));
+</script>
+</body>
+</html>

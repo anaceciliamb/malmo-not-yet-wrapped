@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>1 · One scroll</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>
+html{scroll-behavior:auto}
+body{overflow-x:hidden}
+main{position:relative;z-index:3}
+section{position:relative}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;padding:calc(var(--safe-t) + 64px) var(--gutter) calc(var(--safe-b) + 24px)}
+#open{height:230vh}
+#open .pin{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center}
+#open .kick{color:var(--mute)}
+#open .date{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%) scale(calc(.82 + var(--p,0)*.18));text-align:center;
+  font-size:clamp(110px,30vw,420px);color:var(--a);opacity:var(--p,0);pointer-events:none}
+#open .date .dot{color:var(--ink)}
+#open .date small{display:block;font-family:var(--font-serif);font-style:italic;font-weight:400;font-size:.16em;letter-spacing:0;color:var(--ink);margin-top:.18em}
+.scrollcue{display:flex;flex-direction:column;align-items:center;gap:10px;opacity:calc(1 - var(--p,0)*3)}
+.scrollcue i{display:block;width:1px;height:44px;background:linear-gradient(var(--ink),transparent);transform-origin:top;animation:cue 1.8s var(--ease-io) infinite}
+@keyframes cue{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+.ch{height:340vh}
+.ch .time{font-size:clamp(96px,21vw,330px);line-height:.8;will-change:transform}
+.ch .time .l{display:inline-block}
+.ch .line{font-size:clamp(26px,3.6vw,54px);margin-top:.35em;line-height:1}
+.ch .head{position:relative;z-index:2}
+.ch .slot{position:absolute;right:var(--gutter);bottom:calc(var(--safe-b) + 28px);width:min(360px,calc(100% - 2*var(--gutter)));will-change:transform,opacity}
+.ch .num{position:absolute;right:var(--gutter);top:calc(var(--safe-t) + 70px);color:var(--mute)}
+#end{min-height:100vh;padding:calc(var(--safe-t) + 90px) var(--gutter) calc(var(--safe-b) + 60px);display:flex;align-items:center}
+#end .ess{width:min(760px,100%)}
+.rail{position:fixed;z-index:20;top:calc(var(--safe-t) + 14px);left:var(--gutter);right:var(--gutter);display:flex;justify-content:space-between;align-items:center;gap:8px;
+  opacity:0;transform:translateY(-8px);transition:opacity .6s,transform .6s var(--ease-out);pointer-events:none}
+.rail.on{opacity:1;transform:none;pointer-events:auto}
+.rail .brand{font-weight:800;font-size:15px;font-variation-settings:"wdth" 90}
+.rail .brand i{font-family:var(--font-serif);font-weight:400;font-size:18px}
+.rail nav{display:flex;gap:6px}
+@media (max-width:760px){
+  .rail .brand{display:none}
+  .rail nav{width:100%;justify-content:space-between}
+  .ch .slot{left:var(--gutter);right:var(--gutter);width:auto;display:flex;justify-content:center}
+  .ch .num{display:none}
+}
+@media (prefers-reduced-motion:reduce){.scrollcue i{animation:none}}
+</style>
+</head>
+<body>
+<canvas class="fx-aurora" aria-hidden="true"></canvas>
+<canvas class="fx-gl" aria-hidden="true"></canvas>
+<div class="fx-grain" aria-hidden="true"></div>
+
+<header class="rail" id="rail">
+  <div class="brand"><span data-c="brand"></span> <i data-c="brandDate"></i></div>
+  <nav>
+    <a class="chip" href="#office" data-c="plan.1.w"></a>
+    <a class="chip" href="#sajja" data-c="plan.2.w"></a>
+    <a class="chip" href="#camping" data-c="plan.3.w"></a>
+    <a class="chip" href="#end" data-c="nav.end"></a>
+  </nav>
+</header>
+
+<main>
+  <section id="open">
+    <div class="pin">
+      <div class="t-kicker kick" data-c="open.kicker"></div>
+      <div class="date t-display" aria-hidden="true"><span data-c="end.day"></span><span class="dot">.</span><span data-c="end.month"></span><small data-c="end.weekday"></small></div>
+      <div class="scrollcue"><span class="t-kicker" data-c="open.cue"></span><i></i></div>
+    </div>
+  </section>
+
+  <section class="ch" id="office" data-v="office">
+    <div class="pin">
+      <div class="head"><div class="time t-display" data-c="plan.1.w"></div><div class="line t-serif" data-c="office.line"></div></div>
+      <div class="num t-kicker">01</div>
+      <div class="slot"></div>
+    </div>
+  </section>
+  <section class="ch" id="sajja" data-v="sajja">
+    <div class="pin">
+      <div class="head"><div class="time t-display" data-c="plan.2.w"></div><div class="line t-serif" data-c="sajja.line"></div></div>
+      <div class="num t-kicker">02</div>
+      <div class="slot"></div>
+    </div>
+  </section>
+  <section class="ch" id="camping" data-v="camping">
+    <div class="pin">
+      <div class="head"><div class="time t-display" data-c="plan.3.w"></div><div class="line t-serif" data-c="camping.line"></div></div>
+      <div class="num t-kicker">03</div>
+      <div class="slot"></div>
+    </div>
+  </section>
+  <section id="end"></section>
+</main>
+
+<script type="module">
+import { aurora, SCENES, ACCENT, mixScene, fill, essentials, wireCalendar, FACT_COPY, onFrame, clamp, ease, smooth, reduced } from '../shared/core.js';
+import { createWorld, makeInvite, makeHero } from '../shared/world.js';
+import { mountGame } from '../shared/games.js';
+
+const copy = {
+  ...FACT_COPY,
+  'brand': 'Malmö office', 'brandDate': '9.12',
+  'open.kicker': 'Malmö office · Christmas party',
+  'open.cue': 'Scroll',
+  'nav.end': 'Info',
+  'office.line': 'Office. Bugle at four.',
+  'sajja.line': 'Dinner. Såjja.',
+  'camping.line': 'Karaoke. Camping.',
+};
+fill(document, copy);
+document.getElementById('end').innerHTML = essentials(copy);
+wireCalendar(document, copy);
+
+const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
+const W = createWorld(document.querySelector('.fx-gl'));
+const open = document.getElementById('open'), openPin = open.querySelector('.pin');
+const chs = [...document.querySelectorAll('.ch')];
+const rail = document.getElementById('rail'), chips = [...rail.querySelectorAll('.chip')];
+
+// hero objects, one per chapter
+const heroes = chs.map((s) => { const o = makeHero[s.dataset.v](); o.visible = false; W.scene.add(o); return o; });
+const baseRot = heroes.map((h) => h.rotation.clone());
+chs.forEach((s) => mountGame(s.querySelector('.slot'), s.dataset.v, { accent: ACCENT[s.dataset.v] }));
+
+let inv = null;
+const fitInvite = () => {
+  if (!inv) return; const top = 110, bot = 110, g = Math.max(16, innerWidth * 0.04);
+  inv.fit(inv.contain(g, top, innerWidth - 2 * g, innerHeight - top - bot));
+};
+makeInvite(W, '../../../assets/invite.webp').then((i) => { inv = i; fitInvite(); }).catch((e) => console.error(e));
+addEventListener('resize', fitInvite);
+// tap the poster = jump to the shattered state
+open.addEventListener('click', (e) => { inv?.hit(e.clientX, e.clientY); scrollTo({ top: open.offsetTop + open.offsetHeight - innerHeight * 1.05, behavior: reduced ? 'auto' : 'smooth' }); });
+
+chips.forEach((c) => c.addEventListener('click', (e) => {
+  e.preventDefault(); const s = document.querySelector(c.getAttribute('href'));
+  const y = s.id === 'end' ? s.offsetTop : s.offsetTop + (s.offsetHeight - innerHeight) * 0.45;
+  scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+}));
+const prog = (el) => clamp((scrollY - el.offsetTop) / (el.offsetHeight - innerHeight));
+const scenes = ['office', 'sajja', 'camping'];
+
+onFrame(() => {
+  const mobile = innerWidth < 760, vh = W.viewH(), vw = vh * W.cam.aspect;
+  // ---- opening: scroll scrubs the shatter
+  const p = prog(open);
+  openPin.style.setProperty('--p', smooth(0.25, 0.85, p).toFixed(3));
+  if (inv) { inv.U.uP.value = smooth(0.02, 0.75, p); inv.mesh.visible = p < 0.99; }
+  let scene = mixScene(SCENES.invite, SCENES.burst, smooth(0, 0.5, p));
+  if (p > 0.6) scene = mixScene(SCENES.burst, SCENES.end, smooth(0.6, 1, p));
+  rail.classList.toggle('on', p > 0.9);
+
+  // ---- chapters: pinned scenes driven by their own progress
+  let current = -1;
+  chs.forEach((s, i) => {
+    const q = prog(s), r = s.getBoundingClientRect(), inView = r.top < innerHeight && r.bottom > 0;
+    const pin = s.querySelector('.pin'), time = pin.querySelector('.time'), line = pin.querySelector('.line'), slot = pin.querySelector('.slot');
+    const enter = ease(clamp(q / 0.22)), exit = smooth(0.82, 1, q);
+    if (inView && r.top <= innerHeight * 0.5 && r.bottom > innerHeight * 0.5) current = i;
+    time.style.transform = `translate3d(0,${(1 - enter) * 40 - exit * 30}vh,0)`;
+    time.style.opacity = 1 - exit;
+    line.style.opacity = smooth(0.12, 0.3, q) * (1 - exit); line.style.transform = `translateY(${(1 - smooth(0.12, 0.3, q)) * 20}px)`;
+    const gq = smooth(0.28, 0.42, q) * (1 - smooth(0.8, 0.9, q));
+    slot.style.opacity = gq; slot.style.transform = `translateY(${(1 - gq) * 40}px)`; slot.style.pointerEvents = gq > 0.5 ? 'auto' : 'none';
+    const h = heroes[i]; h.visible = inView && q > 0 && q < 1;
+    if (h.visible) {
+      const sc = mobile ? Math.min(1, vw / 3.2) : 1.35;
+      h.scale.setScalar(sc * (0.6 + 0.4 * enter));
+      h.position.set(mobile ? 0 : vw * 0.08, (1 - enter) * -vh * 0.9 + exit * vh * 1.1 + (mobile ? vh * 0.06 : 0), 0);
+      h.rotation.set(baseRot[i].x + (q - 0.5) * 0.4, baseRot[i].y + q * Math.PI * 2.2, baseRot[i].z);
+    }
+    if (q > 0 && q < 1 && inView) scene = mixScene(i ? SCENES[scenes[i - 1]] : SCENES.end, SCENES[scenes[i]], enter);
+  });
+  const endR = document.getElementById('end').getBoundingClientRect();
+  if (endR.top < innerHeight * 0.6) { scene = SCENES.end; current = 3; }
+  chips.forEach((c, i) => c.setAttribute('aria-current', i === current ? 'true' : 'false'));
+  au.set(scene);
+});
+</script>
+</body>
+</html>

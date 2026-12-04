@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>5 · The invite is the map</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>
+html,body{height:100%;overflow:hidden}
+.hub{position:fixed;inset:0;z-index:4;transition:opacity .5s}
+.hub.away{opacity:0;pointer-events:none}
+.kick{position:absolute;top:calc(var(--safe-t) + 22px);left:0;right:0;text-align:center;color:var(--mute)}
+.hot{position:absolute;border-radius:10px;cursor:pointer}
+.hot::before,.hot::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--ink);opacity:0;transition:opacity .3s,transform .4s var(--ease-back)}
+.hot::before{left:-6px;top:-6px;border-right:0;border-bottom:0;transform:translate(6px,6px)}
+.hot::after{right:-6px;bottom:-6px;border-left:0;border-top:0;transform:translate(-6px,-6px)}
+.hot:hover::before,.hot:hover::after,.hot:focus-visible::before,.hot:focus-visible::after,.hot.lit::before,.hot.lit::after{opacity:1;transform:none}
+.hot:focus-visible{outline:none}
+.chips{position:absolute;left:var(--gutter);right:var(--gutter);bottom:calc(var(--safe-b) + 26px);display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.chips .chip b{font-weight:700;color:var(--mute);margin-left:4px}
+.chips .chip:hover b,.chips .chip.on b{color:inherit}
+.venue{position:fixed;inset:0;z-index:5;visibility:hidden;pointer-events:none}
+.venue.on{visibility:visible}
+.venue .head{position:absolute;left:var(--gutter);top:calc(var(--safe-t) + 20px);opacity:0;transform:translateY(16px);transition:opacity .6s .5s,transform .9s .5s var(--ease-out)}
+.venue.on .head{opacity:1;transform:none}
+.venue .vt{font-size:clamp(84px,14vw,220px);line-height:.8}
+.venue .line{font-size:clamp(24px,3vw,44px);margin-top:.25em}
+.venue .gslot{position:absolute;right:var(--gutter);bottom:calc(var(--safe-b) + 28px);width:min(360px,calc(100% - 2*var(--gutter)));display:flex;justify-content:center;
+  opacity:0;transform:translateY(24px);transition:opacity .5s,transform .7s var(--ease-out)}
+.venue.on .gslot{opacity:1;transform:none;transition-delay:.9s;pointer-events:auto}
+.venue .gslot .game{width:100%}
+.venue .close{position:absolute;top:calc(var(--safe-t) + 16px);right:var(--gutter);opacity:0;transition:opacity .4s .6s}
+.venue.on .close{opacity:1;pointer-events:auto}
+.venue .ess-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(var(--safe-t) + 70px) var(--gutter) calc(var(--safe-b) + 30px)}
+.venue .ess-wrap .ess{width:min(720px,100%)}
+.venue.on .ess-wrap{pointer-events:auto}
+@media (max-width:760px){
+  .venue .gslot{left:var(--gutter);right:var(--gutter);width:auto}
+  .chips{bottom:calc(var(--safe-b) + 40px)}
+}
+</style>
+</head>
+<body>
+<canvas class="fx-aurora" aria-hidden="true"></canvas>
+<canvas class="fx-gl" aria-hidden="true"></canvas>
+<div class="fx-grain" aria-hidden="true"></div>
+
+<div class="hub" id="hub">
+  <div class="kick t-kicker" data-c="hub.kicker"></div>
+  <div id="hots"></div>
+  <nav class="chips" id="chips" aria-label="Parts of the invite"></nav>
+</div>
+
+<div class="venue" id="venue" aria-hidden="true">
+  <div class="head" id="vhead"><div class="vt t-display" id="vw"></div><div class="line t-serif" id="vline"></div></div>
+  <div class="gslot" id="gslot"></div>
+  <div class="ess-wrap" id="ess" hidden></div>
+  <button class="btn ghost g-small close" id="close" data-c="close"></button>
+</div>
+
+<script type="module">
+import { aurora, SCENES, ACCENT, fill, essentials, wireCalendar, FACT_COPY, onFrame, lerp, ease, reduced, tween } from '../shared/core.js';
+import { createWorld, makeInvite, makeHero } from '../shared/world.js';
+import { mountGame } from '../shared/games.js';
+
+const copy = {
+  ...FACT_COPY,
+  'hub.kicker': 'Malmö office · Christmas party',
+  'close': 'Back to the invite',
+  'office.line': 'Office. Bugle at four.',
+  'sajja.line': 'Dinner. Såjja.',
+  'camping.line': 'Karaoke. Camping.',
+  'info.chip': 'Info',
+  'info.aria': 'Date and calendar',
+};
+fill(document, copy);
+
+// parts of the invite image (uv, origin bottom-left): the plan line + the matching illustration
+const PARTS = [
+  { v: 'office', w: copy['plan.1.w'], p: copy['plan.1.p'], a: [0.28, 0.44, 0.72, 0.5], b: [0, 0.29, 0.09, 0.5] },
+  { v: 'sajja', w: copy['plan.2.w'], p: copy['plan.2.p'], a: [0.26, 0.38, 0.74, 0.44], b: [0.72, 0, 0.92, 0.2] },
+  { v: 'camping', w: copy['plan.3.w'], p: copy['plan.3.p'], a: [0.31, 0.32, 0.69, 0.38], b: [0, 0, 0.14, 0.27] },
+  { v: 'end', w: '', p: copy['info.chip'], a: [0.27, 0.58, 0.73, 0.645], b: [0.3, 0.73, 0.7, 0.98] },
+];
+
+const au = aurora(document.querySelector('.fx-aurora'), SCENES.invite);
+const W = createWorld(document.querySelector('.fx-gl'));
+const heroes = {}; ['office', 'sajja', 'camping'].forEach((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; heroes[v] = w; });
+const hub = document.getElementById('hub'), hots = document.getElementById('hots'), chipsEl = document.getElementById('chips'), venue = document.getElementById('venue');
+const vw = document.getElementById('vw'), vline = document.getElementById('vline'), gslot = document.getElementById('gslot'), essEl = document.getElementById('ess');
+essEl.innerHTML = essentials(copy); wireCalendar(document, copy);
+
+hots.innerHTML = PARTS.map((P, i) => `<button class="hot" data-i="${i}" aria-label="${P.v === 'end' ? copy['info.aria'] : P.w + ' ' + P.p}"></button><button class="hot" data-i="${i}" tabindex="-1" aria-hidden="true"></button>`).join('');
+chipsEl.innerHTML = PARTS.map((P, i) => `<button class="chip" data-i="${i}">${P.w ? P.w + '<b>' + P.p + '</b>' : P.p}</button>`).join('');
+
+let inv = null, rect = null, hover = -1, open = -1, lift = 0, show = 0, busy = false;
+const layout = () => {
+  if (!inv) return; const g = Math.max(16, innerWidth * 0.05), top = innerWidth < 760 ? 70 : 64, bot = innerWidth < 760 ? 150 : 100;
+  rect = inv.contain(g, top, innerWidth - 2 * g, innerHeight - top - bot); inv.fit(rect);
+  // hot zones in css px
+  const hs = [...hots.children];
+  PARTS.forEach((P, i) => [P.a, P.b].forEach((r, k) => {
+    const el = hs[i * 2 + k]; Object.assign(el.style, { left: rect.x + r[0] * rect.w + 'px', top: rect.y + (1 - r[3]) * rect.h + 'px', width: (r[2] - r[0]) * rect.w + 'px', height: (r[3] - r[1]) * rect.h + 'px' });
+  }));
+  // orbit centre: world origin expressed in the poster's local space
+  const s = inv.mesh.scale.x; inv.U.uOrbit.value.set(-inv.mesh.position.x / s, -inv.mesh.position.y / s + (innerWidth < 760 ? 0.15 : 0), 0);
+  inv.U.uRad.value = Math.min(0.75, (W.viewH() * W.cam.aspect * 0.42) / s);
+};
+addEventListener('resize', layout);
+
+const setRegion = (i) => {
+  const P = PARTS[i]; inv.U.uRegA.value.set(...P.a); inv.U.uRegB.value.set(...P.b);
+};
+const hoverOn = (i) => { if (open >= 0 || busy || !inv) return; if (hover !== i) { hover = i; setRegion(i); } mark(i); };
+const hoverOff = () => { if (open >= 0) return; hover = -1; mark(-1); };
+const mark = (i) => { hots.querySelectorAll('.hot').forEach((h) => h.classList.toggle('lit', +h.dataset.i === i)); chipsEl.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', +c.dataset.i === i)); };
+
+const games = {};
+const openPart = async (i) => {
+  if (busy || open >= 0 || !inv) return; busy = true; open = i; setRegion(i); mark(i);
+  const P = PARTS[i]; au.set(SCENES[P.v]);
+  hub.classList.add('away'); venue.setAttribute('aria-hidden', 'false');
+  vw.textContent = P.w; vline.textContent = P.v === 'end' ? '' : copy[P.v + '.line'];
+  document.getElementById('vhead').hidden = P.v === 'end'; essEl.hidden = P.v !== 'end'; gslot.hidden = P.v === 'end';
+  gslot.querySelectorAll('.game').forEach((g) => (g.style.display = 'none'));
+  if (P.v !== 'end') { if (!games[P.v]) games[P.v] = mountGame(gslot, P.v, { accent: ACCENT[P.v] }); games[P.v].el.style.display = ''; }
+  venue.classList.add('on');
+  await tween(1500, (t) => { inv.U.uRP.value = t; inv.U.uDim.value = t; }, (t) => t);
+  busy = false; document.getElementById('close').focus({ preventScroll: true });
+};
+const closePart = async () => {
+  if (busy || open < 0) return; busy = true; venue.classList.remove('on'); venue.setAttribute('aria-hidden', 'true'); au.set(SCENES.invite);
+  const was = open; open = -1;
+  await tween(1300, (t) => { inv.U.uRP.value = 1 - t; inv.U.uDim.value = 1 - t; }, (t) => t);
+  hub.classList.remove('away'); busy = false; hover = -1; mark(-1);
+  hots.querySelector(`.hot[data-i="${was}"]`)?.focus({ preventScroll: true });
+};
+[hots, chipsEl].forEach((root) => {
+  root.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-i]'); if (b) hoverOn(+b.dataset.i); });
+  root.addEventListener('pointerout', (e) => { if (!e.relatedTarget?.closest?.('[data-i]')) hoverOff(); });
+  root.addEventListener('focusin', (e) => { const b = e.target.closest('[data-i]'); if (b) hoverOn(+b.dataset.i); });
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) openPart(+b.dataset.i); });
+});
+document.getElementById('close').addEventListener('click', closePart);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closePart(); });
+
+onFrame((now, dt) => {
+  if (!inv) return; const k = 1 - Math.pow(0.004, dt / 1000);
+  lift = lerp(lift, hover >= 0 && open < 0 ? 1 : 0, k); inv.U.uLift.value = reduced ? 0 : lift;
+  const P = open >= 0 ? PARTS[open] : null;
+  show = lerp(show, P && P.v !== 'end' && inv.U.uRP.value > 0.4 ? 1 : 0, k);
+  const mobile = innerWidth < 760, vh = W.viewH(), vwW = vh * W.cam.aspect;
+  Object.entries(heroes).forEach(([v, w]) => {
+    const on = !!P && P.v === v; w.visible = on && show > 0.01;
+    if (!w.visible) return;
+    w.scale.setScalar((mobile ? Math.min(0.95, vwW / 3.3) : 1.35) * ease(show));
+    w.position.set(0, mobile ? vh * 0.05 : 0, 1);
+    w.rotation.y = now / 2600 + (1 - show) * 3; w.rotation.x = Math.sin(now / 1800) * 0.08;
+  });
+});
+
+inv = await makeInvite(W, '../../../assets/invite.webp', { gx: 64, gy: 36 }).catch((e) => (console.error(e), null));
+layout();
+if (inv) { inv.U.uDim.value = 1; tween(1200, (t) => (inv.U.uDim.value = 1 - t)); }
+</script>
+</body>
+</html>
