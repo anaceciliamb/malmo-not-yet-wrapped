@@ -58,87 +58,65 @@ body{user-select:none;-webkit-user-select:none}
 .next:hover{transform:scale(1.08)}
 .next[disabled]{opacity:0;pointer-events:none}
 
-/* ---------- the pass ---------- */
-.tkwrap{perspective:1600px;display:flex;flex-direction:column;align-items:center;gap:14px}
-.tk{--rx:0;--ry:0;--mx:50%;--my:30%;--flip:0;position:relative;height:min(660px,calc(100svh - 230px));aspect-ratio:.56;max-width:88vw;
-  transform-style:preserve-3d;transform:rotateY(calc(var(--rx)*1deg + var(--flip)*180deg)) rotateX(calc(var(--ry)*1deg));transition:transform .9s var(--ease-io)}
-.tk.live{transition:transform .15s linear}
-.beat:not(.on) .tk{transform:translateY(60px) rotateX(35deg);opacity:0}
-.tk{opacity:1;transition:transform .9s var(--ease-out),opacity .8s}
-.face{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;display:flex;flex-direction:column;
-  background:linear-gradient(158deg,#1d1828,#0b0a12 52%,#160e1e);box-shadow:0 50px 90px rgba(0,0,0,.6);
-  --n1:27%;--n2:83%;
-  -webkit-mask:radial-gradient(circle 13px at 0 var(--n1),#0000 97%,#000),radial-gradient(circle 13px at 100% var(--n1),#0000 97%,#000),
-               radial-gradient(circle 11px at 0 var(--n2),#0000 97%,#000),radial-gradient(circle 11px at 100% var(--n2),#0000 97%,#000);
-  -webkit-mask-composite:source-in;
-  mask:radial-gradient(circle 13px at 0 var(--n1),#0000 97%,#000),radial-gradient(circle 13px at 100% var(--n1),#0000 97%,#000),
-       radial-gradient(circle 11px at 0 var(--n2),#0000 97%,#000),radial-gradient(circle 11px at 100% var(--n2),#0000 97%,#000);
-  mask-composite:intersect}
-/* chrome edge */
-.face::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;
-  background:linear-gradient(calc(140deg + var(--rx)*4deg),#fff 0%,#6d6a78 22%,#f3f0ff 40%,#4a4756 62%,#fff 80%,#8b88a0 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-/* holo foil + specular */
-.face::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;mix-blend-mode:color-dodge;opacity:var(--holo,.2);
-  background:
-    radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.35),transparent 38%),
-    linear-gradient(115deg,transparent 30%,rgba(200,255,61,.55) 40%,rgba(61,242,255,.55) 48%,rgba(255,79,216,.55) 56%,transparent 66%) calc(var(--mx) * 1.6) 0/260% 100%,
-    repeating-linear-gradient(62deg,rgba(255,255,255,.07) 0 1px,transparent 1px 5px)}
-.tk.full .face{--holo:.38}
-.perf{height:0;border-top:2px dashed rgba(246,241,234,.2);margin:0 22px;flex:none}
-.tk-head{height:27%;padding:22px 24px 14px;display:flex;flex-direction:column;justify-content:space-between;flex:none}
-.tk-head .k{display:flex;justify-content:space-between;color:var(--mute)}
-.tk-head .date{font-size:clamp(64px,10vh,96px);line-height:.78;color:var(--a)}
-.tk-head .date .dot{color:var(--ink)}
-.tk-head .day{font-size:20px;margin-top:2px}
-.slots{flex:1;display:flex;flex-direction:column;padding:4px 24px;min-height:0}
-.slot{flex:1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;border-bottom:1px solid rgba(246,241,234,.1);text-align:left;position:relative;min-height:0;cursor:pointer}
-.slot:last-child{border-bottom:0}
-.slot .w{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--mute)}
-.slot .t{display:block;font-weight:800;font-size:clamp(20px,3.2vh,27px);letter-spacing:-.03em;line-height:1;font-variation-settings:"wdth" 85}
-.slot .m{display:block;font-family:var(--font-serif);font-style:italic;font-size:clamp(15px,2.2vh,18px);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;margin-top:3px}
-.slot.made .m{color:var(--ink)}
-.disc{position:relative;width:clamp(56px,9.5vh,76px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}
-.disc .ring{position:absolute;inset:0;border-radius:50%;border:1.5px dashed rgba(246,241,234,.3);transition:border-color .3s,transform .4s var(--ease-back)}
-.slot:hover .disc .ring{border-color:var(--ink);transform:scale(1.06)}
-.disc .play{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.disc img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%;object-fit:cover;
-  box-shadow:0 0 0 2px #d9d6e6,0 0 0 3px #555,0 6px 18px rgba(0,0,0,.5)}
-.disc .song{position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:800;font-size:12px;line-height:1;padding:6px;
-  background:radial-gradient(circle,#2a1036 0 18%,#0c0812 19% 100%);box-shadow:0 0 0 2px #d9d6e6,0 0 0 3px #555;color:var(--camping)}
-.slot.made .ring{border-style:solid;border-color:transparent}
-.slot.made .play{display:none}
-.stamp{position:absolute;right:-12px;top:50%;width:clamp(70px,11vh,92px);aspect-ratio:1;margin-top:calc(clamp(70px,11vh,92px)/-2);pointer-events:none;opacity:0;
-  transform:scale(2.2) rotate(var(--r,-12deg));mix-blend-mode:screen}
-.slot.made .stamp{opacity:.9;transform:scale(1) rotate(var(--r,-12deg));transition:transform .45s cubic-bezier(.5,0,.2,1.4),opacity .1s}
-.slot.made.quiet .stamp{transition:none}
-.stub{height:17%;flex:none;padding:12px 24px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
-.stub .k{color:var(--mute)}
-.stub .no{font-size:clamp(28px,4.6vh,40px);line-height:.9;margin-top:4px}
-.bars{width:110px;height:38px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 8px,var(--ink) 8px 11px,transparent 11px 13px);opacity:.75;border-radius:2px}
-.back{transform:rotateY(180deg)}
-.back-in{padding:24px;display:flex;flex-direction:column;gap:14px;height:100%}
-.back-in .ess{gap:14px}
-.back-in .ess-date{font-size:clamp(54px,8vh,70px)}
-.back-in .ess-day{font-size:20px}
-.back-in .ess-list li{grid-template-columns:3.6em 1fr auto;padding:9px 0}
-.back-in .ess-list .t{font-size:19px}
-.back-in .ess-list .p{font-size:16px}
-.back-in .ess-cta{flex-direction:column}
-.back-in .ess-cta .btn{justify-content:center}
-.under{display:flex;gap:8px;align-items:center}
-.under .reset{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding:10px}
+/* ---------- the pass: a flat, graphic poster in one colour, drawn on a canvas (same drawing exports to PNG) ---------- */
+.b-pass{grid-template-columns:minmax(0,560px) auto;justify-content:center}
+.b-pass .head .s{color:var(--ink)}
+.sw{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;transition:opacity .8s .35s,translate .9s var(--ease-out) .35s}
+.beat:not(.on) .sw{opacity:0;translate:0 14px;transition:opacity .3s,translate .3s}
+.sw button{width:38px;height:38px;background:var(--c);border-radius:2px;position:relative;transition:transform .35s var(--ease-back)}
+.sw button:hover{transform:translateY(-3px)}
+.sw button[aria-checked="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:3px;background:var(--c)}
+.sw.ask button{animation:sw-ask 1.6s var(--ease-io) infinite;animation-delay:calc(var(--k)*90ms)}
+@keyframes sw-ask{0%,60%,100%{transform:none}30%{transform:translateY(-6px)}}
+.pwrap{display:flex;flex-direction:column;align-items:center;gap:14px;perspective:1800px}
+.pass{position:relative;width:min(88vw,calc((100svh - 250px)*.8),520px);aspect-ratio:4/5;transform-style:preserve-3d;
+  transform:rotateY(calc(var(--flip,0)*180deg));transition:transform .9s var(--ease-io),opacity .8s,translate .9s var(--ease-out)}
+.beat:not(.on) .pass{opacity:0;translate:0 50px}
+.pface{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#0b0b0c;box-shadow:0 40px 80px rgba(0,0,0,.55)}
+.pface canvas{display:block;width:100%;height:100%}
+.hits button{position:absolute;outline:none}
+.hits button:focus-visible{box-shadow:0 0 0 2px var(--pc)}
+.hits button[disabled]{cursor:default}
+.pface.back{transform:rotateY(180deg);padding:7% 6%;display:flex;flex-direction:column;color:var(--pc);border-top:40px solid var(--pc)}
+.pface.back .ess{gap:14px}
+.pface.back .ess-date{font-size:clamp(54px,9vh,84px);color:var(--pc)}
+.pface.back .ess-date .dot,.pface.back .ess-day{color:var(--pc)}
+.pface.back .ess-day{font-size:20px}
+.pface.back .ess-list{border-color:var(--pc)}
+.pface.back .ess-list li{grid-template-columns:3.6em 1fr auto;padding:9px 0;border-color:color-mix(in srgb,var(--pc) 40%,transparent)}
+.pface.back .ess-list .t{font-size:19px}
+.pface.back .ess-list .p{font-size:16px;color:var(--pc)}
+.pface.back .ess-cta{flex-direction:column}
+.pface.back .ess-cta .btn{justify-content:center;border-radius:2px;background:var(--pc);color:var(--pon)}
+.pface.back .ess-cta .btn.ghost{background:transparent;color:var(--pc);box-shadow:inset 0 0 0 1.5px var(--pc);backdrop-filter:none}
+.under{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}
+.under .lnk{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding:10px}
+.under .lnk:hover{color:var(--ink)}
+.under .lnk[hidden]{display:none}
+
+/* ---------- signature pad ---------- */
+.sg{position:fixed;inset:0;z-index:32;display:grid;place-items:center;padding:var(--gutter);background:rgba(7,6,13,.86);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);visibility:hidden;opacity:0;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
+.sg.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .4s}
+.sg-in{width:min(760px,100%);display:flex;flex-direction:column;gap:14px}
+.sg-in .t-display{font-size:clamp(40px,7vw,80px);line-height:.85;color:var(--pc)}
+.sg-pad{position:relative;width:100%;aspect-ratio:2/1;background:#0b0b0c;box-shadow:inset 0 0 0 1.5px var(--pc);touch-action:none;cursor:crosshair}
+.sg-pad canvas{position:absolute;inset:0;width:100%;height:100%}
+.sg-pad::after{content:"";position:absolute;left:6%;right:6%;bottom:24%;height:1.5px;background:var(--pc);opacity:.5;pointer-events:none}
+.sg-row{display:flex;gap:8px;justify-content:space-between}
+.sg-row .btn{border-radius:2px}
+.sg-row .btn:not(.ghost){background:var(--pc);color:var(--pon)}
 
 /* ---------- game overlay ---------- */
 .gm{position:fixed;inset:0;z-index:30;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
 .gm.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .5s}
 .gm::before{content:"";position:absolute;inset:0;background:rgba(7,6,13,.8);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2)}
 .gm-host{position:absolute;inset:0}
-.gm-bar{position:absolute;z-index:5;top:calc(var(--safe-t) + 14px);left:var(--gutter);right:var(--gutter);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.gm-bar{position:absolute;z-index:5;bottom:calc(var(--safe-b) + 14px);left:var(--gutter);right:var(--gutter);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 .gm-bar>*{pointer-events:auto}
 .gm-bar .k{color:var(--mute)}
 .gm-x{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--line);font-size:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.gm-add{position:absolute;z-index:5;left:50%;bottom:calc(var(--safe-b) + 26px);transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .4s,transform .6s var(--ease-back)}
+.gm-add{position:absolute;z-index:5;left:50%;bottom:calc(var(--safe-b) + 18px);transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .4s,transform .6s var(--ease-back)}
 .gm-add.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .gm-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 
@@ -146,8 +124,9 @@ body{user-select:none;-webkit-user-select:none}
   .b-pass{grid-template-columns:1fr;justify-items:center;align-content:center;gap:14px;padding-top:calc(var(--safe-t) + 56px)}
   .b-pass .head{text-align:center}
   .b-pass .head .h{font-size:clamp(40px,11vw,64px)}
-  .b-pass .head .s,.b-pass .head .s2{display:none}
-  .tk{height:min(600px,calc(100svh - 230px))}
+  .b-pass .head .s{font-size:19px;margin-top:.2em}.b-pass .head .s2{display:none}
+  .sw{justify-content:center;margin-top:12px;gap:7px}.sw button{width:34px;height:34px}
+  .pass{width:min(88vw,calc((100svh - 300px)*.8))}
   .brand{display:none}
 }
 @media (max-width:760px){
@@ -186,32 +165,23 @@ body{user-select:none;-webkit-user-select:none}
     <div class="time t-display rv" style="--i:1"><span data-c="plan.3.w"></span></div>
     <div class="line t-serif rv" style="--i:2"><span data-c="camping.line"></span></div>
   </section>
-  <section class="beat b-pass" data-v="end">
+  <section class="beat b-pass" data-v="end" id="bpass">
     <div class="head">
       <div class="h t-display rv"><span data-c="pass.h"></span></div>
-      <div class="s t-serif rv" style="--i:1"><span data-c="pass.s"></span></div>
+      <div class="s t-serif rv" style="--i:1"><span id="step"></span></div>
+      <div class="sw" id="sw" role="radiogroup"></div>
       <div class="s2 t-kicker rv" style="--i:2"><span id="count"></span></div>
     </div>
-    <div class="tkwrap">
-      <div class="tk" id="tk">
-        <div class="face front">
-          <div class="tk-head">
-            <div class="k t-kicker"><span data-c="pass.kicker"></span><span data-c="pass.label"></span></div>
-            <div><div class="date t-display"><span data-c="end.day"></span><span class="dot">.</span><span data-c="end.month"></span></div><div class="day t-serif" data-c="pass.day"></div></div>
-          </div>
-          <div class="perf"></div>
-          <div class="slots" id="slots"></div>
-          <div class="perf"></div>
-          <div class="stub">
-            <div><div class="k t-kicker" data-c="pass.admit"></div><div class="no t-display" id="no"></div></div>
-            <div class="bars" aria-hidden="true"></div>
-          </div>
-        </div>
-        <div class="face back"><div class="back-in" id="back"></div></div>
+    <div class="pwrap">
+      <div class="pass" id="pass">
+        <div class="pface front"><canvas id="pc" aria-hidden="true"></canvas><div class="hits" id="hits"></div></div>
+        <div class="pface back" id="back"></div>
       </div>
       <div class="under">
         <button class="btn ghost g-small" id="flip" data-c="pass.flip"></button>
-        <button class="reset" id="reset" data-c="pass.reset"></button>
+        <button class="lnk" id="savePng" data-c="pass.save"></button>
+        <button class="lnk" id="resign" data-c="pass.resign"></button>
+        <button class="lnk" id="reset" data-c="pass.reset"></button>
       </div>
     </div>
   </section>
@@ -229,8 +199,16 @@ body{user-select:none;-webkit-user-select:none}
   <button class="btn gm-add" id="gmAdd" data-c="pass.add"></button>
 </div>
 
+<div class="sg" id="sg" aria-hidden="true" role="dialog" aria-labelledby="sgH">
+  <div class="sg-in">
+    <div class="t-display" id="sgH" data-c="sign.h"></div>
+    <div class="sg-pad" id="sgPad"><canvas id="sgc"></canvas></div>
+    <div class="sg-row"><button class="btn ghost" id="sgClear" data-c="sign.clear"></button><span><button class="btn ghost" id="sgX" data-c="sign.cancel"></button> <button class="btn" id="sgDone" data-c="sign.done"></button></span></div>
+  </div>
+</div>
+
 <script type="module">
-import { aurora, SCENES, ACCENT, fill, essentials, wireCalendar, FACT_COPY, onFrame, lerp, ease, ptr, reduced, tween } from '../shared/core.js';
+import { aurora, SCENES, ACCENT, fill, essentials, wireCalendar, FACT_COPY, onFrame, lerp, ease, ptr, reduced, tween, clamp } from '../shared/core.js';
 import { createWorld, makeHero } from '../shared/world.js';
 import { Sound } from '../../../js/audio.js';
 
@@ -245,20 +223,26 @@ const copy = {
   'sajja.k': 'Dinner', 'sajja.line': 'Såjja.',
   'camping.k': 'Karaoke', 'camping.line': 'Camping. Late.',
   'pass.h': 'Your pass.',
-  'pass.s': 'Play each game to fill it.',
+  'step.color': 'First, pick your colour.', 'step.sign': 'Now sign it. Tap the line on the pass.',
+  'step.play': 'Play each game to fill it.', 'step.done': 'Done. See you on the wall.',
+  'pass.color': 'Your colour', 'color.lime': 'Lime', 'color.yellow': 'Yellow', 'color.tangerine': 'Tangerine', 'color.pink': 'Pink', 'color.violet': 'Violet', 'color.cyan': 'Cyan',
+  'pass.event': 'Christmas party', 'pass.when': 'Wed 9 Dec', 'pass.no': 'No.', 'pass.year': 'MMXXVI',
+  'pass.signed': 'Signed', 'pass.sign': 'Sign here', 'pass.queue': 'In the queue',
+  'pass.save': 'Save image', 'pass.resign': 'Sign again',
+  'empty.office': 'Your drink', 'empty.sajja': 'Your plate', 'empty.camping': 'Your song',
+  'k.office': 'The drink', 'k.sajja': 'The plate', 'k.camping': 'The song',
+  'sign.h': 'Sign your name.', 'sign.clear': 'Clear', 'sign.cancel': 'Cancel', 'sign.done': 'Done',
   'pass.count': '{n} of 3',
   'pass.countFull': 'Complete.',
   'pass.kicker': 'Malmö office', 'pass.label': 'Pass',
   'pass.day': 'Wednesday',
-  'pass.admit': 'Admit one',
   'pass.play': 'Play',
   'pass.flip': 'Turn over', 'pass.front': 'Front',
   'pass.reset': 'Start over',
   'pass.add': 'Add to pass',
-  'stamp.ring': 'Malmö · 9 Dec 2026 · ',
   // what lands on the pass, per game (when the game does not name it)
-  'made.drink': 'Your drink', 'made.pleats': '{n} pleats, by hand', 'made.bugle': 'Bugle, blown', 'made.clockout': 'Clocked out', 'made.cork': 'Cork, popped',
-  'made.dumpling': 'Your dumpling', 'made.susan': 'Dumpling, caught', 'made.spin': 'Table, spun',
+  'made.drink': 'Your drink', 'made.pleats': '{n} pleats, by hand', 'made.sauces': '{n} sauces, spun', 'made.bugle': 'Bugle, blown', 'made.clockout': 'Clocked out', 'made.cork': 'Cork, popped',
+  'made.dumpling': 'Your dumpling', 'made.drizzle': 'Your plate', 'made.noodles': 'Your noodles', 'made.susan': 'Dumpling, caught', 'made.spin': 'Table, spun',
   'made.queue': 'No. {n}',
   'game.office': '16:00 · Office', 'game.sajja': '18:00 · Såjja', 'game.camping': 'Late · Camping',
   'loading': 'Loading',
@@ -272,7 +256,7 @@ const qs = new URLSearchParams(location.search);
 const pick = (k, list, def) => (list.includes(qs.get(k)) ? qs.get(k) : def);
 const GAME = {
   office: pick('office', ['drink', 'bugle', 'clockout', 'cork'], 'drink'),
-  sajja: pick('sajja', ['dumpling', 'susan', 'spin'], 'dumpling'),
+  sajja: pick('sajja', ['noodles', 'drizzle', 'dumpling', 'susan', 'spin'], 'noodles'),
   camping: pick('karaoke', ['roulette', 'sing'], 'roulette'),
 };
 const PATH = (v, id) => (v === 'camping' ? `../../karaoke/${id}.js` : `../../games/${id}/game.js`);
@@ -280,9 +264,12 @@ const V = ['office', 'sajja', 'camping'];
 
 // ---------- world
 const PARTY = { ...SCENES.burst, intensity: 0.85, speed: 0.9 };
+const PASS_AU = { ...SCENES.end, intensity: 0.4, speed: 0.6 };
 const au = aurora(document.querySelector('.fx-aurora'), PARTY);
 const W = createWorld(document.querySelector('.fx-gl'));
-W.swarm.calm('.beat.on .rv, .beat.on .tkwrap, .nav, .top');
+// the client found the swarm busy: here it is a few big, slow, well-lit baubles, and none on the pass
+W.swarm.tone({ dens: 0.6, size: 1.7, drift: 0.3, spin: 0.35, flyby: false, stars: false, lit: 2.2 });
+W.swarm.calm('.beat.on .rv, .beat.on .pwrap, .nav, .top');
 const heroes = V.map((v) => { const o = makeHero[v](); const w = new W.THREE.Group(); w.add(o); W.scene.add(w); w.visible = false; return w; });
 const sound = new Sound();
 const snd = document.getElementById('snd');
@@ -302,73 +289,270 @@ const go = (i) => {
   const prev = beats[idx]; if (prev) { prev.classList.remove('on'); prev.classList.add('out'); setTimeout(() => prev.classList.remove('out'), 900); }
   idx = i; beats[i].classList.add('on');
   const v = beats[i].dataset.v;
-  au.set(v === 'party' ? PARTY : SCENES[v]);
-  W.swarm.setVenue(v === 'end' ? (allMade() ? 'end' : 'party') : v);
+  au.set(v === 'party' ? PARTY : v === 'end' ? PASS_AU : SCENES[v]);
+  W.swarm.setVenue(v === 'end' ? 'none' : 'baubles');
   [...dots.children].forEach((d, k) => d.setAttribute('aria-current', k === i ? 'true' : 'false'));
   nextB.disabled = i === beats.length - 1; hint.style.opacity = i === 0 ? 1 : 0;
 };
 dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go([...dots.children].indexOf(b)); });
 nextB.addEventListener('click', () => go(idx + 1));
 addEventListener('keydown', (e) => {
-  if (!started || gmOpen || e.target.matches('input,textarea')) return;
+  if (!started || gmOpen || sg.classList.contains('on') || e.target.matches('input,textarea')) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(idx + 1); }
   if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx - 1); }
 });
 let wheelAcc = 0;
-addEventListener('wheel', (e) => { if (!started || gmOpen) return; wheelAcc += e.deltaY + e.deltaX; if (Math.abs(wheelAcc) > 60) { go(idx + Math.sign(wheelAcc)); wheelAcc = 0; } }, { passive: true });
+addEventListener('wheel', (e) => { if (!started || gmOpen || sg.classList.contains('on')) return; wheelAcc += e.deltaY + e.deltaX; if (Math.abs(wheelAcc) > 60) { go(idx + Math.sign(wheelAcc)); wheelAcc = 0; } }, { passive: true });
 let sw = null;
 show.addEventListener('pointerdown', (e) => { sw = { x: e.clientX, y: e.clientY }; });
 show.addEventListener('pointerup', (e) => {
   if (!sw || !started) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
   if (Math.max(Math.abs(dx), Math.abs(dy)) > 50) { const d = Math.abs(dx) > Math.abs(dy) ? dx : dy; go(idx + (d < 0 ? 1 : -1)); return; }
-  if (idx < beats.length - 1 && !e.target.closest('button,a,.tkwrap')) go(idx + 1); // tap to advance (not on the pass)
+  if (idx < beats.length - 1 && !e.target.closest('button,a,.pwrap,.sw')) go(idx + 1); // tap to advance (not on the pass)
 });
 
-// ---------- the pass
+// ---------- the pass: one colour, signed by hand, filled by the games. Drawn on a canvas so the same drawing exports as an image.
 const KEY = 'malmo-v2-pass6';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
+const COLORS = [
+  { id: 'lime', c: '#c8ff3d' }, { id: 'yellow', c: '#ffc93d' }, { id: 'tangerine', c: '#ff7a3d' },
+  { id: 'pink', c: '#ff2fd0' }, { id: 'violet', c: '#7b2cff', on: '#f6f1ea', soft: '#b294ff' }, { id: 'cyan', c: '#3df2ff' },
+];
+const BG = '#0b0b0c', UNPRINTED = { c: '#f6f1ea' };
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: keep in memory */ } };
-let state = load() || { no: String(Math.floor(Math.random() * 900) + 100), made: {} };
+const fresh = (o = {}) => ({ no: o.no || String(Math.floor(Math.random() * 900) + 100), color: o.color || null, sig: o.sig || null, made: o.made || {} });
+let state = fresh(load());
 const allMade = () => V.every((v) => state.made[v]);
-const stampSVG = (v, i) => `<svg class="stamp" viewBox="0 0 96 96" aria-hidden="true"><defs>
-  <filter id="ink${i}"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="${i * 7 + 3}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6"/><feComposite in="SourceGraphic" operator="in"/></filter>
-  <path id="rp${i}" d="M48 48 m-34 0 a34 34 0 1 1 68 0 a34 34 0 1 1 -68 0"/></defs>
-  <g filter="url(#ink${i})" fill="none" stroke="${ACCENT[v]}" color="${ACCENT[v]}"><circle cx="48" cy="48" r="44" stroke-width="3"/><circle cx="48" cy="48" r="27" stroke-width="1.2"/>
-  <text font-family="Space Mono" font-size="8.4" letter-spacing="1.6" fill="currentColor" stroke="none"><textPath href="#rp${i}">${(copy['stamp.ring'] + copy[`plan.${i + 1}.p`] + ' · ').toUpperCase()}</textPath></text></g></svg>`;
-const slots = document.getElementById('slots');
-slots.innerHTML = V.map((v, i) => `<button class="slot" data-v="${v}" style="--r:${[-14, 9, -6][i]}deg">
-  <span><span class="w">${copy[`plan.${i + 1}.w`]}</span><span class="t">${copy[`plan.${i + 1}.p`]}</span><span class="m"></span></span>
-  <span class="disc"><span class="ring"></span><span class="play">${copy['pass.play']}</span></span>${stampSVG(v, i)}</button>`).join('');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const render = (quietV) => {
-  V.forEach((v) => {
-    const el = slots.querySelector(`[data-v="${v}"]`), m = state.made[v], disc = el.querySelector('.disc');
-    el.classList.toggle('made', !!m); el.classList.toggle('quiet', !!m && v !== quietV);
-    el.querySelector('.m').textContent = m ? m.label : copy[`made.${GAME[v]}`] || '';
-    disc.querySelector('img, .song')?.remove();
-    if (m?.img) disc.insertAdjacentHTML('beforeend', `<img alt="" src="${m.img}">`);
-    else if (m && v === 'camping') disc.insertAdjacentHTML('beforeend', `<span class="song">${esc(m.queue ? '#' + m.queue : '♪')}</span>`);
-  });
-  const n = V.filter((v) => state.made[v]).length;
-  document.getElementById('count').textContent = n === 3 ? copy['pass.countFull'] : copy['pass.count'].replace('{n}', n);
-  document.getElementById('no').textContent = 'No. ' + (state.made.camping?.queue ? String(state.made.camping.queue).padStart(3, '0') : state.no);
-  document.getElementById('tk').classList.toggle('full', n === 3);
-};
-render();
-slots.querySelectorAll('.slot').forEach((el) => el.classList.add('quiet'));
+let preview = null;
+const pal = () => { const k = COLORS.find((q) => q.id === (preview || state.color)) || UNPRINTED; return { c: k.c, on: k.on || BG, soft: k.soft || k.c }; };
 
-const tk = document.getElementById('tk');
+// fonts: canvas text needs them loaded first
+const FD = '"Bricolage Grotesque", sans-serif', FM = '"Space Mono", monospace', FS = '"Instrument Serif", serif';
+const fontsReady = Promise.all(['800 100px "Bricolage Grotesque"', '400 20px "Space Mono"', 'italic 400 20px "Instrument Serif"'].map((f) => document.fonts.load(f))).catch(() => {});
+const tf = (x, size, kind = 'd') => {
+  x.font = kind === 'd' ? `800 ${size}px ${FD}` : kind === 'm' ? `400 ${size}px ${FM}` : `italic 400 ${size}px ${FS}`;
+  try { x.fontStretch = kind === 'd' ? 'condensed' : 'normal'; } catch { /* older canvas */ }
+  try { x.letterSpacing = kind === 'd' ? `${-size * 0.035}px` : kind === 'm' ? `${size * 0.1}px` : '0px'; } catch { /* */ }
+};
+const fitText = (x, s, px, py, maxW) => { let t = s; while (t.length > 1 && x.measureText(t).width > maxW) t = t.slice(0, -2) + '…'; x.fillText(t, px, py); };
+
+// the art: each picture is redrawn in the pass colour, posterised like a one-colour screenprint
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const tones = new Map();
+const tone = (src, c) => {
+  const k = c + src; let e = tones.get(k); if (e) return e;
+  e = { cv: null }; tones.set(k, e);
+  e.p = new Promise((res) => {
+    const im = new Image();
+    im.onload = () => {
+      const S = 384, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d', { willReadFrequently: true });
+      const r = Math.min(S / im.width, S / im.height) * 0.94, w = im.width * r, h = im.height * r; x.drawImage(im, (S - w) / 2, (S - h) / 2, w, h);
+      const d = x.getImageData(0, 0, S, S), a = d.data, [cr, cg, cb] = hex(c), [br, bg, bb] = hex(BG);
+      let lo = 1, hi = 0; const L = new Float32Array(S * S);
+      for (let i = 0; i < L.length; i++) { const j = i * 4, l = ((0.3 * a[j] + 0.59 * a[j + 1] + 0.11 * a[j + 2]) / 255) * (a[j + 3] / 255); L[i] = l; if (l < lo) lo = l; if (l > hi) hi = l; }
+      for (let i = 0; i < L.length; i++) {
+        let t = (L[i] - lo) / (hi - lo || 1); t = Math.round(Math.pow(t, 0.8) * 4) / 4; // five flat tones
+        const j = i * 4; a[j] = br + (cr - br) * t; a[j + 1] = bg + (cg - bg) * t; a[j + 2] = bb + (cb - bb) * t; a[j + 3] = 255;
+      }
+      x.putImageData(d, 0, 0); e.cv = cv; draw(); res(cv);
+    };
+    im.onerror = () => res(null); im.src = src;
+  });
+  return e;
+};
+
+// layout of the pass, in a 400 x 500 grid (4:5)
+const G = { m: 16, field: 196, colTop: 212, gap: 10, rule: 394, sig: [16, 406, 262, 84] };
+G.cw = (400 - 2 * G.m - 2 * G.gap) / 3; G.box = G.cw;
+const colX = (i) => G.m + i * (G.cw + G.gap);
+
+function strokes(x, s) {
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const p of s) {
+    const n = p.length / 3;
+    if (n === 1) { x.beginPath(); x.arc(p[0], p[1], p[2] / 2, 0, 7); x.fill(); continue; }
+    let mx = p[0], my = p[1];
+    for (let i = 1; i < n; i++) {
+      const ax = p[i * 3 - 3], ay = p[i * 3 - 2], bx = p[i * 3], by = p[i * 3 + 1], nx = (ax + bx) / 2, ny = (ay + by) / 2;
+      x.lineWidth = (p[i * 3 - 1] + p[i * 3 + 2]) / 2; x.beginPath(); x.moveTo(mx, my); x.quadraticCurveTo(ax, ay, nx, ny);
+      if (i === n - 1) x.lineTo(bx, by);
+      x.stroke(); mx = nx; my = ny;
+    }
+  }
+}
+const sigBox = (s) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; s.forEach((p) => { for (let i = 0; i < p.length; i += 3) { const r = p[i + 2] / 2; x0 = Math.min(x0, p[i] - r); y0 = Math.min(y0, p[i + 1] - r); x1 = Math.max(x1, p[i] + r); y1 = Math.max(y1, p[i + 1] + r); } }); return [x0, y0, x1 - x0, y1 - y0]; };
+
+function drawPass(x, Wd, Hd, o = {}) {
+  const p = pal(), u = Wd / 400, made = state.made;
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.scale(u, Hd / 500); x.textBaseline = 'alphabetic';
+  x.fillStyle = BG; x.fillRect(0, 0, 400, 500);
+  // 1 · the colour field: who, when, the date as big as it goes
+  x.fillStyle = p.c; x.fillRect(0, 0, 400, G.field);
+  x.fillStyle = p.on; tf(x, 8.5, 'm');
+  x.textAlign = 'left'; x.fillText(copy['pass.kicker'].toUpperCase(), G.m, 26); x.fillText(copy['pass.event'].toUpperCase(), G.m, 39);
+  x.textAlign = 'right'; x.fillText(`${copy['pass.no']} ${state.no}`, 400 - G.m, 26); x.fillText(copy['pass.when'].toUpperCase(), 400 - G.m, 39);
+  const date = `${copy['end.day']}.${copy['end.month']}`;
+  tf(x, 100); const fs = Math.min(190, (100 * (400 - 2 * G.m + 8)) / x.measureText(date).width);
+  tf(x, fs); x.textAlign = 'left'; x.fillText(date, G.m - fs * 0.04, G.field - 12);
+  // 2 · three columns: what you made
+  V.forEach((v, i) => {
+    const cx = colX(i), m = made[v], by = G.colTop + 14, hot = o.fresh === v;
+    x.fillStyle = p.soft; tf(x, 7.5, 'm');
+    x.textAlign = 'left'; x.fillText(copy[`plan.${i + 1}.w`].toUpperCase(), cx, G.colTop + 6);
+    x.textAlign = 'right'; x.fillText(copy[`plan.${i + 1}.p`].toUpperCase(), cx + G.cw, G.colTop + 6);
+    if (!m) {
+      x.strokeStyle = p.c; x.globalAlpha = 0.5; x.lineWidth = 1; x.setLineDash([2, 3]); x.strokeRect(cx + 0.5, by + 0.5, G.cw - 1, G.box - 1); x.setLineDash([]);
+      x.globalAlpha = 1; x.fillStyle = p.c; const mx = cx + G.cw / 2, my = by + G.box / 2 - 6;
+      x.fillRect(mx - 11, my - 0.75, 22, 1.5); x.fillRect(mx - 0.75, my - 11, 1.5, 22);
+      tf(x, 7.5, 'm'); x.textAlign = 'center'; x.fillText(copy['pass.play'].toUpperCase(), mx, my + 30);
+    } else if (v === 'camping') {
+      x.fillStyle = p.c; x.fillRect(cx, by, G.cw, G.box); x.fillStyle = p.on;
+      tf(x, 7, 'm'); x.textAlign = 'left'; x.fillText(copy['pass.queue'].toUpperCase(), cx + 7, by + 14);
+      if (m.eta) { x.textAlign = 'right'; x.fillText(String(m.eta), cx + G.cw - 7, by + 14); }
+      const q = m.queue ? String(m.queue).padStart(2, '0') : '♪';
+      tf(x, 100); const qs = Math.min(92, (100 * (G.cw - 12)) / x.measureText(q).width); tf(x, qs); x.textAlign = 'left'; x.fillText(q, cx + 5, by + G.box - 8);
+    } else {
+      const t = m.img ? tone(m.img, p.c).cv : null;
+      if (t) x.drawImage(t, cx, by, G.cw, G.box);
+      x.strokeStyle = p.c; x.lineWidth = 1.5; x.strokeRect(cx + 0.75, by + 0.75, G.cw - 1.5, G.box - 1.5);
+    }
+    if (hot) { x.fillStyle = p.c; x.globalAlpha = 0.85; x.fillRect(cx, by, G.cw, G.box); x.globalAlpha = 1; }
+    // what it is
+    x.fillStyle = p.c; x.globalAlpha = m ? 1 : 0.45; tf(x, 17); x.textAlign = 'left';
+    fitText(x, m ? m.label : copy[`empty.${v}`], cx, by + G.box + 20, G.cw);
+    x.globalAlpha = 1; x.fillStyle = p.soft; tf(x, 7, 'm');
+    fitText(x, (m && v === 'camping' && m.artist ? m.artist : copy[`k.${v}`]).toUpperCase(), cx, by + G.box + 33, G.cw);
+  });
+  // 3 · a rule, then the name, by hand
+  x.fillStyle = p.c; x.fillRect(G.m, G.rule, 400 - 2 * G.m, 1.5);
+  const [sx, sy, sw, sh] = G.sig;
+  x.fillStyle = p.soft; tf(x, 7.5, 'm'); x.textAlign = 'left'; x.fillText(copy['pass.signed'].toUpperCase(), sx, sy + 8);
+  if (state.sig?.s?.length) {
+    const [bx, by, bw, bh] = sigBox(state.sig.s), k = Math.min(sw / bw, (sh - 18) / bh, 0.42);
+    x.save(); x.translate(sx, sy + 16 + (sh - 18 - bh * k) / 2); x.scale(k, k); x.translate(-bx, -by);
+    x.fillStyle = x.strokeStyle = p.soft; strokes(x, state.sig.s); x.restore();
+  } else {
+    x.fillStyle = p.c; x.globalAlpha = 0.55; tf(x, 26, 's'); x.fillText(copy['pass.sign'], sx, sy + sh - 22);
+    x.fillRect(sx, sy + sh - 14, sw - 20, 1); x.globalAlpha = 1;
+  }
+  // three marks: how full it is
+  V.forEach((v, i) => {
+    const s = 12, X = 400 - G.m - (2 - i) * (s + 5) - s, Y = 500 - G.m - s;
+    x.fillStyle = x.strokeStyle = p.c; x.lineWidth = 1.2;
+    if (made[v]) x.fillRect(X, Y, s, s); else x.strokeRect(X + 0.6, Y + 0.6, s - 1.2, s - 1.2);
+  });
+  x.fillStyle = p.soft; tf(x, 7.5, 'm'); x.textAlign = 'right'; x.fillText(copy['pass.year'], 400 - G.m, 500 - G.m - 20);
+  x.restore();
+}
+
+// on screen
+const pc = document.getElementById('pc'), pcx = pc.getContext('2d'), passEl = document.getElementById('pass');
+let hotV = null, drawQ = 0;
+function draw() { if (drawQ) return; drawQ = requestAnimationFrame(() => { drawQ = 0; drawPass(pcx, pc.width, pc.height, { fresh: hotV }); }); }
+const fit = () => { const r = pc.getBoundingClientRect(), d = Math.min(2.5, devicePixelRatio || 1); pc.width = Math.round(r.width * d); pc.height = Math.round(r.height * d); draw(); };
+new ResizeObserver(fit).observe(pc); fontsReady.then(draw);
+
+// the PNG for the shared wall: '4:5' (1080 x 1350) or 'square' (1350 x 1350, the pass on its own colour)
+async function exportPass(fmt = '4:5') {
+  await fontsReady;
+  await Promise.all(V.map((v) => state.made[v]?.img && tone(state.made[v].img, pal().c).p));
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (fmt === 'square') {
+    c.width = c.height = 1350; x.fillStyle = pal().c; x.fillRect(0, 0, 1350, 1350);
+    const h = 1350 * 0.88, w = h * 0.8, t = document.createElement('canvas'); t.width = w; t.height = h; drawPass(t.getContext('2d'), w, h);
+    x.drawImage(t, (1350 - w) / 2, (1350 - h) / 2);
+  } else { c.width = 1080; c.height = 1350; drawPass(x, 1080, 1350); }
+  return c.toDataURL('image/png');
+}
+// the name as SVG (vector, any colour)
+function signatureSVG(color = pal().c) {
+  const s = state.sig?.s; if (!s) return null; const [bx, by, bw, bh] = sigBox(s);
+  const seg = []; s.forEach((p) => { for (let i = 3; i < p.length; i += 3) seg.push(`<path d="M${p[i - 3]} ${p[i - 2]}L${p[i]} ${p[i + 1]}" stroke-width="${((p[i - 1] + p[i + 2]) / 2).toFixed(1)}"/>`); });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bx.toFixed(0)} ${by.toFixed(0)} ${bw.toFixed(0)} ${bh.toFixed(0)}"><g fill="none" stroke="${color}" stroke-linecap="round">${seg.join('')}</g></svg>`;
+}
+window.pass6 = { exportPass, signatureSVG, get state() { return state; } };
+
+// hit areas over the canvas: three slots + the signature line
+const hits = document.getElementById('hits');
+const pct = (a, b) => `${((a / b) * 100).toFixed(3)}%`;
+hits.innerHTML = V.map((v, i) => `<button data-v="${v}" style="left:${pct(colX(i), 400)};top:${pct(G.colTop, 500)};width:${pct(G.cw, 400)};height:${pct(G.box + 52, 500)}"></button>`).join('')
+  + `<button data-sig style="left:${pct(G.sig[0], 400)};top:${pct(G.rule, 500)};width:${pct(G.sig[2] + 20, 400)};height:${pct(500 - G.rule - 6, 500)}" aria-label="${copy['pass.sign']}"></button>`;
+const swEl = document.getElementById('sw');
+swEl.setAttribute('aria-label', copy['pass.color']);
+swEl.innerHTML = COLORS.map((k, i) => `<button role="radio" data-id="${k.id}" style="--c:${k.c};--k:${i}" aria-label="${copy['color.' + k.id]}"></button>`).join('');
+const nudge = () => { swEl.classList.remove('ask'); void swEl.offsetWidth; swEl.classList.add('ask'); };
+swEl.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b && matchMedia('(hover:hover)').matches) { preview = b.dataset.id; draw(); } });
+swEl.addEventListener('pointerleave', () => { preview = null; draw(); });
+swEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.color = b.dataset.id; preview = null; save(); ui();
+  tween(420, (t) => (passEl.style.scale = String(1 + Math.sin(t * Math.PI) * 0.02))).then(() => (passEl.style.scale = ''));
+});
+hits.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || flipped) return;
+  if (!state.color) { nudge(); return; }
+  if (b.dataset.sig != null) openSign(); else openGame(b.dataset.v);
+});
+const stepEl = document.getElementById('step'), countEl = document.getElementById('count');
+function ui() {
+  const p = pal(), n = V.filter((v) => state.made[v]).length, root = document.documentElement.style;
+  root.setProperty('--pc', p.c); root.setProperty('--pon', p.on);
+  stepEl.textContent = copy[!state.color ? 'step.color' : !state.sig ? 'step.sign' : n < 3 ? 'step.play' : 'step.done'];
+  countEl.textContent = !state.color ? '' : n === 3 ? copy['pass.countFull'] : copy['pass.count'].replace('{n}', n);
+  swEl.classList.toggle('ask', !state.color);
+  [...swEl.children].forEach((b) => b.setAttribute('aria-checked', b.dataset.id === state.color ? 'true' : 'false'));
+  hits.querySelectorAll('[data-v]').forEach((b, i) => b.setAttribute('aria-label', `${copy[`plan.${i + 1}.p`]}: ${state.made[b.dataset.v]?.label || copy['pass.play']}`));
+  document.getElementById('savePng').hidden = !state.color;
+  document.getElementById('resign').hidden = !state.sig;
+  draw();
+}
+ui();
+
+const tk = passEl;
 let flipped = false;
 const setFlip = (f) => { flipped = f; tk.style.setProperty('--flip', f ? 1 : 0); document.getElementById('flip').textContent = copy[f ? 'pass.front' : 'pass.flip']; };
 document.getElementById('flip').addEventListener('click', () => setFlip(!flipped));
-document.getElementById('reset').addEventListener('click', () => { state = { no: state.no, made: {} }; save(); setFlip(false); render(); try { localStorage.removeItem('kb-roulette'); } catch { /* */ } });
-slots.addEventListener('click', (e) => { const s = e.target.closest('.slot'); if (s && !flipped) openGame(s.dataset.v); });
-onFrame(() => {
-  // pointer tilt + specular on the pass
-  if (idx !== beats.length - 1) return;
-  tk.style.setProperty('--rx', (ptr.sx * 12).toFixed(2)); tk.style.setProperty('--ry', (ptr.sy * 9).toFixed(2));
-  tk.style.setProperty('--mx', (50 + ptr.sx * 40).toFixed(1) + '%'); tk.style.setProperty('--my', (40 - ptr.sy * 40).toFixed(1) + '%');
+document.getElementById('reset').addEventListener('click', () => { state = fresh({ no: state.no }); save(); setFlip(false); ui(); try { localStorage.removeItem('kb-roulette'); } catch { /* */ } });
+document.getElementById('resign').addEventListener('click', () => openSign());
+document.getElementById('savePng').addEventListener('click', async () => {
+  const a = document.createElement('a'); a.href = await exportPass('4:5'); a.download = `malmo-pass-${state.no}.png`; a.click();
 });
+
+// ---------- signature pad: pointer/touch, smoothed, width from pen pressure or from speed
+const sg = document.getElementById('sg'), sgc = document.getElementById('sgc'), sgx = sgc.getContext('2d'), sgPad = document.getElementById('sgPad');
+let pen = [], cur = null, last = null;
+const drawPad = () => {
+  const r = sgc.getBoundingClientRect(), d = Math.min(2.5, devicePixelRatio || 1);
+  if (sgc.width !== Math.round(r.width * d)) { sgc.width = Math.round(r.width * d); sgc.height = Math.round(r.height * d); }
+  sgx.setTransform(sgc.width / 1000, 0, 0, sgc.height / 500, 0, 0); sgx.clearRect(0, 0, 1000, 500);
+  sgx.fillStyle = sgx.strokeStyle = pal().soft; strokes(sgx, pen);
+};
+const padPt = (e) => { const r = sgc.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 500]; };
+const r1 = (n) => Math.round(n * 10) / 10;
+sgPad.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); try { sgPad.setPointerCapture(e.pointerId); } catch { /* */ }
+  const [px, py] = padPt(e); last = { x: px, y: py, w: 9, t: e.timeStamp }; cur = [r1(px), r1(py), 9]; pen.push(cur); drawPad();
+});
+sgPad.addEventListener('pointermove', (e) => {
+  if (!cur) return;
+  const co = e.getCoalescedEvents?.();
+  for (const ev of co && co.length ? co : [e]) {
+    const [rx, ry] = padPt(ev), sx = last.x + (rx - last.x) * 0.55, sy = last.y + (ry - last.y) * 0.55, dist = Math.hypot(sx - last.x, sy - last.y);
+    if (dist < 1.5) continue;
+    const v = dist / Math.max(1, ev.timeStamp - last.t);
+    const tw = ev.pointerType === 'pen' && ev.pressure > 0 && ev.pressure !== 0.5 ? 3 + ev.pressure * 17 : clamp(19 - v * 6, 4, 19);
+    const w = last.w + (tw - last.w) * 0.3; cur.push(r1(sx), r1(sy), r1(w)); last = { x: sx, y: sy, w, t: ev.timeStamp };
+  }
+  drawPad();
+});
+const penUp = () => { if (cur && cur.length > 3) cur[cur.length - 1] = r1(cur[cur.length - 1] * 0.6); cur = null; drawPad(); };
+sgPad.addEventListener('pointerup', penUp); sgPad.addEventListener('pointercancel', penUp);
+function openSign() { pen = state.sig?.s ? state.sig.s.map((p) => p.slice()) : []; sg.classList.add('on'); sg.setAttribute('aria-hidden', 'false'); requestAnimationFrame(drawPad); }
+const closeSign = () => { sg.classList.remove('on'); sg.setAttribute('aria-hidden', 'true'); };
+document.getElementById('sgClear').addEventListener('click', () => { pen = []; drawPad(); });
+document.getElementById('sgX').addEventListener('click', closeSign);
+document.getElementById('sgDone').addEventListener('click', () => { state.sig = pen.length ? { s: pen } : null; save(); closeSign(); ui(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && sg.classList.contains('on')) closeSign(); });
 
 // ---------- games: real modules, full screen
 const gm = document.getElementById('gm'), gmHost = document.getElementById('gmHost'), gmAdd = document.getElementById('gmAdd');
@@ -381,20 +565,27 @@ const withReadableCanvas = async (fn) => {
 };
 const snapshot = () => {
   const cvs = [...gmHost.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]; if (!cvs) return null;
-  const s = Math.min(cvs.width, cvs.height) * 0.62, out = document.createElement('canvas'); out.width = out.height = 160;
-  const x = out.getContext('2d'); x.fillStyle = '#0b0a12'; x.fillRect(0, 0, 160, 160);
-  try { x.drawImage(cvs, (cvs.width - s) / 2, (cvs.height - s) / 2 - cvs.height * 0.04, s, s, 0, 0, 160, 160); return out.toDataURL('image/webp', 0.82); } catch { return null; }
+  const s = Math.min(cvs.width, cvs.height) * 0.62, out = document.createElement('canvas'); out.width = out.height = 320;
+  const x = out.getContext('2d'); x.fillStyle = '#0b0a12'; x.fillRect(0, 0, 320, 320);
+  try { x.drawImage(cvs, (cvs.width - s) / 2, (cvs.height - s) / 2 - cvs.height * 0.04, s, s, 0, 0, 320, 320); return out.toDataURL('image/webp', 0.9); } catch { return null; }
 };
 const loadMod = async (v) => {
   try { return { id: GAME[v], mod: await import(PATH(v, GAME[v])) }; }
-  catch (e) { if (v === 'office' && GAME.office === 'drink') return { id: 'bugle', mod: await import(PATH('office', 'bugle')) }; throw e; }
+  catch (e) {
+    // games still being built fall back to the one that exists
+    if (v === 'office' && GAME.office === 'drink') return { id: 'bugle', mod: await import(PATH('office', 'bugle')) };
+    if (v === 'sajja' && ['noodles', 'drizzle'].includes(GAME.sajja)) {
+      for (const id of ['drizzle', 'dumpling'].filter((g) => g !== GAME.sajja)) { try { return { id, mod: await import(PATH('sajja', id)) }; } catch { /* next */ } }
+    }
+    throw e;
+  }
 };
 async function openGame(v) {
   if (gmOpen) return; gmOpen = v; pending = null;
   gm.classList.add('on'); gm.setAttribute('aria-hidden', 'false'); gmAdd.classList.remove('on');
   document.getElementById('gmK').textContent = copy['game.' + v];
   gmHost.innerHTML = `<div class="gm-load t-kicker">${copy.loading}</div>`;
-  au.set(SCENES[v]); W.swarm.setVenue(v);
+  au.set(SCENES[v]);
   setTimeout(() => { if (gmOpen === v) W.paused = true, document.querySelector('.fx-gl').style.opacity = 0; }, 600);
   try {
     const { id, mod } = await loadMod(v); if (gmOpen !== v) return;
@@ -402,10 +593,11 @@ async function openGame(v) {
     const onDone = (data = {}) => {
       // read the game's payload: name / song / queue; snapshot the 3d games for the pass
       const label = data.name || data.drink || data.title || (v === 'camping' ? data.song : null)
-        || (data.pleats ? copy['made.pleats'].replace('{n}', data.pleats) : null) || copy[`made.${id}`];
-      pending = { v, id, label, queue: data.queue || null, song: data.song || null };
+        || (data.pleats ? copy['made.pleats'].replace('{n}', data.pleats) : null)
+        || (data.sauces?.length ? copy['made.sauces'].replace('{n}', data.sauces.length) : null) || copy[`made.${id}`];
+      pending = { v, id, label, queue: data.queue || null, song: data.song || null, artist: data.artist || null, artwork: data.artwork || null, eta: data.eta || null };
       if (v === 'camping') { addToPass(); return; } // the booth already had its own "Done"
-      if (data.snapshot) pending.img = data.snapshot; // the game rendered its own picture of what you made
+      pending.img = data.art || data.snapshot || null; // the game's own picture of what you made (art: 512px), else a grab of its canvas
       setTimeout(() => { if (pending) { pending.img = pending.img || snapshot(); gmAdd.classList.add('on'); } }, reduced ? 300 : 1500);
     };
     api = await withReadableCanvas(() => mod.default(gmHost, { onDone, sound, reduced }));
@@ -419,17 +611,24 @@ function closeGame() {
   gm.classList.remove('on'); gm.setAttribute('aria-hidden', 'true'); gmAdd.classList.remove('on');
   setTimeout(() => { if (!gmOpen) gmHost.innerHTML = ''; }, 500);
   W.paused = false; document.querySelector('.fx-gl').style.opacity = 1;
-  au.set(SCENES.end); W.swarm.setVenue(allMade() ? 'end' : 'party');
+  au.set(PASS_AU);
   return v;
 }
-function addToPass() {
+// keep what we store small: the art comes in at up to 512px PNG, the pass needs 384px
+const shrink = (src, S = 384) => new Promise((res) => {
+  if (!src) return res(null);
+  const im = new Image();
+  im.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, S / Math.max(im.width, im.height)); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/webp', 0.9)); };
+  im.onerror = () => res(null); im.src = src;
+});
+async function addToPass() {
   if (!pending) return; const p = pending; pending = null;
-  state.made[p.v] = { label: p.label, img: p.img || null, queue: p.queue, song: p.song, game: p.id, at: Date.now() };
+  p.img = await shrink(p.img);
+  state.made[p.v] = { label: p.label, img: p.img || null, queue: p.queue, song: p.song, artist: p.artist, artwork: p.artwork, eta: p.eta, game: p.id, at: Date.now() };
   save(); closeGame();
   setTimeout(() => {
-    render(p.v);
-    tween(520, (t) => (tk.style.translate = `0 ${Math.sin(t * Math.PI) * 6}px`)).then(() => (tk.style.translate = ''));
-    if (allMade()) { W.swarm.burst(new W.THREE.Vector3(0, 0, 0)); W.swarm.setVenue('end'); }
+    hotV = p.v; ui(); setTimeout(() => { hotV = null; draw(); }, 260);
+    tween(520, (t) => (tk.style.scale = String(1 + Math.sin(t * Math.PI) * 0.025))).then(() => (tk.style.scale = ''));
   }, 600);
 }
 gmAdd.addEventListener('click', addToPass);
@@ -454,7 +653,7 @@ onFrame((now, dt) => {
 started = true; show.classList.add('on');
 document.getElementById('top').classList.add('on'); document.getElementById('nav').classList.add('on');
 go(qs.has('pass') ? beats.length - 1 : 0);
-W.swarm.burst(new W.THREE.Vector3(0, 0, -2), 18);
+if (!qs.has('pass')) W.swarm.burst(new W.THREE.Vector3(0, 0, -4), 6);
 </script>
 </body>
 </html>

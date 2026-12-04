@@ -83,6 +83,7 @@ const VENUES = {
   office: [['bugle', 4], ['cork', 7], ['laptop', 3], ['bottle', 3], ['coupe', 4], ['star', 3]],
   sajja: [['dumpling', 12], ['chopsticks', 6], ['lantern', 5], ['bowl', 4]],
   camping: [['mic', 6], ['disco', 4], ['vinyl', 5], ['cassette', 4], ['note', 9]],
+  baubles: [['bauble', 9]], // a few big slow ones (direction 6)
   end: [['bauble', 8], ['cork', 3], ['dumpling', 4], ['mic', 3], ['note', 4], ['star', 4], ['disco', 2]],
 };
 const FLYBY = 3, BURST = 26;
@@ -123,7 +124,9 @@ export function makeSwarm(W, { dumplingGeo }) {
     }
     return p.home;
   };
-  const sizeFor = (t, near) => R(...TYPES[t].s) * (mobile() ? 0.75 : 1) * (near ? 1 : 1.4);
+  // tone: optional per-page dial (defaults leave directions 1-5 as they were)
+  const TONE = { dens: 1, size: 1, drift: 1, spin: 1, flyby: true, stars: true };
+  const sizeFor = (t, near) => R(...TYPES[t].s) * (mobile() ? 0.75 : 1) * (near ? 1 : 1.4) * TONE.size;
 
   // calm zones: css selectors whose boxes the drifting objects keep out of (type stays readable)
   let calmSel = '', calm = [], calmT = 0;
@@ -141,29 +144,30 @@ export function makeSwarm(W, { dumplingGeo }) {
     group,
     get venue() { return venue; },
     calm(sel) { calmSel = sel; readCalm(); },
+    tone(o) { Object.assign(TONE, o); if (o.lit) group.children.forEach((m) => (m.material.envMapIntensity = o.lit)); },
     setVenue(v, { from } = {}) {
       if (v === venue || !VENUES[v]) return; venue = v;
       // everyone currently on screen bursts outward
       parts.forEach((p) => { if (p.st === 1 || p.st === 2) { p.st = 3; p.age = 0; const d = p.pos.clone(); d.z = 0; d.normalize(); p.vel.set(d.x * R(5, 10), d.y * R(5, 10), R(2, 7)); } });
       // the new set flies in from the depth / edges
       VENUES[v].forEach(([t, n]) => {
-        for (let k = 0; k < Math.ceil(n * dens); k++) {
+        for (let k = 0; k < Math.ceil(n * dens * TONE.dens); k++) {
           const p = free(t); if (!p) break;
           homeAt(p); p.st = 1; p.age = -k * 0.06; p.s = 0; p.sT = sizeFor(t);
           const ang = R(0, Math.PI * 2);
           p.pos.copy(from || new THREE.Vector3(Math.cos(ang) * 14, Math.sin(ang) * 9, -26));
           if (from) p.pos.add(new THREE.Vector3(R(-0.5, 0.5), R(-0.5, 0.5), 0));
-          p.vel.set(R(-0.12, 0.12), R(-0.1, 0.1), R(-0.05, 0.05));
+          p.vel.set(R(-0.12, 0.12), R(-0.1, 0.1), R(-0.05, 0.05)).multiplyScalar(TONE.drift);
         }
       });
     },
     // chrome baubles explode out of a point (world coords), then drift back into the depth
     burst(origin = new THREE.Vector3(), n = BURST) {
       for (let k = 0; k < Math.ceil(n * dens); k++) {
-        const p = free(k % 4 === 0 ? 'star' : 'bauble'); if (!p) break;
+        const p = free(k % 4 === 0 && TONE.stars ? 'star' : 'bauble'); if (!p) break;
         p.st = 4; p.age = 0; p.s = 0; p.sT = sizeFor(p.t, true) * R(0.8, 1.6);
         p.pos.copy(origin).add(new THREE.Vector3(R(-1, 1), R(-0.6, 0.6), 0));
-        const a = R(0, Math.PI * 2), sp = R(4, 13);
+        const a = R(0, Math.PI * 2), sp = R(4, 13) * Math.sqrt(TONE.drift);
         p.vel.set(Math.cos(a) * sp, Math.sin(a) * sp * 0.75, R(-2, 6));
         homeAt(p);
       }
@@ -174,7 +178,7 @@ export function makeSwarm(W, { dumplingGeo }) {
       if ((calmT -= dt) < 0) { calmT = 300; readCalm(); }
       group.position.x = cam.position.x;
       // fly-bys: one big object streaks across in front, every few seconds
-      if (!reduced && venue !== 'none') {
+      if (!reduced && venue !== 'none' && TONE.flyby) {
         nextFly -= dt;
         if (nextFly < 0) {
           nextFly = R(2600, 5200) * (mobile() ? 1.6 : 1);
@@ -194,7 +198,7 @@ export function makeSwarm(W, { dumplingGeo }) {
         if (p.st === 1) { // flying in
           if (p.age > 0) { p.pos.lerp(p.home, 1 - Math.pow(0.12, d)); p.s += (p.sT - p.s) * (1 - Math.pow(0.05, d)); if (p.pos.distanceToSquared(p.home) < 0.05) p.st = 2; }
         } else if (p.st === 2) { // idle drift
-          p.pos.addScaledVector(p.vel, d * (reduced ? 0.3 : 1)); p.s += (p.sT - p.s) * (1 - Math.pow(0.05, d));
+          p.pos.addScaledVector(p.vel, d * (reduced ? 0.3 : 1) * TONE.drift); p.s += (p.sT - p.s) * (1 - Math.pow(0.05, d));
           const [hx, hy] = half(p.pos.z);
           if (p.pos.x > hx * 1.2) p.pos.x = -hx * 1.2; else if (p.pos.x < -hx * 1.2) p.pos.x = hx * 1.2;
           if (p.pos.y > hy * 1.2) p.pos.y = -hy * 1.2; else if (p.pos.y < -hy * 1.2) p.pos.y = hy * 1.2;
@@ -222,13 +226,13 @@ export function makeSwarm(W, { dumplingGeo }) {
           p.pos.addScaledVector(p.vel, d); p.vel.multiplyScalar(Math.pow(0.18, d));
           p.s += (p.sT - p.s) * (1 - Math.pow(0.001, d));
           if (p.age > 1.1) { p.pos.lerp(p.home, 1 - Math.pow(0.3, d)); p.sT = Math.max(p.sT * Math.pow(0.6, d), sizeFor(p.t) * 0.6); }
-          if (p.age > 3.5) { p.st = venue === 'party' || venue === 'end' ? 2 : 3; p.vel.set(R(-0.12, 0.12), R(-0.1, 0.1), 0); p.age = 0; }
+          if (p.age > 3.5) { p.st = venue === 'party' || venue === 'end' || venue === 'baubles' ? 2 : 3; p.vel.set(R(-0.12, 0.12), R(-0.1, 0.1), 0).multiplyScalar(TONE.drift); p.age = 0; }
         } else if (p.st === 5) { // fly-by
           p.pos.addScaledVector(p.vel, d); const [hx] = half(p.pos.z);
           if (Math.abs(p.pos.x) > hx + 3) { p.st = 0; p.s = 0; }
         } else if (p.st === 0) { p.s = 0; }
         // spin
-        dq.setFromAxisAngle(p.spin, p.w * d * (p.st === 3 || p.st === 4 ? 4 : 1) * (reduced ? 0.3 : 1)); p.q.multiply(dq);
+        dq.setFromAxisAngle(p.spin, p.w * d * (p.st === 3 || p.st === 4 ? 4 : 1) * (reduced ? 0.3 : 1) * TONE.spin); p.q.multiply(dq);
         // parallax: nearer objects follow the pointer more
         const f = (p.pos.z + 16) / 16;
         rp.set(p.pos.x - ptr.sx * f * 0.7, p.pos.y - ptr.sy * f * 0.45, p.pos.z);
