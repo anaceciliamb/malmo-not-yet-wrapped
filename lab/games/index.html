@@ -74,10 +74,12 @@
   import { Sound } from '../../js/audio.js';
 
   const GAMES = [
-    { id: 'drink', ch: '16:00', name: 'Make your drink', chapter: 'office', how: 'Pour, shake, pour, garnish, name it. Your drink goes on your pass.' },
+    { id: 'drink', ch: '16:00', name: 'Make your drink', chapter: 'office', how: 'Pour, shake or not, pour, garnish, name it. Your drink goes on your pass.' },
     { id: 'bugle', ch: '16:00', name: 'Bugle at four', chapter: 'office', how: 'Hold to fill your lungs, let go as the clock hits 16:00.' },
     { id: 'clockout', ch: '16:00', name: 'Clock out', chapter: 'office', how: 'Drag the minute hand to 16:00. It resists. When it lands, every laptop shuts.' },
     { id: 'cork', ch: '16:00', name: 'Pop the cork', chapter: 'office', how: 'Shake the bottle by dragging, then flick up. The cork lands somewhere in the office.' },
+    { id: 'noodles', ch: '18:00', name: 'Play with your food', chapter: 'sajja', how: 'Tip the bowl. Push the noodles into a drawing, pour sauce, drop shrimps with chopsticks.' },
+    { id: 'drizzle', ch: '18:00', name: 'Spin & drizzle', chapter: 'sajja', how: 'Hold to drizzle sauce on a turning plate, flick to spin, then place the dumplings. The plate is yours.' },
     { id: 'dumpling', ch: '18:00', name: 'Make a dumpling', chapter: 'sajja', how: 'Roll, drop the filling, pinch the pleats, steam. Four gestures.' },
     { id: 'susan', ch: '18:00', name: 'Chopsticks', chapter: 'sajja', how: 'Tap to grab a dumpling off the spinning lazy susan. Other chopsticks are hungry too.' },
     { id: 'spin', ch: '18:00', name: 'Spin the table', chapter: 'sajja', how: 'Flick the lazy susan so the dumplings stop in front of you.' },
@@ -157,7 +159,7 @@
       grp.innerHTML = `<em>${chap === 'office' ? '16:00 Office' : '18:00 Såjja'}</em>`;
       GAMES.filter((g) => g.chapter === chap).forEach((g, i) => {
         const b = document.createElement('button'); b.className = 'tab'; b.role = 'tab'; b.dataset.id = g.id;
-        b.innerHTML = `<span>${'abcd'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
+        b.innerHTML = `<span>${'abcdef'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
       });
       tabs.appendChild(grp);
     });

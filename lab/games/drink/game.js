@@ -1,14 +1,18 @@
 // Make your crazy drink — 16:00, office pre-drinks.
 //   1 pour     hold a bottle: it swings over the shaker glass and pours. Colours stack in layers.
-//   2 shake    the tin goes on; drag side to side. Layers blend like dye does (subtractive), so blue + yellow = green.
+//   2 shake    optional. The tin goes on; drag side to side and the layers turn into a gradient built from your colours.
+//              Or pour as is: the layers become a poster-like pattern in the glass (drink/art.js).
 //   3 serve    hold to tip the shaker into the glass.
 //   4 garnish  tap extras onto the glass. Then name it and serve.
-// onDone({ name, colors, layers, garnish, snapshot }) — snapshot is a 256px PNG of the glass on transparent.
+// onDone({ name, colors, layers, garnish, shaken, pattern, snapshot, art }) — snapshot: 256px PNG of the glass (transparent);
+// art: 512px square PNG of just the liquid composition.
 import { THREE, PAL, stage, neonEnv, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
+import { makeArt, gradientFor } from './art.js';
 
 export const copy = {
   pour: 'Hold a bottle to pour.',
   shakeBtn: 'Shake it',
+  skipBtn: 'Pour as is',
   full: 'Full.',
   shake: 'Drag side to side.',
   serve: 'Hold to pour.',
@@ -51,7 +55,9 @@ const STYLE = `
   font:400 clamp(10px,2.8cqmin,12px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,241,234,.6);transition:opacity .6s}
 .dk-step i{display:block;width:clamp(14px,4cqmin,22px);height:2px;border-radius:2px;background:rgba(246,241,234,.22);transition:background .4s}
 .dk-step i.on{background:${P.a}}
-.dk-chip{position:absolute;right:max(14px,4cqw);top:max(10px,3.4cqh);min-height:44px;padding:0 22px;border-radius:999px;border:0;
+.dk-chips{position:absolute;right:max(14px,4cqw);top:max(10px,3.4cqh);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70cqw}
+.dk-chip.alt{background:rgba(7,6,13,.55);color:#f6f1ea;box-shadow:inset 0 0 0 1px rgba(246,241,234,.35)}
+.dk-chip{position:relative;min-height:44px;padding:0 22px;border-radius:999px;border:0;
   background:#f6f1ea;color:#07060d;font:700 clamp(11px,3.2cqmin,13px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;
   transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)}
 .dk-chip.off{opacity:0;pointer-events:none;transform:translateY(-8px)}
@@ -71,13 +77,13 @@ const STYLE = `
 .mg.dk-done .dk-step{opacity:0}
 .mg.dk .mg-end .l1{font-size:clamp(34px,12cqmin,140px);max-width:94cqw;overflow-wrap:anywhere}
 .mg.dk-done .mg-end{justify-content:flex-end;padding-bottom:calc(max(18px,7cqh) + 26px)}
+@container (max-aspect-ratio: 9/10) { .dk-chips{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(18px,7cqh) + 38px);justify-content:center;max-width:92cqw} }
 @media (prefers-reduced-motion:reduce){.dk-chip,.dk-name{transition-duration:.01s}}
 `;
 
 // ---------- colour: mix in absorbance space (Beer-Lambert), so it blends like dye in water
 const toA = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map((v) => -Math.log(Math.max(0.03, v))); };
 const toSB = (v) => 255 * clamp(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
-const hexOf = (a0, a1, a2) => '#' + new THREE.Color().setRGB(Math.exp(-a0), Math.exp(-a1), Math.exp(-a2), THREE.LinearSRGBColorSpace).getHexString();
 
 function addLiquid(col, A3, d, stir) {
   if (d <= 0) return;
@@ -93,12 +99,13 @@ function addLiquid(col, A3, d, stir) {
   if (stir > 0) diffuse(col, stir, 1, Math.max(0, i1 - 5), i1);
 }
 const tmpA = new Float32Array(N * 3);
-// a good shake pulls every cell toward the average; a few shakes leave a gradient, which is fine
-function shakeMix(col, m) {
-  const n = Math.ceil(col.level * N); if (n < 2) return;
-  const avg = [0, 0, 0];
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) avg[k] += col.A[i * 3 + k] / n;
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) col.A[i * 3 + k] = lerp(col.A[i * 3 + k], avg[k], m * (0.7 + 0.6 * Math.random()));
+// each good shake pulls the column toward the gradient its colours make (not toward a muddy average)
+function toGradient(col, grad, m) {
+  const n = Math.ceil(col.level * N); if (n < 1 || !grad) return;
+  for (let i = 0; i < n; i++) {
+    const c = grad.at(i / Math.max(1, n - 1));
+    for (let k = 0; k < 3; k++) col.A[i * 3 + k] = lerp(col.A[i * 3 + k], -Math.log(Math.max(0.03, c[k])), m * (0.7 + 0.6 * Math.random()));
+  }
 }
 function diffuse(col, D, iters = 1, lo = 0, hi = Math.ceil(col.level * N) - 1) {
   if (hi <= lo) return;
@@ -113,19 +120,23 @@ function diffuse(col, D, iters = 1, lo = 0, hi = Math.ceil(col.level * N) - 1) {
 
 // ---------- liquid: a lathe of the vessel's inside, cut by a world-space surface plane.
 // Back faces seen through the cut read as the surface, so it works tilted too.
-const LIQ_VS = `varying vec3 vW; varying vec3 vN; varying float vY;
-void main(){ vY=position.y; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
-const LIQ_FS = `uniform sampler2D uCol; uniform float uY0, uH, uGlit, uT; uniform vec3 uP, uN, uTop;
-varying vec3 vW; varying vec3 vN; varying float vY;
+const LIQ_VS = `varying vec3 vW; varying vec3 vN; varying float vY; varying float vX;
+void main(){ vY=position.y; vX=position.x; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
+const LIQ_FS = `uniform sampler2D uCol, uArt; uniform float uY0, uH, uGlit, uT, uUseArt, uRimR, uVTop; uniform vec3 uP, uN, uTop;
+varying vec3 vW; varying vec3 vN; varying float vY; varying float vX;
 float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
 void main(){
   float s = dot(vW - uP, uN);
   if (s > 0.0) discard;
   vec3 V = normalize(cameraPosition - vW);
   vec3 col;
-  if (gl_FrontFacing) {
+  float f = 1. - abs(dot(normalize(vN), V));
+  if (uUseArt > .5) {
+    // the poster, projected flat from the front so it reads as a picture inside the glass
+    vec3 c = texture2D(uArt, vec2(vX / (2. * uRimR) + .5, clamp((vY - uY0) / (uVTop - uY0), 0., 1.))).rgb;
+    col = gl_FrontFacing ? c * (.9 + .3 * f * f) + vec3(1.) * pow(f, 8.) * .2 : c * 1.08;
+  } else if (gl_FrontFacing) {
     vec3 c = texture2D(uCol, vec2(.5, clamp((vY - uY0) / (uH - uY0), 0., 1.))).rgb;
-    float f = 1. - abs(dot(normalize(vN), V));
     col = c * (.6 + .6 * f * f) + vec3(1.) * pow(f, 7.) * .3;
   } else {
     col = uTop * 1.25 + .03;
@@ -133,7 +144,7 @@ void main(){
   col += uTop * smoothstep(-.03, 0., s) * .8;             // bright meniscus line
   if (uGlit > 0.) { float g = h3(floor(vW * 70.) + floor(uT * 7.)); col += step(1. - .012 * uGlit, g) * uGlit * vec3(1.8, 1.5, 2.); }
   float lum = dot(col, vec3(.2126, .7152, .0722));
-  col = max(mix(vec3(lum), col, 1.4), 0.);                  // keep it loud
+  col = max(mix(vec3(lum), col, uUseArt > .5 ? 1.08 : 1.4), 0.);   // keep it loud
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
 }`;
@@ -157,7 +168,7 @@ function makeVessel({ outer, inner, rimR, rimY, glassMat, rimMat, segs = 56, NB 
   const data = new Uint8Array(N * 4).fill(255);
   const tex = new THREE.DataTexture(data, 1, N); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const U = { uCol: { value: tex }, uY0: { value: y0 }, uH: { value: H }, uP: { value: new THREE.Vector3(0, -99, 0) }, uN: { value: new THREE.Vector3(0, 1, 0) },
-    uTop: { value: new THREE.Color() }, uGlit: { value: 0 }, uT: { value: 0 } };
+    uTop: { value: new THREE.Color() }, uGlit: { value: 0 }, uT: { value: 0 }, uArt: { value: tex }, uUseArt: { value: 0 }, uRimR: { value: rimR }, uVTop: { value: H } };
   const liq = new THREE.Mesh(new THREE.LatheGeometry(inner.map(([r, y]) => new THREE.Vector2(r * 0.985, y)), segs),
     new THREE.ShaderMaterial({ uniforms: U, vertexShader: LIQ_VS, fragmentShader: LIQ_FS, side: THREE.DoubleSide }));
   liq.visible = false; g.add(liq);
@@ -228,9 +239,25 @@ function canvasTex(draw, w = 256, h = 256) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function buildIce(mat) {
-  const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.17, 0.17, 0.17);
-  [[-0.12, 0.01, 0.05, 0.4], [0.11, 0.03, -0.06, -0.7]].forEach(([x, y, z, r]) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(r, r * 1.3, r * 0.6); g.add(m); });
+function buildCane(keep) {
+  // a candy cane hooked over the rim: hook at the origin, straight part hanging outside
+  const tex = keep(canvasTex((x, w, h) => { x.fillStyle = '#fff6ee'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff2a3a'; for (let i = -h; i < w; i += 22) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 11, 0); x.lineTo(i + 11 + h, h); x.lineTo(i + h, h); x.fill(); } }, 256, 32));
+  tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1);
+  const pts = [];
+  for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0)); }
+  pts.push(new THREE.Vector3(0.09, -0.2, 0), new THREE.Vector3(0.09, -0.55, 0));
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.03, 12, false),
+    new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.2, clearcoat: 1, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 })));
+  return g;
+}
+function buildBauble() {
+  // a tiny chrome bauble hanging off the rim on a thread
+  const g = new THREE.Group();
+  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 4), new THREE.MeshBasicMaterial({ color: '#d8c38a' })); thread.position.set(0.04, -0.11, 0); g.add(thread);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: '#d8c38a' })); hook.position.set(0.01, 0, 0); g.add(hook);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 20), chrome('#ff3b4a', { roughness: 0.08, iridescence: 0.8 })); ball.position.set(0.04, -0.33, 0); g.add(ball);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.04, 16), chrome('#ffd9a0')); cap.position.set(0.04, -0.215, 0); g.add(cap);
   return g;
 }
 function buildCitrus(keep) {
@@ -319,7 +346,6 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const glassMat = new THREE.MeshPhysicalMaterial({ color: '#eef4ff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.13, clearcoat: 1, clearcoatRoughness: 0.02,
     envMapIntensity: 2.2, iridescence: 0.5, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 600], depthWrite: false, side: THREE.DoubleSide });
   const rimMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.6, roughness: 0.08, clearcoat: 1, envMapIntensity: 2.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
-  const iceMat = new THREE.MeshPhysicalMaterial({ color: '#e4f8ff', roughness: 0.06, transparent: true, opacity: 0.55, clearcoat: 1, envMapIntensity: 2.4, iridescence: 0.3, depthWrite: false });
 
   // ---------- counter + shelf
   const counter = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 6), new THREE.MeshPhysicalMaterial({ color: '#09080d', roughness: 0.6, clearcoat: 0.4, clearcoatRoughness: 0.3, envMapIntensity: 0.07 }));
@@ -378,9 +404,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
   // ---------- garnish
   const GARN = [
-    { id: 'ice', obj: buildIce(iceMat), shelf: [0, 0.09, 0], sr: [0, 0.3, 0], tgt: (sy) => [[0, sy, 0], [0, 0, 0]], surf: 1 },
+    { id: 'candycane', obj: buildCane(keep), shelf: [0, 0.05, 0], sr: [0, 0, 0], tgt: () => { const a = -0.5; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
     { id: 'citrus', obj: buildCitrus(keep), shelf: [0, 0.27, 0], sr: [0, 0, 0], tgt: () => { const a = 0.55; return [[0.8 * Math.cos(a), 1.67 + 0.1, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
-    { id: 'sprig', obj: buildSprig(), shelf: [0, 0, 0], sr: [0, 0, 0], tgt: (sy) => [[-0.14, sy - 0.04, -0.06], [0, 0, 0.32]], surf: 1 },
+    { id: 'bauble', obj: buildBauble(), shelf: [0, 0.42, 0], sr: [0, 0, 0], tgt: () => { const a = 2.85; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
     { id: 'glitter', obj: buildJar(glassMat, chromeMat), shelf: [0, 0.1, 0], sr: [0, 0, 0], tgt: () => [[0.12, 1.67 + 0.5, 0.05], [0, 0, 2.3]], jar: 1 },
     { id: 'umbrella', obj: buildUmbrella(keep), shelf: [0, 0, 0], sr: [0, 0, 0.15], tgt: (sy) => [[0.16, sy - 0.08, -0.12], [-0.2, 0, -0.5]], surf: 1 },
     { id: 'chilli', obj: buildChilli(), shelf: [0, 0.55, 0], sr: [0, 0, 0.2], tgt: () => { const a = Math.PI + 0.55; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
@@ -465,19 +491,23 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const bars = [...stepEl.querySelectorAll('i')];
   const setStep = (n) => bars.forEach((b, i) => b.classList.toggle('on', i < n));
   const shield = (x) => ['pointerdown', 'keydown', 'keyup'].forEach((ev) => x.addEventListener(ev, (e) => e.stopPropagation()));
-  const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'dk-chip off'; root.appendChild(chip); shield(chip);
+  const chips = document.createElement('div'); chips.className = 'dk-chips'; root.appendChild(chips); shield(chips);
+  const chip2 = document.createElement('button'); chip2.type = 'button'; chip2.className = 'dk-chip alt off'; chips.appendChild(chip2);
+  const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'dk-chip off'; chips.appendChild(chip);
   const meter = document.createElement('div'); meter.className = 'dk-meter'; meter.innerHTML = '<i></i>'; root.appendChild(meter);
   const form = document.createElement('form'); form.className = 'dk-name off'; form.autocomplete = 'off';
   form.innerHTML = '<input type="text" maxlength="28" enterkeyhint="done" spellcheck="false"><button type="submit"></button>';
   const input = form.querySelector('input'); input.placeholder = copy.name; input.setAttribute('aria-label', copy.nameLabel);
   form.querySelector('button').textContent = copy.serveBtn; root.appendChild(form); shield(form);
   const showChip = (txt, fn) => { chip.textContent = txt; chip.onclick = fn; chip.classList.remove('off'); };
-  const hideChip = () => chip.classList.add('off');
+  const hideChip = () => { chip.classList.add('off'); chip2.classList.add('off'); };
+  const showChip2 = (txt, fn) => { chip2.textContent = txt; chip2.onclick = fn; chip2.classList.remove('off'); };
 
   // ---------- state
   let step = 'pour', stepT = 0, t = 0, doneFired = false, endK = 0;
   let active = -1, holding = false, shotLeft = 0, kbI = 0, fullT = 0;
   const pours = [];
+  let shaken = false, grad = null, art = null, artTex = null;
   const SH = { x: 0, xT: 0, v: 0, lastSign: 0, shakes: 0, dragging: false, x0: 0, base: 0, kbS: 1 };
   const T = { y: 5, vy: 0, state: 'off', t: 0 };
   const SV = { k: 0, hold: false, L0: 0, moved: 0, done: false, glugT: 0, x: 0 };
@@ -490,9 +520,16 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     if (step !== 'pour') return;
     go('shake'); setStep(1); hideChip(); holding = false; active = -1; shotLeft = 0;
     T.state = 'drop'; T.y = 5; T.vy = 0; tin.visible = true; whoosh(); H.hide();
+    shaken = true; grad = gradientFor(pours.map((p) => ({ hex: p.hex, amt: p.amt })));
   };
+  const pourAsIs = () => { if (step !== 'pour') return; hideChip(); holding = false; active = -1; shotLeft = 0; shaken = false; H.hide(); toServe(); };
   const toServe = () => {
     go('serve'); setStep(2); meter.classList.remove('on'); coupeRig.visible = true; C.x = 6; SV.L0 = Math.max(0.05, mix.col.level); SV.moved = 0; SV.done = false; whoosh();
+    // the picture the glass will hold: a gradient if shaken, a pattern from the layers if not
+    art = makeArt(pours.map((p) => ({ hex: p.hex, amt: p.amt })), shaken);
+    artTex?.dispose(); artTex = new THREE.CanvasTexture(art.canvas); artTex.colorSpace = THREE.SRGBColorSpace;
+    const finalLv = Math.min(0.93, 0.93 * Math.cbrt(SV.L0 / 0.9));
+    coupe.U.uArt.value = artTex; coupe.U.uUseArt.value = 1; coupe.U.uVTop.value = coupe.y0 + finalLv * (coupe.H - coupe.y0);
     later(() => setHint(copy.serve), 500);
   };
   const toGarnish = () => { go('garnish'); setStep(3); setHint(copy.garnish); later(() => step === 'garnish' && showChip(copy.doneBtn, toName), 900); };
@@ -501,10 +538,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     go('name'); setStep(4); hideChip(); H.hide();
     later(() => { if (step !== 'name') return; form.classList.remove('off'); try { input.focus({ preventScroll: true }); } catch (_) { /* noop */ } }, 450);
   };
-  const sampleColors = () => {
-    const c = coupe.col, n = Math.max(1, Math.ceil(c.level * N));
-    return [0.12, 0.5, 0.88].map((f) => { const j = Math.min(n - 1, Math.floor(n * f)); return hexOf(c.A[j * 3], c.A[j * 3 + 1], c.A[j * 3 + 2]); });
-  };
+  const sampleColors = () => (art ? art.palette.slice() : []);
   const serveIt = () => {
     if (step !== 'name') return;
     const name = (input.value || '').replace(/\s+/g, ' ').trim().slice(0, 28) || copy.noname;
@@ -520,10 +554,11 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     C.hopV = 4; C.sqV -= 3; flash.material.opacity = 1; flash.scale.setScalar(0.5);
     later(() => E.show(), 350);
     const payload = {
-      name, colors: sampleColors(),
+      name, colors: sampleColors(), shaken, pattern: art?.style || null,
       layers: pours.map((p) => ({ color: p.hex, amount: +p.amt.toFixed(3) })),
       garnish: GARN.filter((G) => G.state !== 'shelf').map((G) => G.id),
       snapshot: shot,
+      art: art ? art.canvas.toDataURL('image/png') : '',
     };
     later(() => { if (!doneFired) { doneFired = true; onDone(payload); } }, 900);
   };
@@ -581,7 +616,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
   const reset = () => {
     E.hide(); root.classList.remove('dk-done'); go('pour'); setStep(0); hideChip(); form.classList.add('off'); input.value = ''; meter.classList.remove('on');
-    mix.reset(); coupe.reset(); pours.length = 0; active = -1; holding = false; shotLeft = 0; fullT = 0; gCount = 0;
+    mix.reset(); coupe.reset(); pours.length = 0; shaken = false; grad = null; art = null; coupe.U.uUseArt.value = 0; active = -1; holding = false; shotLeft = 0; fullT = 0; gCount = 0;
     Object.assign(SH, { x: 0, xT: 0, v: 0, lastSign: 0, shakes: 0, dragging: false });
     Object.assign(T, { y: 5, vy: 0, state: 'off', t: 0 }); tin.visible = false;
     Object.assign(SV, { k: 0, hold: false, L0: 0, moved: 0, done: false });
@@ -650,8 +685,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           }
         } else { b.k = damp(b.k, 0, 6, dt); if (b.k < 0.05) active = -1; }
       }
-      if (mix.col.level >= 0.3) { if (chip.classList.contains('off') && !full) showChip(copy.shakeBtn, toShake); }
-      if (full) { fullT += dt; if (fullT > 0.05 && fullT - dt <= 0.05) { setHint(copy.full); hideChip(); later(toShake, 900); } }
+      if (mix.col.level >= 0.25) { if (chip.classList.contains('off') && !full && stepT > 0) { showChip(copy.shakeBtn, toShake); showChip2(copy.skipBtn, pourAsIs); } }
+      if (full) { fullT += dt; if (fullT > 0.05 && fullT - dt <= 0.05) { setHint(copy.full); showChip(copy.shakeBtn, toShake); showChip2(copy.skipBtn, pourAsIs); } }
     }
 
     // ---- shake
@@ -670,7 +705,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       const sgn = Math.sign(v);
       if (sgn && SH.lastSign && sgn !== SH.lastSign && Math.abs(SH.v) > 1.4 && T.state === 'on') {
         const hit = clamp(Math.abs(SH.v) / 4, 0.4, 1);
-        SH.shakes += hit; shakeMix(mix.col, 0.22 * hit); diffuse(mix.col, 0.9, 6); rattle(hit); mix.kick(-SH.v * 0.25 * wob);
+        SH.shakes += hit; toGradient(mix.col, grad, 0.2 + 0.12 * hit); diffuse(mix.col, 0.9, 4); rattle(hit); mix.kick(-SH.v * 0.25 * wob);
         if (mix.col.fizz > 0) mix.col.fizz = clamp(mix.col.fizz + 0.08);
         if (SH.shakes >= SHAKES) {
           T.state = 'pop'; T.vy = 6; T.t = 0; pop(); SH.xT = 0; SH.dragging = false;
@@ -759,7 +794,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         coupe.col.glit = clamp(G.t / 0.9);
         if (G.t > 0.9) { G.fade = damp(G.fade, 0, 8, dt); G.obj.scale.setScalar(Math.max(0.001, G.fade)); if (G.fade < 0.02) { G.obj.visible = false; G.state = 'used'; } }
       } else if (G.state === 'on' && G.surf) {
-        G.obj.position.y = coupe.surfLocal() + (G.id === 'ice' ? Math.sin(t * 2 + i) * 0.012 * wob : G.id === 'sprig' ? -0.04 : -0.08);
+        G.obj.position.y = coupe.surfLocal() - 0.08;
       }
     });
 

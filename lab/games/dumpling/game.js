@@ -2,8 +2,9 @@
 // Four quick steps, cooking-game style:
 //   1 roll   drag the pin back and forth, the dough ball spreads into a wrapper
 //   2 fill   the filling swings overhead; tap to drop it (off-centre is fine)
-//   3 pinch  tap, tap, tap: each tap pinches a pleat; your rhythm makes them uneven; it closes into a twist
+//   3 pinch  tap around the edge: each tap pinches a pleat where you tapped, so everyone's silhouette differs
 //   4 steam  tap: the steamer drops over it, rattles, lifts: the dough has turned to chrome
+//   5 glaze  pick a glaze colour. onDone({ pleats, pleatAngles, evenness, glaze, snapshot, art })
 // One morphing mesh: a polar disc wrapped onto a shrinking sphere, with pleat ridges where you tapped.
 import { THREE, PAL, stage, neonEnv, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { bambooTex } from '../_kit/sajja.js';
@@ -11,7 +12,10 @@ import { bambooTex } from '../_kit/sajja.js';
 export const copy = {
   roll: 'Roll it flat.',
   fill: 'Tap to drop the filling.',
-  pinch: 'Tap to pinch.',
+  pinch: 'Tap around the edge to pinch.',
+  glaze: 'Pick a glaze.',
+  done: 'Done',
+  glazes: ['Chrome', 'Gold', 'Chilli', 'Jade', 'Blush', 'Ink'],
   steam: 'Tap to steam.',
   step: 'Step',
   end1: 'Dinner.',
@@ -29,9 +33,19 @@ const STYLE = `
 .dp-step i{display:block;width:clamp(14px,4cqmin,22px);height:2px;border-radius:2px;background:rgba(246,241,234,.22);transition:background .4s}
 .dp-step i.on{background:${P.b}}
 .mg.dp-done .dp-step{opacity:0}
+.dp-glaze{position:absolute;left:50%;bottom:max(14px,4cqh);transform:translateX(-50%);display:flex;gap:10px;transition:opacity .5s,transform .5s cubic-bezier(.16,1,.3,1)}
+.dp-glaze.off{opacity:0;pointer-events:none;transform:translate(-50%,12px)}
+.dp-glaze button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(246,241,234,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s}
+.dp-glaze button[aria-pressed=true]{transform:translateY(-6px) scale(1.08);box-shadow:0 0 0 3px #f6f1ea,0 8px 20px rgba(0,0,0,.4)}
+.mg.dp-glazing .mg-hint{bottom:calc(max(14px,4cqh) + 62px)}
+.dp-chip{position:absolute;right:max(14px,4cqw);top:max(10px,3.4cqh);min-height:44px;padding:0 22px;border-radius:999px;border:0;background:#f6f1ea;color:#07060d;cursor:pointer;
+  font:700 clamp(11px,3.2cqmin,13px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;transition:opacity .4s,transform .4s}
+.dp-chip.off{opacity:0;pointer-events:none;transform:translateY(-8px)}
+@container (max-aspect-ratio: 9/10) { .dp-chip,.dp-chip.off{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(18px,7cqh) + 120px);justify-content:center;max-width:92cqw} }
 .mg.dp-done .mg-end{justify-content:flex-start;padding-top:10cqh}
 `;
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const GLAZES = ['#ffffff', '#ffc65a', '#ff4a3a', '#3dffb0', '#ff9ac8', '#7d6bff'];
 
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
   css('mg-dumpling-css', STYLE);
@@ -208,6 +222,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const thud = () => { A.tone(110, { dur: 0.22, gain: 0.35, to: 55 }); A.noise(0.08, { f: 900, q: 1, gain: 0.15, type: 'lowpass' }); };
   const hiss = (d) => A.noise(d, { f: 5200, q: 0.6, gain: 0.08, type: 'highpass', attack: 0.2 });
   const rattle = () => { A.noise(0.03, { f: 1800, q: 4, gain: 0.12 }); A.tone(900 + Math.random() * 200, { dur: 0.03, type: 'triangle', gain: 0.03 }); };
+  const chime2 = (i) => A.tone(880 * Math.pow(2, i / 6), { dur: 0.3, type: 'triangle', gain: 0.05 });
   const chime = () => [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => A.tone(f, { dur: 1.2, type: 'triangle', gain: 0.06, when: i * 0.07 }));
   const whoosh = () => A.noise(0.5, { f: 400, q: 0.8, gain: 0.12, to: 2400 });
 
@@ -216,10 +231,20 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const setHint = (txt) => { H.hide(); later(() => { H.el.firstChild.textContent = txt; H.show(); }, 260); };
   const E = endCard(root, copy.end1, copy.end2, copy.again);
   const stepEl = document.createElement('div'); stepEl.className = 'dp-step'; stepEl.setAttribute('aria-hidden', 'true');
-  stepEl.innerHTML = '<span></span>' + '<i></i>'.repeat(4); stepEl.firstChild.textContent = copy.step;
+  stepEl.innerHTML = '<span></span>' + '<i></i>'.repeat(5); stepEl.firstChild.textContent = copy.step;
   root.appendChild(stepEl);
   const bars = [...stepEl.querySelectorAll('i')];
   const setStep = (n) => bars.forEach((b, i) => b.classList.toggle('on', i < n));
+  const shield = (x) => ['pointerdown', 'keydown', 'keyup'].forEach((ev) => x.addEventListener(ev, (e) => e.stopPropagation()));
+  const glazeBar = document.createElement('div'); glazeBar.className = 'dp-glaze off'; root.appendChild(glazeBar); shield(glazeBar);
+  let glaze = 0;
+  const glazeBtns = GLAZES.map((hex, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', copy.glazes[i]); b.title = copy.glazes[i];
+    b.style.background = i === 0 ? 'linear-gradient(135deg,#fff,#9aa3b5 45%,#fff 60%,#7d8596)' : hex;
+    b.onclick = () => { glaze = i; CHROME.color.set(hex); glazeBtns.forEach((x, j) => x.setAttribute('aria-pressed', j === i)); W.sqV -= 2; chime2(i); };
+    b.setAttribute('aria-pressed', i === 0); glazeBar.appendChild(b); return b;
+  });
+  const doneChip = document.createElement('button'); doneChip.type = 'button'; doneChip.className = 'dp-chip off'; doneChip.textContent = copy.done; root.appendChild(doneChip); shield(doneChip);
 
   // ---------- state machine
   let step = 'roll', stepT = 0, t = 0, doneFired = false, lastTap = 0, endY = 0, chromeK = 0, wrapH = 0;
@@ -233,6 +258,23 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const toFill = () => { go('fill'); setStep(1); setHint(copy.fill); F.state = 'swing'; F.y = 3; fill.visible = true; PIN.gone = 1; whoosh(); };
   const toPinch = () => { go('pinch'); setStep(2); setHint(copy.pinch); };
   const toSteam = () => { go('steam'); setStep(3); setHint(copy.steam); };
+
+  const finish = () => {
+    if (step !== 'glaze') return;
+    go('done'); setStep(5); H.hide(); glazeBar.classList.add('off'); doneChip.classList.add('off');
+    root.classList.remove('dp-glazing'); root.classList.add('dp-done'); E.show(); chime(); W.hopV = 3; W.sqV -= 3;
+    if (doneFired) return;
+    doneFired = true;
+    // payload for the party pass: your dumpling (3/4 view) + its silhouette from above as the art
+    const sorted = W.pleats.map((p) => ((p.phi % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)).sort((a, b) => a - b);
+    const gaps = sorted.map((a, i) => { let g = sorted[(i + 1) % sorted.length] - a; if (g <= 0) g += Math.PI * 2; return g; });
+    const mean = (Math.PI * 2) / Math.max(1, gaps.length);
+    const dev = Math.sqrt(gaps.reduce((acc, g) => acc + (g - mean) ** 2, 0) / Math.max(1, gaps.length)) / mean;
+    let shot = '', art = '';
+    try { shot = snapshot(S, [wrapper], { dir: [0, 0.55, 1] }); art = snapshot(S, [wrapper], { size: 512, dir: [0, 1, 0.0001], pad: 1.2 }); } catch (_) { /* noop */ }
+    onDone({ pleats: W.pleats.length, pleatAngles: sorted.map((a) => +(a * 180 / Math.PI).toFixed(1)), evenness: +clamp(1 - dev * 2).toFixed(2), glaze: copy.glazes[glaze].toLowerCase(), snapshot: shot, art });
+  };
+  doneChip.onclick = finish;
 
   const unbind = pointer(root, {
     down(p) {
@@ -250,7 +292,11 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         const gap = lastTap ? clamp((now - lastTap) / 1000, 0.08, 1.2) : 0.6; lastTap = now;
         // quick taps -> sloppier spacing and fatter folds. That is the charm.
         const jit = (0.6 - Math.min(0.6, gap)) * 0.45 + rand(-0.08, 0.08);
-        W.pleats.push({ phi: -Math.PI / 2 + (k / PLEATS) * Math.PI * 2 + jit, a: rand(0.7, 1.3) * (gap < 0.25 ? 1.3 : 1), k: 0 });
+        // where you tap around the edge is where the pleat goes (in the wrapper's own frame); a tap in the middle takes the next slot
+        let phi = -Math.PI / 2 + (k / PLEATS) * Math.PI * 2 + jit;
+        const hb = toBoard(p);
+        if (hb && Math.hypot(hb.x, hb.z) > 0.25) phi = Math.atan2(hb.z, hb.x) + wrapper.rotation.y + rand(-0.05, 0.05);
+        W.pleats.push({ phi, a: rand(0.7, 1.3) * (gap < 0.25 ? 1.3 : 1), k: 0 });
         W.cT = (k + 1) / PLEATS; W.sqV -= 2.2; W.hopV += 1.4; pinchSnd(k);
         if (W.pleats.length === PLEATS) later(() => { W.twistT = rand(0.7, 1.0) * (Math.random() < 0.5 ? -1 : 1); twistSnd(); W.sqV -= 3; later(toSteam, 650); }, 300);
       } else if (step === 'steam' && ST.state === 'off') {
@@ -271,7 +317,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(F, { x: 0, z: 0, y: 2.4, vy: 0, state: 'off', sq: 0, sqV: 0 }); fill.visible = false;
     Object.assign(PIN, { z: 1.6, zT: 1.6, x: 0, roll: 0, gone: 0 });
     Object.assign(ST, { y: 4, vy: 0, state: 'off', t: 0, lift: 0 }); steamer.visible = false;
-    chromeK = 0; rollDist = 0; lastTap = 0;
+    chromeK = 0; rollDist = 0; lastTap = 0; glaze = 0; CHROME.color.set(GLAZES[0]); glazeBtns.forEach((x, j) => x.setAttribute('aria-pressed', j === 0));
+    glazeBar.classList.add('off'); doneChip.classList.add('off'); root.classList.remove('dp-glazing');
     setHint(copy.roll);
   };
 
@@ -339,17 +386,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       ST.t += dt; ST.lift = ss(0, 0.8, ST.t);
       if (ST.t > 0.25 && !ST.flashed) { ST.flashed = 1; chime(); W.hopV = 3.2; W.sqV -= 4; flash.material.opacity = 1; flash.scale.setScalar(0.4); }
       if (ST.t > 1.4) {
-        ST.state = 'gone'; steamer.visible = false; go('done'); root.classList.add('dp-done'); E.show(); setStep(4); H.hide();
-        if (!doneFired) {
-          doneFired = true;
-          // payload for the party pass: a 256px picture of your dumpling + how even your pleats came out
-          const gaps = W.pleats.map((p, i) => { const q = W.pleats[(i + 1) % W.pleats.length]; let g = q.phi - p.phi; while (g <= 0) g += Math.PI * 2; return g; });
-          const mean = (Math.PI * 2) / Math.max(1, gaps.length);
-          const dev = Math.sqrt(gaps.reduce((s, g) => s + (g - mean) ** 2, 0) / Math.max(1, gaps.length)) / mean;
-          let shot = '';
-          try { shot = snapshot(S, [wrapper], { dir: [0, 0.55, 1] }); } catch (_) { /* noop */ }
-          onDone({ pleats: W.pleats.length, evenness: +clamp(1 - dev * 2).toFixed(2), snapshot: shot });
-        }
+        ST.state = 'gone'; steamer.visible = false; go('glaze'); setStep(4); setHint(copy.glaze);
+        root.classList.add('dp-glazing'); glazeBar.classList.remove('off'); later(() => step === 'glaze' && doneChip.classList.remove('off'), 600);
       }
     }
     steamer.position.y = ST.y + ST.lift * 4.5; steamer.position.x = ST.lift * 1.5;
@@ -381,10 +419,10 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
     // ---- camera: a touch closer each step; settles low at the end
     endY = damp(endY, step === 'done' ? 1 : 0, 2.2, dt);
-    const stepZoom = { roll: 1, fill: 0.92, pinch: 0.62, steam: 0.78, done: 0.6 }[step] ?? 1;
+    const stepZoom = { roll: 1, fill: 0.92, pinch: 0.62, steam: 0.78, glaze: 0.45, done: 0.6 }[step] ?? 1;
     const dz = damp(camera.userData.z ?? dist, dist * stepZoom, 2.5, dt); camera.userData.z = dz;
     world.position.set(0, -endY * 0.35, endY * (portrait ? 0.7 : 0.8));
-    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, fill: 0.74, pinch: 0.56, steam: 0.6, done: 0.62 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
+    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, fill: 0.74, pinch: 0.56, steam: 0.6, glaze: 0.6, done: 0.62 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
     camDir.set(0, elev, Math.sqrt(1 - elev * elev));
     camera.position.copy(camDir).multiplyScalar(dz);
     camera.lookAt(0, 0.3 - endY * 0.2, 0);
