@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The pass · five executions</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/pass.css">
+<style>
+main{position:relative;z-index:2;max-width:760px;margin:0 auto;padding:calc(var(--safe-t) + 28px) 16px calc(var(--safe-b) + 40px)}
+h1{font-size:clamp(64px,18vw,140px);color:var(--pc);margin:10px 0 6px}
+.lead{font-size:clamp(20px,5vw,26px);max-width:30ch}
+ol{list-style:none;margin-top:28px;border-top:1.5px solid var(--pc)}
+li a{display:grid;grid-template-columns:2em 1fr auto;gap:10px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--line);text-decoration:none}
+li .n{font-family:var(--font-mono);font-size:12px;color:var(--mute)}
+li .t{display:block;font-weight:800;font-size:clamp(30px,9vw,48px);letter-spacing:-.045em;line-height:.9;font-stretch:78%;color:var(--pc)}
+li .d{display:block;font-family:var(--font-serif);font-style:italic;font-size:18px;margin-top:6px;color:var(--ink);letter-spacing:0;font-weight:400;line-height:1.25}
+li .ar{font-family:var(--font-mono)}
+.note{margin-top:22px;color:var(--mute);font-size:13px;line-height:1.45}
+.veil{position:fixed;inset:0;z-index:1;background:rgba(7,6,13,.55);pointer-events:none}
+</style>
+</head>
+<body>
+<div class="veil"></div>
+<main>
+  <div class="k" data-c="kicker"></div>
+  <h1 class="d" data-c="title"></h1>
+  <p class="s lead" data-c="lead"></p>
+  <ol id="list"></ol>
+  <p class="note" data-c="note"></p>
+</main>
+<script type="module">
+import * as P from './shared/kit.js';
+const copy = { ...P.FACTS,
+  kicker: 'Malmö office · v2 · the pass', title: 'Five passes', lead: 'One page. The pass is the info. Your colour paints the pass and the sky.',
+  note: 'They share one pass on this device: fill it in one, it shows in all five.',
+  '1.t': 'Poster', '1.d': 'The pass is the page, edge to edge. The date is cut out of your colour.',
+  '2.t': 'Ticket in space', '2.d': 'One card floating in the colour. Tilt it, turn it over for the details.',
+  '3.t': 'The list', '3.d': 'Your top 3 of the night. Each row opens into its game.',
+  '4.t': 'Split', '4.d': 'Live colour on one side, the pass on the other.',
+  '5.t': 'Save the date', '5.d': '09.12 and the countdown own the screen. The pass slides up.' };
+P.setCopy(copy); P.fill(document, copy);
+P.background({ objects: 'party', density: 0.6 });
+document.documentElement.style.setProperty('--pc', P.pal().c);
+document.getElementById('list').innerHTML = [1, 2, 3, 4, 5].map((n) => `<li><a href="${n}/"><span class="n">0${n}</span><span><span class="t">${copy[n + '.t']}</span><span class="d">${copy[n + '.d']}</span></span><span class="ar">→</span></a></li>`).join('');
+</script>
+</body>
+</html>

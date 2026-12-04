@@ -1,0 +1,95 @@
+/* The pass, v2 — shared shell for the five executions. Tokens from site/css/base.css. */
+:root{
+  --bg:#07060d; --ink:#f6f1ea; --mute:rgba(246,241,234,.62); --line:rgba(246,241,234,.16);
+  --pc:#f6f1ea; --pon:#0b0b0c; --psoft:#f6f1ea; --card:#0b0b0c;
+  --font-display:"Bricolage Grotesque", system-ui, sans-serif;
+  --font-serif:"Instrument Serif", Georgia, serif;
+  --font-mono:"Space Mono", ui-monospace, monospace;
+  --ease-out:cubic-bezier(.16,1,.3,1); --ease-io:cubic-bezier(.76,0,.24,1); --ease-back:cubic-bezier(.34,1.56,.64,1);
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --gutter:clamp(16px,4vw,56px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--font-display);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--pc);outline-offset:3px}
+
+/* background layer (bg.js or the v1 aurora) */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+.bg>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grain{position:fixed;inset:-50%;pointer-events:none;z-index:90;opacity:.06;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* type */
+.k{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.d{font-weight:800;letter-spacing:-.045em;line-height:.84;font-stretch:75%;font-variation-settings:"wdth" 75}
+.s{font-family:var(--font-serif);font-style:italic;font-weight:400;letter-spacing:-.01em}
+
+/* controls: flat, square, one colour */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;background:var(--pc);color:var(--pon);
+  font-weight:800;font-size:16px;letter-spacing:-.01em;font-stretch:85%;text-decoration:none;transition:transform .4s var(--ease-back),background .6s,color .6s}
+.b:active{transform:scale(.97)}
+.b.o{background:transparent;color:var(--pc);box-shadow:inset 0 0 0 1.5px var(--pc)}
+.lnk{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding:10px 6px;text-decoration:none}
+.lnk:hover{color:var(--ink)}
+.chipx{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  box-shadow:inset 0 0 0 1px var(--line);background:rgba(7,6,13,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* colour swatches: choosing one repaints the pass and the background */
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{position:relative;width:40px;height:40px;background:var(--c);transition:transform .35s var(--ease-back)}
+.sw button:hover{transform:translateY(-3px)}
+.sw button[aria-checked="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:3px;background:var(--c)}
+.sw.ask button{animation:sw-ask 1.6s var(--ease-io) infinite;animation-delay:calc(var(--k)*90ms)}
+@keyframes sw-ask{0%,60%,100%{transform:none}30%{transform:translateY(-6px)}}
+.sw-name{margin-top:14px;color:var(--psoft);min-height:1em}
+
+/* the canvas pass */
+.pc{position:relative;aspect-ratio:4/5;background:var(--card)}
+.pc canvas{display:block;width:100%;height:100%}
+.pc .hit{position:absolute;outline:none}
+.pc .hit:focus-visible{box-shadow:0 0 0 2px var(--pc)}
+@media (hover:hover){.pc .hit[data-v]:hover{box-shadow:inset 0 0 0 2px var(--pc)}}
+
+/* the v1 top-3 list */
+.top3{list-style:none;border-top:1px solid var(--line)}
+.top3 li{display:grid;grid-template-columns:1.6em 1fr auto;align-items:baseline;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}
+.top3 .n{font-family:var(--font-mono);font-size:12px;color:var(--mute)}
+.top3 .t{font-weight:800;font-size:clamp(24px,7vw,40px);letter-spacing:-.04em;line-height:.95;font-stretch:80%;color:var(--pc)}
+.top3 .w{display:block;font-family:var(--font-serif);font-style:italic;font-size:clamp(17px,4.4vw,22px);color:var(--ink);margin-top:4px;letter-spacing:0}
+.top3 .h{font-family:var(--font-mono);font-size:13px;color:var(--ink)}
+
+/* countdown */
+.cd{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:0 clamp(14px,4vw,28px)}
+.cd b{display:block;font-weight:800;font-size:clamp(34px,10vw,64px);letter-spacing:-.04em;line-height:.9;font-stretch:80%;font-variant-numeric:tabular-nums}
+.cd i{display:block;font-style:normal;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:6px}
+.fine{font-size:13px;line-height:1.45;color:var(--mute);max-width:44ch}
+.fine b{color:var(--ink);font-weight:700}
+
+/* signature pad */
+.sg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:var(--gutter);background:rgba(7,6,13,.88);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);visibility:hidden;opacity:0;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
+.sg.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .4s}
+.sg-in{width:min(760px,100%);display:flex;flex-direction:column;gap:14px}
+.sg-in .d{font-size:clamp(40px,11vw,80px);color:var(--pc)}
+.sg-pad{position:relative;width:100%;aspect-ratio:2/1;background:#0b0b0c;box-shadow:inset 0 0 0 1.5px var(--pc);touch-action:none;cursor:crosshair}
+.sg-pad canvas{position:absolute;inset:0;width:100%;height:100%}
+.sg-pad::after{content:"";position:absolute;left:6%;right:6%;bottom:24%;height:1.5px;background:var(--pc);opacity:.45;pointer-events:none}
+.sg-row{display:flex;gap:8px;justify-content:space-between}
+
+/* game overlay */
+.gm{position:fixed;inset:0;z-index:70;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
+.gm.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .5s}
+.gm::before{content:"";position:absolute;inset:0;background:rgba(7,6,13,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.gm-host{position:absolute;inset:0}
+.gm-x{position:absolute;z-index:5;left:var(--gutter);bottom:calc(var(--safe-b) + 14px);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);
+  box-shadow:inset 0 0 0 1px var(--line);font-size:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.gm-add{position:absolute;z-index:5;left:50%;bottom:calc(var(--safe-b) + 14px);transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .4s,transform .6s var(--ease-back)}
+.gm-add.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.gm-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.2s!important}}

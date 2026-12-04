@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass 2 · Ticket in space</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/pass.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/", "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js" } }</script>
+<style>
+/* 2 · Ticket in space: one card floating in the moving colour; tilt it, turn it over for the details. */
+html,body{min-height:100%}
+.top{position:fixed;z-index:10;top:calc(var(--safe-t) + 12px);left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.top>*{pointer-events:auto}
+.mini{color:var(--psoft)}
+.mini b{font-weight:400;color:var(--ink)}
+.stage{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  padding:calc(var(--safe-t) + 58px) 16px calc(var(--safe-b) + 20px);perspective:1400px}
+.tk{--rx:0;--ry:0;--flip:0;position:relative;width:min(86vw,calc((100svh - 260px)*.8),470px);aspect-ratio:4/5;transform-style:preserve-3d;
+  transform:rotateY(calc(var(--rx)*1deg + var(--flip)*180deg)) rotateX(calc(var(--ry)*1deg));transition:transform .9s var(--ease-io)}
+.tk.live{transition:transform .2s linear}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 50px 100px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.04)}
+.back{transform:rotateY(180deg);background:var(--card);color:var(--pc);border-top:36px solid var(--pc);padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.back .d{font-size:clamp(54px,17vw,88px)}
+.back .s{font-size:19px;color:var(--ink);margin-top:-4px}
+.back .top3 li{padding:9px 0;border-color:color-mix(in srgb,var(--pc) 35%,transparent)}
+.back .top3{border-color:var(--pc)}
+.back .top3 .t{font-size:clamp(20px,6vw,28px)}.back .top3 .w{font-size:16px}
+.back .cd b{font-size:clamp(26px,8vw,40px);color:var(--pc)}
+.back .cta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.back .cta .b{min-height:42px;font-size:14px;padding:0 10px}
+.back .fine{font-size:11.5px}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:6px}
+.row{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:center}
+.sw{justify-content:center}
+.sw-name{margin-top:12px}
+</style>
+</head>
+<body>
+<header class="top"><span class="k mini"><span data-c="cd.in"></span> <b id="cdMini"></b></span><button class="chipx" id="snd"></button></header>
+<main class="stage">
+  <div class="tk" id="tk">
+    <div class="face" id="front"></div>
+    <div class="face back" id="back">
+      <div class="k" data-c="cd.in"></div><div id="cd"></div>
+      <div class="d"><span data-c="day"></span>.<span data-c="month"></span></div><div class="s" data-c="date.long"></div>
+      <div id="top3"></div><div class="cta" id="cta"></div><div id="fine"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <div id="sw"></div><div class="k sw-name" id="nm"></div>
+    <div class="row"><button class="b o" id="flip"></button><button class="lnk" id="save" data-c="pass.save"></button><button class="lnk" id="resign" data-c="pass.resign"></button><button class="lnk" id="reset" data-c="pass.reset"></button></div>
+  </div>
+</main>
+<script type="module">
+import * as P from '../shared/kit.js';
+const copy = { ...P.FACTS, 'flip': 'Details', 'front': 'The pass' };
+P.setCopy(copy); P.fill(document, copy);
+P.background({ objects: 'party', density: 1 }); P.mountOverlays(); P.soundToggle(document.getElementById('snd'));
+const sw = P.swatches(document.getElementById('sw'), { nameEl: document.getElementById('nm') });
+P.mountCard(document.getElementById('front'), { needColor: () => sw.nudge() });
+P.countdown(document.getElementById('cd'));
+document.getElementById('top3').innerHTML = P.top3HTML();
+document.getElementById('cta').innerHTML = P.calHTML(); P.wireCalendar(document);
+document.getElementById('fine').innerHTML = P.fineHTML();
+// the compact countdown in the corner
+const mini = document.getElementById('cdMini');
+(function t() { const s = Math.max(0, Math.floor((P.START - Date.now()) / 1000)); mini.textContent = `${Math.floor(s / 86400)}d ${String(Math.floor(s % 86400 / 3600)).padStart(2, '0')}h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}m ${String(s % 60).padStart(2, '0')}s`; setTimeout(t, 1000); })();
+const tk = document.getElementById('tk'), flipB = document.getElementById('flip');
+let flipped = false;
+const setFlip = (f) => { flipped = f; tk.style.setProperty('--flip', f ? 1 : 0); flipB.textContent = copy[f ? 'front' : 'flip']; };
+setFlip(false); flipB.addEventListener('click', () => setFlip(!flipped));
+const need = (fn) => () => (P.state.color ? fn() : sw.nudge());
+document.getElementById('save').addEventListener('click', need(P.savePNG));
+document.getElementById('resign').addEventListener('click', need(() => P.openSign()));
+document.getElementById('reset').addEventListener('click', () => { P.reset(); setFlip(false); });
+const ui = () => { document.getElementById('resign').hidden = !P.state.sig; };
+P.on(ui); ui();
+// tilt: pointer on desktop, a slow drift otherwise; the background keeps its objects off the card
+let live = false;
+P.onFrame((now) => {
+  const idle = P.reduced ? 0 : 1, rx = P.ptr.sx * 14 + Math.sin(now / 2600) * 3 * idle, ry = P.ptr.sy * 10 + Math.cos(now / 3100) * 2 * idle;
+  if (!live) { live = true; setTimeout(() => tk.classList.add('live'), 900); }
+  tk.style.setProperty('--rx', rx.toFixed(2)); tk.style.setProperty('--ry', ry.toFixed(2));
+});
+flipB.addEventListener('click', () => { tk.classList.remove('live'); setTimeout(() => tk.classList.add('live'), 900); });
+const focus = () => P.getBg()?.focus?.(tk.getBoundingClientRect());
+addEventListener('resize', focus); setTimeout(focus, 500);
+</script>
+</body>
+</html>

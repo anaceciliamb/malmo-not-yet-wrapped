@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pass background · lab</title>
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root{ --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-serif:"Instrument Serif",Georgia,serif; --font-mono:"Space Mono",ui-monospace,monospace; color-scheme:dark; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#07060d;color:var(--ink);overflow:hidden}
+  body{font-family:var(--font-display);-webkit-font-smoothing:antialiased}
+  #bg{position:fixed;inset:0}
+  #grain{position:fixed;inset:-50%;pointer-events:none;z-index:5;opacity:.07;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation:grain 1s steps(6) infinite}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+  @media (prefers-reduced-motion:reduce){#grain{animation:none}}
+
+  .ui{position:fixed;left:0;right:0;z-index:10;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+  #sets{top:calc(env(safe-area-inset-top,0px) + 14px)}
+  #grads{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+  .chip{font:700 10px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink);cursor:pointer;
+    padding:9px 12px;border-radius:99px;border:1px solid rgba(246,241,234,.18);background:rgba(10,8,16,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    display:inline-flex;align-items:center;gap:7px;transition:border-color .2s,background .2s}
+  .chip:hover{border-color:rgba(246,241,234,.45)}
+  .chip[aria-pressed="true"]{background:var(--ink);color:#0b0a10;border-color:var(--ink)}
+  .sw{width:14px;height:14px;border-radius:50%;flex:none}
+  @media (max-width:600px){ .chip .nm{display:none} .chip{padding:7px} #grads .sw{width:18px;height:18px} #sets .chip{padding:8px 10px} }
+
+  /* dummy pass */
+  #pass{position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,82vw);aspect-ratio:340/520;max-height:66vh;
+    border-radius:22px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;user-select:none;
+    background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.22);
+    backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  #pass .k{font:700 10px/1.4 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  #pass .d{font-weight:800;font-size:clamp(64px,22vw,96px);line-height:.85;letter-spacing:-.04em;font-variation-settings:"wdth" 80}
+  #pass .s{font:italic 26px/1.1 var(--font-serif)}
+  #pass .rows{font:400 11px/1.9 var(--font-mono);letter-spacing:.06em}
+  #pass .rows b{display:inline-block;width:52px}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="grain" aria-hidden="true"></div>
+<nav id="sets" class="ui" aria-label="Objects"></nav>
+<div id="pass" role="button" tabindex="0" aria-label="Dummy pass. Click to burst.">
+  <div class="k" data-copy="pass.kicker">Malmö · Christmas party</div>
+  <div>
+    <div class="d" data-copy="pass.date">09.12</div>
+    <div class="s" data-copy="pass.day">Wednesday.</div>
+  </div>
+  <div class="rows">
+    <div><b>16:00</b>Office</div>
+    <div><b>18:00</b>Såjja</div>
+    <div><b>Late</b>Camping</div>
+  </div>
+</div>
+<nav id="grads" class="ui" aria-label="Background"></nav>
+
+<script type="module">
+import mountBg, { GRADIENTS } from './bg.js';
+const q = new URLSearchParams(location.search);
+const reduced = q.has('reduced') ? q.get('reduced') !== '0' : undefined;
+const pass = document.getElementById('pass');
+const bg = await mountBg(document.getElementById('bg'), {
+  gradient: q.get('g') || 'afterglow', objects: q.get('o') || 'mix', density: q.has('d') ? +q.get('d') : .6, reduced, focus: pass,
+});
+window.bg = bg;
+
+const chip = (label, sw, on) => { const b = document.createElement('button'); b.className = 'chip'; b.innerHTML = (sw ? `<span class="sw" style="background:${sw}"></span>` : '') + `<span class="nm">${label}</span>`; b.title = label; b.onclick = on; return b; };
+const press = (nav, btn) => nav.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c === btn));
+
+const grads = document.getElementById('grads');
+GRADIENTS.forEach((g) => {
+  const b = chip(g.name, `conic-gradient(from 200deg, ${g.colors.join(',')}, ${g.colors[0]})`, () => { bg.setGradient(g.id, 1000); press(grads, b); });
+  if (g.id === bg.gradient.id) b.setAttribute('aria-pressed', 'true');
+  grads.appendChild(b);
+});
+const sets = document.getElementById('sets');
+['mix', 'office', 'sajja', 'camping', 'none'].forEach((s) => {
+  const b = chip(s, null, () => { bg.setObjects(s); press(sets, b); });
+  if (s === bg.objects) b.setAttribute('aria-pressed', 'true');
+  sets.appendChild(b);
+});
+sets.querySelectorAll('.nm').forEach((n) => (n.style.display = 'inline'));
+pass.addEventListener('click', (e) => bg.burst(e.clientX, e.clientY));
+pass.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const r = pass.getBoundingClientRect(); bg.burst(r.left + r.width / 2, r.top + r.height / 2); } });
+</script>
+</body>
+</html>

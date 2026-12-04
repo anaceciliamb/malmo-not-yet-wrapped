@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass 3 · The list</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/pass.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/", "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js" } }</script>
+<style>
+/* 3 · The list: v1's "top 3 of the night" is the pass. Each row opens into its game and fills with what you made. */
+.veil{position:fixed;inset:0;z-index:1;background:linear-gradient(180deg,rgba(7,6,13,.2),rgba(7,6,13,.62) 40%,rgba(7,6,13,.8));pointer-events:none}
+main{position:relative;z-index:2;max-width:640px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(var(--safe-b) + 40px)}
+.band{display:flex;justify-content:space-between;background:var(--pc);color:var(--pon);padding:10px 12px;line-height:1.5;transition:background .8s,color .8s}
+.band span:last-child{text-align:right}
+.hd{padding:26px 0 18px}
+.hd .k{color:var(--psoft)}
+.hd .d{font-size:clamp(120px,40vw,240px);color:var(--pc);margin-top:6px;transition:color .8s}
+.hd .s{font-size:clamp(30px,9vw,48px);line-height:1}
+.pick{padding:6px 0 26px}
+.pick .k{color:var(--psoft)}
+.pick .sw{margin-top:12px}
+.lst{list-style:none;border-top:1.5px solid var(--pc)}
+.lst>li{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1.6em 1fr auto;align-items:baseline;gap:10px;width:100%;text-align:left;padding:16px 0}
+.row .n{font-family:var(--font-mono);font-size:12px;color:var(--mute)}
+.row .t{display:block;font-weight:800;font-size:clamp(34px,10.5vw,56px);letter-spacing:-.045em;line-height:.9;font-stretch:78%;color:var(--pc);transition:color .8s}
+.row .w{display:block;font-family:var(--font-serif);font-style:italic;font-size:clamp(19px,5vw,24px);margin-top:4px}
+.row .h{font-family:var(--font-mono);font-size:14px}
+.row .st{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--psoft);margin-top:8px}
+.row .st::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;box-shadow:inset 0 0 0 1.2px var(--pc);vertical-align:-1px}
+li.made .row .st::before{background:var(--pc)}
+.open{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease-out)}
+li.on .open{grid-template-rows:1fr}
+.open>div{overflow:hidden}
+.in{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:end;padding:0 0 18px 1.6em;margin-left:10px}
+.art{width:clamp(120px,38vw,200px);aspect-ratio:1;box-shadow:inset 0 0 0 1.5px var(--pc);display:grid;place-items:center;background:rgba(11,11,12,.6);position:relative}
+.art img{position:absolute;inset:0;width:100%;height:100%}
+.art.q{background:var(--pc);color:var(--pon);place-items:end start;padding:8px}
+.art.q b{font-size:clamp(64px,22vw,120px);line-height:.8}
+.art .k{color:var(--psoft)}
+.in .go{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.in .lab{font-weight:800;font-size:22px;letter-spacing:-.03em;font-stretch:85%;color:var(--pc)}
+.sigrow .sig{height:84px;margin:6px 0 4px 1.6em;padding-left:10px;display:flex;align-items:center}
+.sigrow .sig svg{height:100%;max-width:100%}
+.sigrow .ph{font-family:var(--font-serif);font-style:italic;font-size:30px;color:var(--pc);opacity:.6;border-bottom:1px solid var(--pc);padding-bottom:4px;min-width:60%}
+.when{padding:30px 0 10px}
+.when .k{color:var(--psoft);margin-bottom:10px}
+.cd b{color:var(--pc)}
+.cta{display:flex;flex-direction:column;gap:8px;margin:22px 0 18px}
+.wall{margin-top:34px}
+.wall .k{color:var(--psoft);margin-bottom:10px}
+.wall .pc{width:min(100%,420px)}
+.foot{display:flex;flex-wrap:wrap;gap:2px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="veil"></div>
+<main>
+  <div class="band k"><span><span data-c="brand"></span><br><span data-c="event"></span></span><span><span id="no"></span><br><button class="chipx" id="snd" style="min-height:0;padding:0;box-shadow:none;background:none;backdrop-filter:none;color:inherit"></button></span></div>
+  <header class="hd"><div class="k" data-c="top3"></div><div class="d"><span data-c="day"></span>.<span data-c="month"></span></div><div class="s" data-c="date.long"></div></header>
+  <section class="pick"><div class="k" id="nm"></div><div id="sw"></div></section>
+  <ol class="lst" id="lst"></ol>
+  <section class="when"><div class="k" data-c="cd.in"></div><div id="cd"></div></section>
+  <div class="cta" id="cta"></div>
+  <div id="fine"></div>
+  <section class="wall"><div class="k" data-c="wall"></div><div id="card"></div>
+    <div class="foot"><button class="lnk" id="save" data-c="pass.save"></button><button class="lnk" id="reset" data-c="pass.reset"></button></div></section>
+</main>
+<script type="module">
+import * as P from '../shared/kit.js';
+const copy = { ...P.FACTS, 'wall': 'Your pass, for the wall', 'again': 'Play again', 'open': 'Open', 'sig.n': 'Signed by' };
+P.setCopy(copy); P.fill(document, copy);
+P.background({ objects: 'party', density: 0.8 }); P.mountOverlays(); P.soundToggle(document.getElementById('snd'));
+document.getElementById('no').textContent = `${copy['pass.no']} ${P.state.no}`;
+const sw = P.swatches(document.getElementById('sw'), { nameEl: document.getElementById('nm') });
+const need = (fn) => (...a) => (P.state.color ? fn(...a) : (sw.nudge(), document.querySelector('.pick').scrollIntoView({ behavior: 'smooth', block: 'center' })));
+P.countdown(document.getElementById('cd'));
+document.getElementById('cta').innerHTML = P.calHTML(); P.wireCalendar(document);
+document.getElementById('fine').innerHTML = P.fineHTML();
+P.mountCard(document.getElementById('card'), { needColor: () => sw.nudge() });
+const lst = document.getElementById('lst');
+lst.innerHTML = P.V.map((v, i) => `<li data-v="${v}"><button class="row" aria-expanded="false"><span class="n">${i + 1}</span>
+    <span><span class="t">${copy[`stop.${i + 1}.t`]}</span><span class="w">@ ${copy[`stop.${i + 1}.p`]}${copy[`stop.${i + 1}.x`] ? ' · ' + copy[`stop.${i + 1}.x`] : ''}</span><span class="st"></span></span>
+    <span class="h">${copy[`stop.${i + 1}.w`]}</span></button>
+    <div class="open"><div><div class="in"><span class="art"></span><span class="go"><span class="lab"></span><button class="b" data-play></button></span></div></div></div></li>`).join('')
+  + `<li class="sigrow"><button class="row" id="sigB"><span class="n">4</span><span><span class="t" style="font-size:clamp(24px,7vw,34px)">${copy['sig.n']}</span></span><span class="h"></span></button><div class="sig" id="sig"></div></li>`;
+lst.addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-v]'); if (!li) return;
+  if (e.target.closest('[data-play]')) { need(P.openGame)(li.dataset.v); return; }
+  if (e.target.closest('.row')) { const o = !li.classList.contains('on'); lst.querySelectorAll('li.on').forEach((x) => x !== li && (x.classList.remove('on'), x.querySelector('.row').setAttribute('aria-expanded', 'false'))); li.classList.toggle('on', o); li.querySelector('.row').setAttribute('aria-expanded', o); }
+});
+document.getElementById('sigB').addEventListener('click', need(() => P.openSign()));
+document.getElementById('sig').addEventListener('click', need(() => P.openSign()));
+document.getElementById('save').addEventListener('click', need(P.savePNG));
+document.getElementById('reset').addEventListener('click', P.reset);
+const render = (why, v) => {
+  P.V.forEach((k) => {
+    const li = lst.querySelector(`[data-v="${k}"]`), m = P.state.made[k], art = li.querySelector('.art');
+    li.classList.toggle('made', !!m);
+    li.querySelector('.st').textContent = m ? m.label : copy[`make.${k}`];
+    li.querySelector('.lab').textContent = m ? `${m.label}${m.artist ? ' · ' + m.artist : ''}` : copy[`empty.${k}`];
+    li.querySelector('[data-play]').textContent = m ? copy.again : copy[`make.${k}`] + ' →';
+    art.className = 'art' + (m && k === 'camping' ? ' q' : '');
+    if (!m) art.innerHTML = `<span class="k">${copy['pass.play']}</span>`;
+    else if (k === 'camping') art.innerHTML = `<b class="d">${String(m.queue || '').padStart(2, '0')}</b>`;
+    else { const u = P.artURL(k); art.innerHTML = u ? `<img alt="" src="${u}">` : ''; }
+    if (why === 'made' && v === k) li.classList.add('on');
+  });
+  const svg = P.signatureSVG();
+  document.getElementById('sig').innerHTML = svg || `<span class="ph">${copy['pass.sign']}</span>`;
+};
+P.on(render); render();
+lst.querySelector('li').classList.add('on'); lst.querySelector('li .row').setAttribute('aria-expanded', 'true');
+</script>
+</body>
+</html>

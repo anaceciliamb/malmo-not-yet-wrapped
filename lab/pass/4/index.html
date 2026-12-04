@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass 4 · Split</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/pass.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/", "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js" } }</script>
+<style>
+/* 4 · Split: the live colour on one side, the pass on the other. Picking a colour repaints both at once. */
+.wrap{position:relative;z-index:2;display:grid;grid-template-rows:auto auto}
+.scene{min-height:62svh;padding:calc(var(--safe-t) + 16px) 16px 22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.scene .tp{display:flex;justify-content:space-between;align-items:flex-start}
+.scene .tp .k{color:var(--ink);line-height:1.5}
+.scene .big .k{color:var(--psoft)}
+.scene .d{font-size:clamp(130px,44vw,380px);color:var(--pc);transition:color .8s;margin-top:4px}
+.scene .s{font-size:clamp(30px,9vw,64px);line-height:1}
+.scene .cd b{color:var(--ink)}
+.scene .sw-name{margin-top:12px}
+.panel{background:var(--card);padding:22px 16px calc(var(--safe-b) + 28px);border-top:6px solid var(--pc);transition:border-color .8s}
+.panel .h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.panel .h .k{color:var(--psoft)}
+.panel .pc{width:100%;max-width:440px;margin:0 auto}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin:8px 0 22px}
+.panel .top3 .t{color:var(--pc)}
+.cta{display:flex;flex-direction:column;gap:8px;margin:20px 0 16px}
+@media (min-width:900px){
+  .wrap{grid-template-columns:minmax(420px,40%) 1fr;grid-template-rows:none;min-height:100vh}
+  .panel{order:-1;border-top:0;border-right:6px solid var(--pc);height:100vh;overflow:auto;padding:28px 32px}
+  .scene{position:sticky;top:0;height:100vh;padding:32px 48px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="scene">
+    <div class="tp"><span class="k"><span data-c="brand"></span><br><span data-c="event"></span></span><button class="chipx" id="snd"></button></div>
+    <div class="big"><div class="k" data-c="savethedate"></div><div class="d"><span data-c="day"></span>.<span data-c="month"></span></div><div class="s" data-c="weekday"></div></div>
+    <div><div id="cd"></div></div>
+    <div><div id="sw"></div><div class="k sw-name" id="nm"></div></div>
+  </section>
+  <section class="panel">
+    <div class="h"><span class="k" data-c="yourpass"></span><span class="k" id="cnt"></span></div>
+    <div id="card"></div>
+    <div class="tools"><button class="lnk" id="save" data-c="pass.save"></button><button class="lnk" id="resign" data-c="pass.resign"></button><button class="lnk" id="reset" data-c="pass.reset"></button></div>
+    <div id="top3"></div><div class="cta" id="cta"></div><div id="fine"></div>
+  </section>
+</div>
+<script type="module">
+import * as P from '../shared/kit.js';
+const copy = { ...P.FACTS, 'savethedate': 'Save the date', 'yourpass': 'Your pass', 'cnt': '{n} of 3 filled', 'cnt.0': 'Tap a square to play' };
+P.setCopy(copy); P.fill(document, copy);
+P.background({ objects: 'party' }); P.mountOverlays(); P.soundToggle(document.getElementById('snd'));
+const sw = P.swatches(document.getElementById('sw'), { nameEl: document.getElementById('nm') });
+const need = (fn) => () => (P.state.color ? fn() : (sw.nudge(), scrollTo({ top: 0, behavior: 'smooth' })));
+P.mountCard(document.getElementById('card'), { needColor: () => { sw.nudge(); scrollTo({ top: 0, behavior: 'smooth' }); } });
+P.countdown(document.getElementById('cd'));
+document.getElementById('top3').innerHTML = P.top3HTML();
+document.getElementById('cta').innerHTML = P.calHTML(); P.wireCalendar(document);
+document.getElementById('fine').innerHTML = P.fineHTML();
+document.getElementById('save').addEventListener('click', need(P.savePNG));
+document.getElementById('resign').addEventListener('click', need(() => P.openSign()));
+document.getElementById('reset').addEventListener('click', P.reset);
+const ui = () => { const n = P.count(); document.getElementById('cnt').textContent = n ? copy.cnt.replace('{n}', n) : copy['cnt.0']; document.getElementById('resign').hidden = !P.state.sig; };
+P.on(ui); ui();
+// the scene side is where the objects live: keep them off the panel
+const focus = () => P.getBg()?.focus?.(document.querySelector('.panel').getBoundingClientRect());
+addEventListener('resize', focus); setTimeout(focus, 500);
+</script>
+</body>
+</html>
