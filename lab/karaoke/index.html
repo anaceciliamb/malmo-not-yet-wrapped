@@ -100,8 +100,8 @@
   function boot(reset) {
     busy = busy.then(async () => {
       booth?.destroy(); booth = null;
-      if (reset) { try { localStorage.removeItem('kb-roulette'); } catch { /* private mode */ } }
       const mod = await import(variants[variant]);
+      if (reset) mod.resetLocal?.(); // demo only: forget this device's roulette spin + pick
       booth = await mod.default(host, { sound, reduced, ending, onDone: (r) => { console.info('[lab] done', r); boot(true); } });
       booth.start(); window.__booth = booth;
     });
