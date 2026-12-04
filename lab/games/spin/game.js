@@ -164,7 +164,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     });
 
     // steam rising from the steamer wherever it is
-    steamer.getWorldPosition(sw);
+    steamer.getWorldPosition(sw); sw.sub(world.position); steam.position.copy(world.position);
     for (let i = 0; i < NP; i++) {
       pLife[i] += dt * 0.5;
       if (pLife[i] >= 1) { pLife[i] = 0; pPos[i * 3] = sw.x + rand(-0.3, 0.3); pPos[i * 3 + 1] = sw.y + 0.25; pPos[i * 3 + 2] = sw.z + rand(-0.3, 0.3); }
