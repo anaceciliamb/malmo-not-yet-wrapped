@@ -42,6 +42,8 @@
   .frame .bar button{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.08);min-height:30px}
   .frame .done{color:var(--a);opacity:0;transition:opacity .3s}
   .frame .done.on{opacity:1}
+  .frame .done{display:flex;align-items:center;gap:8px}
+  .frame .done .snap{width:30px;height:30px;border-radius:6px;background:rgba(255,255,255,.06)}
   .box{position:relative;border-radius:22px;overflow:hidden;background:rgba(7,6,13,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
   .box.phone{aspect-ratio:375/760;width:100%;max-height:calc(100svh - 190px);margin:0 auto}
   .box.wide{aspect-ratio:16/9;width:100%}
@@ -72,6 +74,7 @@
   import { Sound } from '../../js/audio.js';
 
   const GAMES = [
+    { id: 'drink', ch: '16:00', name: 'Make your drink', chapter: 'office', how: 'Pour, shake, pour, garnish, name it. Your drink goes on your pass.' },
     { id: 'bugle', ch: '16:00', name: 'Bugle at four', chapter: 'office', how: 'Hold to fill your lungs, let go as the clock hits 16:00.' },
     { id: 'clockout', ch: '16:00', name: 'Clock out', chapter: 'office', how: 'Drag the minute hand to 16:00. It resists. When it lands, every laptop shuts.' },
     { id: 'cork', ch: '16:00', name: 'Pop the cork', chapter: 'office', how: 'Shake the bottle by dragging, then flick up. The cork lands somewhere in the office.' },
@@ -108,7 +111,13 @@
   const mounted = [];
   async function mountInto(box, g, doneEl) {
     const mod = await import(`./${g.id}/game.js`);
-    const api = await mod.default(box, { onDone: () => { doneEl?.classList.add('on'); console.log('[lab] onDone', g.id); }, sound, reduced });
+    const api = await mod.default(box, { onDone: (payload) => {
+      doneEl?.classList.add('on');
+      const { snapshot: shot, ...rest } = payload || {};
+      console.log('[lab] onDone', g.id, JSON.stringify(rest), shot ? `snapshot ${shot.length}b` : '');
+      window.__lastPayload = payload;
+      if (shot && doneEl) { doneEl.innerHTML = ''; const im = new Image(); im.src = shot; im.alt = ''; im.className = 'snap'; doneEl.append('onDone()', im); }
+    }, sound, reduced });
     api.start();
     return api;
   }
@@ -123,13 +132,13 @@
     const frames = document.querySelectorAll('.frame');
     for (const fr of frames) {
       const box = fr.querySelector('.box'), done = fr.querySelector('.done');
-      done.classList.remove('on');
+      done.classList.remove('on'); done.textContent = 'onDone()';
       const api = await mountInto(box, g, done);
       if (tok !== showTok) { api.destroy(); return; }
       const rec = { box, g, done, api };
       mounted.push(rec);
       fr.querySelector('[data-reset]').onclick = async () => {
-        rec.api.destroy(); done.classList.remove('on'); rec.api = await mountInto(box, g, done);
+        rec.api.destroy(); done.classList.remove('on'); done.textContent = 'onDone()'; rec.api = await mountInto(box, g, done);
       };
     }
     history.replaceState(null, '', `?g=${g.id}`);
@@ -148,7 +157,7 @@
       grp.innerHTML = `<em>${chap === 'office' ? '16:00 Office' : '18:00 Såjja'}</em>`;
       GAMES.filter((g) => g.chapter === chap).forEach((g, i) => {
         const b = document.createElement('button'); b.className = 'tab'; b.role = 'tab'; b.dataset.id = g.id;
-        b.innerHTML = `<span>${'abc'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
+        b.innerHTML = `<span>${'abcd'[i]}</span>${g.name}`; b.onclick = () => show(g.id); grp.appendChild(b);
       });
       tabs.appendChild(grp);
     });

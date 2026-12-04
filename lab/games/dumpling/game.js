@@ -5,7 +5,7 @@
 //   3 pinch  tap, tap, tap: each tap pinches a pleat; your rhythm makes them uneven; it closes into a twist
 //   4 steam  tap: the steamer drops over it, rattles, lifts: the dough has turned to chrome
 // One morphing mesh: a polar disc wrapped onto a shrinking sphere, with pleat ridges where you tapped.
-import { THREE, PAL, stage, neonEnv, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss } from '../_kit/kit.js';
+import { THREE, PAL, stage, neonEnv, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { bambooTex } from '../_kit/sajja.js';
 
 export const copy = {
@@ -340,7 +340,16 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       if (ST.t > 0.25 && !ST.flashed) { ST.flashed = 1; chime(); W.hopV = 3.2; W.sqV -= 4; flash.material.opacity = 1; flash.scale.setScalar(0.4); }
       if (ST.t > 1.4) {
         ST.state = 'gone'; steamer.visible = false; go('done'); root.classList.add('dp-done'); E.show(); setStep(4); H.hide();
-        if (!doneFired) { doneFired = true; onDone(); }
+        if (!doneFired) {
+          doneFired = true;
+          // payload for the party pass: a 256px picture of your dumpling + how even your pleats came out
+          const gaps = W.pleats.map((p, i) => { const q = W.pleats[(i + 1) % W.pleats.length]; let g = q.phi - p.phi; while (g <= 0) g += Math.PI * 2; return g; });
+          const mean = (Math.PI * 2) / Math.max(1, gaps.length);
+          const dev = Math.sqrt(gaps.reduce((s, g) => s + (g - mean) ** 2, 0) / Math.max(1, gaps.length)) / mean;
+          let shot = '';
+          try { shot = snapshot(S, [wrapper], { dir: [0, 0.55, 1] }); } catch (_) { /* noop */ }
+          onDone({ pleats: W.pleats.length, evenness: +clamp(1 - dev * 2).toFixed(2), snapshot: shot });
+        }
       }
     }
     steamer.position.y = ST.y + ST.lift * 4.5; steamer.position.x = ST.lift * 1.5;

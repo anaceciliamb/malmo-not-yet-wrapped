@@ -266,3 +266,43 @@ export function endCard(root, l1, l2, again) {
     hide() { el.classList.remove('on'); ag.classList.remove('on'); },
   };
 }
+
+// ---------- snapshot: render just `objs` (framed, transparent background) into a small PNG dataURL.
+// Uses a corner of the live canvas (no second context, no buffer realloc), read back in the same task.
+export function snapshot(S, objs, { size = 256, dir = [0, 0.32, 1], pad = 1.08, fov = 22 } = {}) {
+  const { renderer, scene } = S;
+  const keep = new Set(); objs.forEach((o) => o.traverse((c) => keep.add(c)));
+  const hidden = [];
+  scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible && !keep.has(o)) { o.visible = false; hidden.push(o); } });
+  // frame the visible meshes only, fitting their box as seen from `dir`
+  const box = new THREE.Box3(), bb = new THREE.Box3();
+  objs.forEach((o) => { o.updateWorldMatrix(true, true); o.traverseVisible((c) => {
+    if (!c.isMesh || !c.material?.visible) return;
+    if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+    box.union(bb.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld));
+  }); });
+  const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
+  const d = new THREE.Vector3(...dir).normalize();
+  const tn = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const hgt = sz.y * Math.sqrt(1 - d.y * d.y) + Math.max(sz.x, sz.z) * Math.abs(d.y);
+  const span = Math.max(hgt, Math.max(sz.x, sz.z)) * pad;
+  cam.position.copy(ctr).addScaledVector(d, span / 2 / tn + Math.max(sz.x, sz.z) / 2);
+  cam.lookAt(ctr);
+  const cv = renderer.domElement, pr = renderer.getPixelRatio();
+  const px = Math.max(1, Math.floor(Math.min(size * 1.5, cv.width, cv.height)));
+  const vs = px / pr;
+  let url = '';
+  try {
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, vs, vs); renderer.setViewport(0, 0, vs, vs);
+    renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    const out = document.createElement('canvas'); out.width = out.height = size;
+    out.getContext('2d').drawImage(cv, 0, cv.height - px, px, px, 0, 0, size, size);
+    url = out.toDataURL('image/png');
+  } finally {
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, S.w, S.h);
+    hidden.forEach((o) => (o.visible = true));
+    S.render();
+  }
+  return url;
+}

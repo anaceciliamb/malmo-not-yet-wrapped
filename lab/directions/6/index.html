@@ -271,7 +271,7 @@ wireCalendar(document, copy);
 const qs = new URLSearchParams(location.search);
 const pick = (k, list, def) => (list.includes(qs.get(k)) ? qs.get(k) : def);
 const GAME = {
-  office: pick('office', ['drink', 'bugle', 'clockout', 'cork'], 'bugle'), // drink becomes the default once games/drink lands
+  office: pick('office', ['drink', 'bugle', 'clockout', 'cork'], 'drink'),
   sajja: pick('sajja', ['dumpling', 'susan', 'spin'], 'dumpling'),
   camping: pick('karaoke', ['roulette', 'sing'], 'roulette'),
 };
