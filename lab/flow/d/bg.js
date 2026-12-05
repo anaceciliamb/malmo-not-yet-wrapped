@@ -13,6 +13,7 @@
 //   bg.burst(clientX, clientY)          // celebration: chrome baubles burst from a viewport point
 //   bg.focus(elOrRect)                  // calm zone (Element or DOMRect in viewport px); null clears
 //   bg.setPointer(nx, ny)               // -1..1 (y up). Window pointer is tracked automatically unless { pointer:false }
+//   bg.track()                         // the focus element moved (e.g. its scroll container scrolled)
 //   bg.pause(true|false)               // a full-screen game is open: stop the loop, hide the canvases
 //   bg.destroy()
 //
@@ -1350,6 +1351,8 @@ export default async function mountBg(container, opts = {}) {
       if (held) { cancelAnimationFrame(raf); raf = 0; } else { last = performance.now(); requestFrame(600); }
     },
     get paused() { return held; },
+    // the focus element moved without resizing (its own scroll container scrolled): re-read it, run a few frames
+    track() { readFocus(); requestFrame(500); },
     resultsVisible(v) { resultsOn = !!v; pieces.forEach((p) => (p.outer.visible = resultsOn)); busy(300); },
     pokeResult(kind) { pieces.filter((p) => p.kind === kind).forEach((p) => { p.j.hop.v += 2; p.j.sq.v -= 2; }); busy(); },
     prepareExplosion,

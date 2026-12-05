@@ -1,6 +1,6 @@
 // Flow D: one page, the glass pass over the living background.
 // Accordion (one open, obvious) -> stub game -> the result lands IN the scene around the pass -> next row opens
-// -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall2/
+// -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall3/a/
 import mountBg from './bg.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
@@ -15,7 +15,7 @@ const LOOK = {
   karaoke: { gradient: 'afterglow', objects: 'camping' },
   mix: { gradient: MIX, objects: 'mix' },
 };
-const KEY = 'flowD.v1', WALL_KEY = 'malmo.wall.v1', WALL_URL = '../../wall2/';
+const KEY = 'flowD.v1', WALL_KEY = 'malmo.wall.v1', WALL_URL = '../../wall3/a/';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -305,6 +305,8 @@ setTimeout(dropHint, 12000);
 bindCopy(document);
 paintRows(); paintFoot();
 let bg = null;
+// the stage scrolls on short screens: keep the bg's pass rect (aurora bloom, results around it) in step
+$('#stage').addEventListener('scroll', () => bg?.track(), { passive: true });
 await fontsReady();
 const L0 = LOOK[S.exploded ? 'mix' : (S.open || S.look || 'drink')];
 bg = await mountBg($('#bg'), {

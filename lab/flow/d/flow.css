@@ -2,7 +2,7 @@
   --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --faint:rgba(246,241,234,.16); --dark:#0b0a10;
   --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-text:"Instrument Sans",system-ui,sans-serif; --font-serif:"Instrument Serif",Georgia,serif; --font-mono:"Space Mono",ui-monospace,monospace;
   --ease-out:cubic-bezier(.16,1,.3,1); --ease-back:cubic-bezier(.34,1.56,.64,1);
-  --zone:clamp(150px,26vh,240px);
+  --zone:clamp(150px,25vh,240px);
   --pw:300px;
   color-scheme:dark;
 }
@@ -22,10 +22,16 @@ button{cursor:pointer;background:none;border:0}
 #flash{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),#fff 0,rgba(255,255,255,.75) 22%,rgba(255,255,255,0) 70%)}
 
 /* ---------------------------------------------------------------- stage + pass */
-.stage{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:calc(env(safe-area-inset-top,0px) + 44px) 0 calc(var(--zone) + env(safe-area-inset-bottom,0px));pointer-events:none;
+.stage{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  /* its own scroll container: centred when the pass fits (margin-block:auto), from the top when it doesn't.
+     It takes pointer events so a drag anywhere scrolls it; taps beside the pass still reach the scene (bg.js listens
+     on window and hit-tests by coordinates). */
+  overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;
+  padding:calc(env(safe-area-inset-top,0px) + 44px) 0 calc(var(--zone) + env(safe-area-inset-bottom,0px));
   transition:opacity .6s var(--ease-out),transform .8s var(--ease-out)}
 .stage>*{pointer-events:auto}
+.stage::-webkit-scrollbar{display:none}
+.stage>.pass{flex:none;margin-block:auto}
 .stage.away{opacity:0;transform:scale(.92) translateY(-3%);pointer-events:none}
 .stage.away>*{pointer-events:none}
 .hint{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center;pointer-events:none!important;
@@ -82,6 +88,25 @@ button{cursor:pointer;background:none;border:0}
 .pill.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(246,241,234,.4)}
 .pill[disabled]{opacity:.35;pointer-events:none}
 @media (max-width:400px){.l1 em{display:none}}
+/* short viewports (SE/mini, Safari toolbars, landscape): tighter so the pass usually fits without scrolling */
+@media (max-height:720px){
+  :root{--zone:clamp(96px,18vh,150px)}
+  .stage{padding-top:calc(env(safe-area-inset-top,0px) + 34px)}
+  .hint{top:calc(env(safe-area-inset-top,0px) + 10px)}
+  .pass{padding:18px 20px 16px}
+  .pass .head{margin:14px 0 10px}
+  .pass .d{font-size:clamp(56px,18vw,80px)}
+  .row-h{min-height:54px;padding-top:7px;padding-bottom:7px}
+  .row-pad{padding-bottom:12px;gap:10px}
+}
+@media (max-height:620px){
+  :root{--zone:72px}
+  .pass .head{margin:10px 0 8px}
+  .pass .d{font-size:clamp(48px,15vw,64px)}
+  .pass .s{font-size:22px}
+  .row-h{min-height:48px}
+  .foot{padding-top:10px}
+}
 /* once all three are made, the pass tightens up so the results keep their room */
 @media (max-width:899px){
   .pass.fin .head{margin:14px 0 10px}
