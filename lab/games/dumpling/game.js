@@ -105,7 +105,7 @@ function studioEnv(S) {
 }
 
 const crownOf = (n) => clamp((n - 4) / 9);   // 0 fat pouch .. 1 tight crown
-const tacoOf = (n) => clamp((5.5 - n) / 2.5); // 1 folded half-moon .. 0 round pouch
+const tacoOf = (n) => (n <= 3 ? 1 : n === 4 ? 0.85 : 0); // sealed with this few: a folded half-moon (only ever the final shape)
 const mulberry = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
@@ -159,6 +159,17 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   }), U, -1);
   const wrapper = new THREE.Mesh(wGeo, wMat); world.add(wrapper);
   const coatMesh = new THREE.Mesh(wGeo, wMat); coatMesh.visible = false; wrapper.add(coatMesh); // material set at pour time
+  // the rolled edge: a soft round bead of dough along the rim, so edges never read as thin blades
+  const BM = 10, bPos = new Float32Array((NS + 1) * (BM + 1) * 3), bNor = new Float32Array(bPos.length), bIdx = [];
+  for (let j = 0; j < NS; j++) for (let k = 0; k < BM; k++) { const a = j * (BM + 1) + k, b = a + BM + 1; bIdx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3).setUsage(THREE.DynamicDrawUsage));
+  bGeo.setAttribute('normal', new THREE.BufferAttribute(bNor, 3).setUsage(THREE.DynamicDrawUsage));
+  { const bUv = new Float32Array((NS + 1) * (BM + 1) * 2); for (let j = 0; j <= NS; j++) for (let k = 0; k <= BM; k++) { const o = (j * (BM + 1) + k) * 2; bUv[o] = j / NS; bUv[o + 1] = 1 - 0.02 * k / BM; } bGeo.setAttribute('uv', new THREE.BufferAttribute(bUv, 2)); }
+  bGeo.setIndex(bIdx);
+  const bMat = liquid(new THREE.MeshPhysicalMaterial({ color: '#efe5d6', roughness: 0.78, sheen: 0.25, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.8, envMapIntensity: 0.55, side: THREE.DoubleSide, emissive: '#2a1510', emissiveIntensity: 0.15 }), U, -1);
+  const bead = new THREE.Mesh(bGeo, bMat); bead.frustumCulled = false; wrapper.add(bead);
+  const beadCoat = new THREE.Mesh(bGeo, bMat); beadCoat.visible = false; beadCoat.frustumCulled = false; bead.add(beadCoat);
 
   // per-dumpling seeded quirks, so the same play never gives the same dumpling
   const seedForm = (seed) => {
@@ -171,17 +182,18 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   };
   const newSeed = () => (Math.random() * 2 ** 31) | 0;
   const W0 = { R: R_START, dome: 0.5, c: 0, cV: 0, cT: 0, twist: 0, twistT: 0, pleats: [], sq: 0, sqV: 0, hop: 0, hopV: 0, ovalX: 1, bulge: 0, tx: 0, tz: 0, tvx: 0, tvz: 0,
-    lopX: 0, lopZ: 0, uneven: 0, sag: 0, split: 0, kg: 0, ks: 0, kn: 0 };
+    lopX: 0, lopZ: 0, uneven: 0, sag: 0, split: 0, kg: 0, ks: 0, kn: 0, sealed: 0, tk: 0, tkT: 0 };
   const W = { ...W0, f: seedForm(newSeed()) };
   // what the pleats add up to: how bunched they are (lean), where the big gaps are (flaps), and taco vs crown
   const derive = () => {
     const n = W.pleats.length;
     let cx = 0, cz = 0; W.pleats.forEach((p) => { cx += Math.cos(p.phi); cz += Math.sin(p.phi); });
-    const cl = n >= 2 ? clamp((Math.hypot(cx, cz) / n - 0.22) / 0.55) : 0;
-    const taco = tacoOf(n), flaps = [];
+    const grow = W.sealed ? 1 : ss(3, 7, n);
+    const cl = n >= 2 ? clamp((Math.hypot(cx, cz) / n - 0.22) / 0.55) * grow : 0;
+    const taco = W.tk, flaps = [];
     if (n >= 2) {
       const sorted = W.pleats.map((p) => ((p.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
-      sorted.forEach((a, i) => { let g = sorted[(i + 1) % n] - a; if (g <= 0) g += TAU; const amt = clamp((g - 1.15) / 1.5) * (1 - taco); if (amt > 0.02) flaps.push({ phi: a + g / 2, amt, w: g * 0.2 }); });
+      sorted.forEach((a, i) => { let g = sorted[(i + 1) % n] - a; if (g <= 0) g += TAU; const amt = clamp((g - 1.15) / 1.5) * (1 - taco) * grow; if (amt > 0.02) flaps.push({ phi: a + g / 2, amt, w: g * 0.2 }); });
     }
     return { n, crown: crownOf(n), taco, cl, clA: Math.atan2(cz, cx), flaps };
   };
@@ -190,19 +202,17 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   // Fast pinches crumple, overlap and lean; gaps leave flaps; bunched pleats pull it over; the roll, the scoop and the
   // seal each leave their mark (lopsided wall, sag and wrinkles, lumps and a split seam, gaping/squashed/twisted knot).
   let sig = '', maxY = 0;
-  const OOZ = new THREE.Vector3(), SH = { lx: 0, lz: 0 };
+  const OOZ = new THREE.Vector3(), SH = { lx: 0, lz: 0 }, RIM = { r: 1, y: 0 };
   const shape = () => {
     const f = W.f;
-    const key = [W.R, W.c, W.twist, W.dome, W.bulge, W.ovalX, W.lopX, W.lopZ, W.uneven, W.sag, W.split, W.kg, W.ks, W.kn, f.seed, ...W.pleats.map((p) => p.k)].map((x) => x.toFixed(4)).join();
+    const key = [W.R, W.c, W.twist, W.dome, W.bulge, W.ovalX, W.lopX, W.lopZ, W.uneven, W.sag, W.split, W.kg, W.ks, W.kn, W.tk, W.sealed, f.seed, ...W.pleats.map((p) => p.k)].map((x) => x.toFixed(4)).join();
     if (key === sig) return maxY;
     sig = key;
     const D = derive();
     const ec = W.c * W.c * (3 - 2 * W.c);
-    const thMax = lerp(1e-4, 2.72, ec);
-    const rho = W.R / thMax;
     const { n, crown, taco } = D;
-    const sig0 = clamp((TAU / Math.max(n, 3)) * 0.2, 0.085, 0.3);
-    const pl = W.pleats.map((p) => { const sg = sig0 * p.w; return { phi: p.phi, a: p.a * p.k, lean: p.lean, inv: 1 / (2 * sg * sg), cr: (p.cr || 0) * p.k, ph: p.ph || 0 }; });
+    const sig0 = clamp((TAU / Math.max(n, 3)) * 0.22, 0.14, 0.32);   // never knife-thin
+    const pl = W.pleats.map((p) => { const sg = sig0 * p.w; return { phi: p.phi, k0: p.k, a: p.a * p.k, lean: p.lean, inv: 1 / (2 * sg * sg), cr: (p.cr || 0) * p.k, ph: p.ph || 0 }; });
     const pinchK = 0.5 + 0.3 * crown + 0.14 * W.kn, squat = 0.32 - 0.14 * crown, lift0 = 0.07 + 0.1 * crown + 0.06 * W.kn;
     const bul = W.bulge, sag = W.sag * ec;
     const lopA = Math.min(0.6, Math.hypot(W.lopX, W.lopZ)), lopD = Math.atan2(W.lopZ, W.lopX);
@@ -218,7 +228,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     let v = 0; maxY = 0;
     for (let i = 0; i <= NR; i++) {
       const t = i / NR, ring = i === 0 ? 1 : NC;
-      const rimW = ss(0.42, 1, t), topW = ss(0.6, 1, t), twistT = (W.twist + twX) * ss(0.55, 1, t), pin0 = ss(0.8, 1, t) * ec;
+      const rimW = ss(0.42, 1, t), topW = ss(0.6, 1, t), twistT = (W.twist + twX) * ss(0.55, 1, t), pin1 = ss(0.8, 1, t);
       const domeY = W.dome * Math.pow(Math.max(0, 1 - t * t), 0.7);
       for (let j = 0; j < ring; j++) {
         const phi = (j / NS) * TAU;
@@ -235,25 +245,29 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         const lp = lopA * Math.cos(phi - lopD) + W.uneven * (0.6 * Math.cos(2 * phi + f.h2) + 0.4 * Math.cos(3 * phi + f.h3));
         const wv = W.sag ? Math.sin(phi * 13 + 2.5 * Math.sin(phi * 3 + f.wr) + t * 10) * Math.sin(t * Math.PI) : 0;
         const lump = bul ? (0.55 * Math.cos(2 * phi + f.lump2) + 0.45 * Math.cos(3 * phi + f.lump3)) * Math.sin(Math.PI * t) : 0;
+        // each pinch gathers the rim locally where you tapped; the pouch as a whole closes as pleats add up
+        let gl = 0; if (!W.sealed) for (const p of pl) { const d = wrapA(phi - p.phi); gl += p.k0 * Math.exp(-d * d * 2.4); }
+        const cL = Math.min(1, W.c + Math.min(gl, 1.4) * 0.17 * (1 - W.c));
+        const ec = cL * cL * (3 - 2 * cL), thL = lerp(1e-4, 2.72, ec), rhoL = W.R / thL, pin0 = pin1 * ec;
         const ph = phi + twistT;
         const Rl = W.R * (1 + ridge * 0.02 * rimW) * (1 - 0.16 * lp);
         const s = t * Rl;
         let x, y, z;
-        if (thMax < 2e-3) { x = Math.cos(ph) * s * W.ovalX; z = Math.sin(ph) * s; y = 0; }
+        if (thL < 2e-3) { x = Math.cos(ph) * s * W.ovalX; z = Math.sin(ph) * s; y = 0; }
         else {
-          const th = s / rho;
-          let rr = rho * Math.sin(th); y = rho * (1 - Math.cos(th));
+          const th = s / rhoL;
+          let rr = rhoL * Math.sin(th); y = rhoL * (1 - Math.cos(th));
           // flap: the wrapper stops curling in and runs on, flat, outwards
-          if (fl > 0 && th > 1.05) { const ex = (th - 1.05) * rho; rr = lerp(rr, rho * Math.sin(1.05) + ex * 0.86, fl); y = lerp(y, rho * (1 - Math.cos(1.05)) + ex * 0.42, fl); }
+          if (fl > 0 && th > 1.05) { const ex = (th - 1.05) * rhoL; rr = lerp(rr, rhoL * Math.sin(1.05) + ex * 0.86, fl); y = lerp(y, rhoL * (1 - Math.cos(1.05)) + ex * 0.42, fl); }
           x = Math.cos(ph) * rr; z = Math.sin(ph) * rr;
           x *= lerp(W.ovalX, 1, ec);
         }
         const open = Math.min(1, fl + gs);
-        const out = (1 + ridge * rimW * (0.03 + 0.2 * ec) - (n ? 0.05 : 0) * ec * rimW) * (1 + bul * 0.2 * Math.sin(Math.PI * t) * ec) * (1 + 0.14 * lump * ec)
+        const out = (1 + ridge * rimW * (0.02 + 0.13 * ec) - (n ? 0.04 : 0) * ec * rimW) * (1 + bul * 0.2 * Math.sin(Math.PI * t) * ec) * (1 + 0.14 * lump * ec)
           * (1 + sag * (0.12 * ss(0.15, 0.5, t) * (1 - ss(0.5, 0.85, t)) + 0.05 * wv))
           * (1 + (W.kg * 0.45 * ss(0.78, 1, t) + W.ks * 0.28 * topW + gs * 0.32 * topW) * ec);
         x *= out; z *= out;
-        y += ridge * rimW * 0.05 * (1 - ec) + ridge * topW * ec * lift0 * (1 - open) + crum * rimW * 0.04 * ec;
+        y += ridge * rimW * 0.025 * (1 - ec) + ridge * topW * ec * lift0 * (1 - open) + crum * rimW * 0.04 * ec;
         const pinch = pin0 * (1 - Math.min(1, fl + 0.85 * gs + 0.55 * W.kg + 0.3 * W.ks));
         x *= 1 - pinchK * pinch; z *= 1 - pinchK * pinch; y += (0.08 + 0.12 * crown) * pinch * W.R;
         y += domeY * Math.max(0, 1 + 0.9 * lp);
@@ -287,13 +301,49 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       for (let k = 0; k < 3; k++) { const m = (nm[a + k] + nm[b + k]) * 0.5; nm[a + k] = m; nm[b + k] = m; }
       const l = Math.hypot(nm[a], nm[a + 1], nm[a + 2]) || 1; for (let k = 0; k < 3; k++) { nm[a + k] /= l; nm[b + k] = nm[a + k]; }
     }
+    // rim bead: a tube around the last ring, tucked back over the edge
+    let rr0 = 0, ry0 = 0;
+    const rb = 1 + (NR - 1) * NC, br = 0.05 * clamp(W.R / R_FULL + 0.25, 0.6, 1);
+    for (let j = 0; j <= NS; j++) {
+      const jj = j % NS, A = (rb + jj) * 3, An = (rb + (jj + 1) % NS) * 3, Ap = (rb + (jj + NS - 1) % NS) * 3, In = A - NC * 6;
+      const cx = pos[A], cy = pos[A + 1], cz = pos[A + 2];
+      if (j < NS) { rr0 += Math.hypot(cx, cz) / NS; ry0 += cy / NS; }
+      let tx = pos[An] - pos[Ap], ty = pos[An + 1] - pos[Ap + 1], tz = pos[An + 2] - pos[Ap + 2];
+      const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      let ex = cx - pos[In], ey = cy - pos[In + 1], ez = cz - pos[In + 2];
+      const et = ex * tx + ey * ty + ez * tz; ex -= et * tx; ey -= et * ty; ez -= et * tz;
+      const el = Math.hypot(ex, ey, ez) || 1; ex /= el; ey /= el; ez /= el;
+      const bx = ty * ez - tz * ey, by = tz * ex - tx * ez, bz = tx * ey - ty * ex;
+      for (let k = 0; k <= BM; k++) {
+        const an = (k / BM) * TAU, co = Math.cos(an), si = Math.sin(an), o = (j * (BM + 1) + k) * 3;
+        const nx = co * ex + si * bx, ny = co * ey + si * by, nz = co * ez + si * bz;
+        bPos[o] = cx - ex * br * 0.6 + nx * br; bPos[o + 1] = cy - ey * br * 0.6 + ny * br; bPos[o + 2] = cz - ez * br * 0.6 + nz * br;
+        bNor[o] = nx; bNor[o + 1] = ny; bNor[o + 2] = nz;
+      }
+    }
+    bGeo.attributes.position.needsUpdate = true; bGeo.attributes.normal.needsUpdate = true;
+    RIM.r = rr0; RIM.y = ry0;
     return maxY;
   };
 
   // ---------- filling (lumpy, glossy pink) + its coated twin
   const fillGeo = new THREE.SphereGeometry(0.36, 48, 32);
-  { const p = fillGeo.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.07 * Math.sin(v.x * 11) * Math.sin(v.y * 9) * Math.sin(v.z * 13)); p.setXYZ(i, v.x, v.y, v.z); } fillGeo.computeVertexNormals(); }
-  const fillMat = liquid(new THREE.MeshPhysicalMaterial({ color: '#ff8ab3', roughness: 0.42, sheen: 1, sheenColor: new THREE.Color('#ffd0e0'), clearcoat: 0.5, clearcoatRoughness: 0.15, envMapIntensity: 1.1 }), U, -1);
+  {
+    // a minced, savoury ball: soft lumps, warm brown with flecks of green
+    const p = fillGeo.attributes.position, v = new THREE.Vector3(), col = new Float32Array(p.count * 3);
+    const base = new THREE.Color('#9a5a3c'), lite = new THREE.Color('#c48a62'), herb = new THREE.Color('#5d7a34'), c = new THREE.Color();
+    const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      v.multiplyScalar(1 + 0.05 * Math.sin(v.x * 6 + 1) * Math.sin(v.y * 5) * Math.sin(v.z * 7 + 2) + 0.02 * Math.sin(v.x * 19) * Math.sin(v.y * 17 + 1) * Math.sin(v.z * 21));
+      p.setXYZ(i, v.x, v.y, v.z);
+      const q = (x) => Math.round(x * 22) / 22, h = hash(q(v.x), q(v.y), q(v.z));
+      c.copy(base).lerp(lite, h * 0.6); if (h > 0.93) c.copy(herb);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    fillGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); fillGeo.computeVertexNormals();
+  }
+  const fillMat = liquid(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.9 }), U, -1);
   const fill = new THREE.Mesh(fillGeo, fillMat); fill.visible = false; world.add(fill);
   const fillCoat = new THREE.Mesh(fillGeo, fillMat); fillCoat.visible = false; fill.add(fillCoat);
   // overfilled: filling squeezing out where the seam split
@@ -303,7 +353,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const fillScale = () => 0.45 + 0.7 * F.amt;
 
   // drips (leaks) : little blobs with gravity that flatten into splats on the board
-  const dripMat = new THREE.MeshPhysicalMaterial({ color: '#c8335f', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.2 });
+  const dripMat = new THREE.MeshPhysicalMaterial({ color: '#8f4f33', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.2 });
   const dripGeo = new THREE.SphereGeometry(0.055, 16, 12);
   const drips = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(dripGeo, dripMat); m.visible = false; world.add(m); return { m, v: new THREE.Vector3(), live: false, sq: 0, sqV: 0, s: 1 }; });
   let dripI = 0;
@@ -510,7 +560,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(F, { state: 'spoon', amt: 0, y: 1.6, x: 0, z: 0 }); fill.visible = true; fill.material = fillMat;
     Object.assign(SP, { y: 4.5, tilt: 0, tiltV: 0 }); spoon.visible = true; meter.classList.remove('off'); whoosh();
   };
-  const toPleat = () => { go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
+  const toPleat = () => { W.cT = 0.62; go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
   const toPour = () => {
     go('pour'); setStep(3); setHint('pick'); countEl.classList.add('off');
     cur = null; PO.held = null; PO.drag = false;
@@ -527,8 +577,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     PO.held = v; v.hopV = 3; PO.dragPt.copy(v.g.position);
     const old = coatMesh.material !== wMat ? coatMesh.material : null;
     const cm = liquid(COATINGS[id](), U, 1); cm.side = THREE.DoubleSide;
-    coatMesh.material = cm; fillCoat.material = cm; oozeCoat.material = cm; stream.material = cm;
-    coatMesh.visible = true; fillCoat.visible = true; oozeCoat.visible = true;
+    coatMesh.material = cm; beadCoat.material = cm; fillCoat.material = cm; oozeCoat.material = cm; stream.material = cm;
+    coatMesh.visible = true; beadCoat.visible = true; fillCoat.visible = true; oozeCoat.visible = true;
     if (old) later(() => old.dispose(), 600);   // after the next frames have switched over
     A.tone(660 * Math.pow(2, v.i / 6), { dur: 0.25, type: 'triangle', gain: 0.06 }); A.tone(1900 + v.i * 90, { dur: 0.05, type: 'triangle', gain: 0.04 }); buzz(6);
     if (first) setHint('pour', 120);
@@ -570,7 +620,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     phi += sl * rand(-0.3, 0.3);   // and they land where they land, on top of each other
     W.pleats.push({ phi, sl, a: rand(0.9, 1.1) * (1 + sl * rand(-0.5, 0.9)), w: 1 + rand(-0.12, 0.12) + sl * rand(-0.5, 1.3), lean: rand(-0.05, 0.05) + sl * rand(-0.95, 0.95), cr: sl * rand(0.5, 1), ph: rand(0, TAU), k: 0 });
     const n = k + 1;
-    W.cT = 0.86 * (1 - Math.exp(-n / 3.6));
+    W.cT = 0.62 + 0.3 * (1 - Math.exp(-n / 2.2));
     W.sqV -= 2.2; W.hopV += 1.2;
     const lp = phi - wrapper.rotation.y; W.tvx += Math.cos(-lp) * 1.4; W.tvz += Math.sin(-lp) * 1.4;
     squish(Math.min(k, 12)); buzz(8);
@@ -593,6 +643,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     // when you seal sets the knot: early gapes open, middling gets squashed, late twists neatly
     const ns = W.pleats.length, tc = tacoOf(ns);
     W.kg = clamp((6.5 - ns) / 2) * (1 - tc); W.ks = clamp(1 - Math.abs(ns - 7.5) / 2) * (1 - tc); W.kn = clamp((ns - 8) / 2.5);
+    W.sealed = 1; W.tkT = tc;
     W.cT = 1 - 0.22 * W.kg; W.twistT = (0.05 + 0.1 * W.ks + 0.3 * W.kn + rand(0, 0.06)) * W.f.twistDir; twistSnd(); squish(6); W.sqV -= 3.5; W.hopV += 2;
     if (F.amt > 1.05) later(() => { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); drip(new THREE.Vector3(0, wrapH + 0.1, 0), new THREE.Vector3(Math.cos(a) * 1.2, 1.8, Math.sin(a) * 1.2), rand(0.9, 1.4)); } dripSnd(); splat(0.6); }, 320);
     later(toPour, 900);
@@ -641,6 +692,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const g = new THREE.Group();
     const mat = COATINGS[cur](); mat.side = THREE.DoubleSide;
     const m1 = new THREE.Mesh(wGeo.clone(), mat); m1.position.copy(wrapper.position); m1.rotation.copy(wrapper.rotation); m1.scale.copy(wrapper.scale); g.add(m1);
+    m1.add(new THREE.Mesh(bGeo.clone(), mat));
     if (ooze.visible) { const m3 = new THREE.Mesh(fillGeo, mat); m3.position.copy(ooze.position); m3.scale.copy(ooze.scale); m1.add(m3); }
     if (fill.visible) { const m2 = new THREE.Mesh(fillGeo, mat); m2.position.copy(fill.position); m2.rotation.copy(fill.rotation); m2.scale.copy(fill.scale); g.add(m2); }
     const slot = SLOTS[parked.length];
@@ -656,7 +708,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(F, { x: 0, z: 0, y: 1.6, vy: 0, state: 'off', sq: 0, sqV: 0, amt: 0, holding: false }); fill.visible = false; fillCoat.visible = false; oozeCoat.visible = false; ooze.visible = false;
     Object.assign(PIN, { z: 1.6, zT: 1.6, x: 0, roll: 0, gone: 0 });
     Object.assign(PO, { front: 10, on: 0, holding: false, done: false }); U.front.value = 100; U.seed.value = rand(0, 6.28);
-    coatMesh.visible = false; stream.visible = false; spoon.visible = false;
+    coatMesh.visible = false; beadCoat.visible = false; stream.visible = false; spoon.visible = false;
     drips.forEach((d) => { d.live = false; d.m.visible = false; });
     rollDist = 0; lastTap = 0; cur = null;
     sealBtn.classList.add('off'); countEl.classList.add('off'); meter.classList.add('off'); PO.held = null; PO.drag = false;
@@ -793,10 +845,10 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     }
     if (F.state === 'rest') { F.x = damp(F.x, 0, 3 * W.c + 0.5, dt); F.z = damp(F.z, 0, 3 * W.c + 0.5, dt); }
     F.sqV += (-F.sq * 260 - F.sqV * 12) * dt; F.sq += F.sqV * dt;
-    const fs = fillScale() * (1 - (F.amt > 1.05 ? 0.15 : 0.42) * ss(0.4, 1, W.c));   // tucked inside; overfill still pokes out
-    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.42 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
+    const fs = fillScale() * (1 - (F.amt > 1.05 ? 0.38 : 0.5) * ss(0.25, 0.85, W.c));   // tucked well inside the pouch
+    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.3 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
     if (F.state === 'rest') { const ry = wrapper.rotation.y, c = Math.cos(ry), s = Math.sin(ry), h = fill.position.y - W.hop; fill.position.x += (SH.lx * c + SH.lz * s) * h; fill.position.z += (-SH.lx * s + SH.lz * c) * h; }
-    { const oz = W.split * ss(0.25, 0.9, W.c); ooze.visible = oz > 0.03; if (ooze.visible) { ooze.position.copy(OOZ).multiplyScalar(0.96); ooze.scale.set(0.42 + 0.4 * oz, (0.42 + 0.4 * oz) * 0.8, 0.42 + 0.4 * oz); } }
+    { const oz = W.split * ss(0.25, 0.9, W.c); ooze.visible = oz > 0.03; if (ooze.visible) { ooze.position.copy(OOZ).multiplyScalar(0.96); ooze.scale.set(0.24 + 0.2 * oz, (0.24 + 0.2 * oz) * 0.75, 0.24 + 0.2 * oz); } }
     fill.scale.set((1 - F.sq * 0.5) * fs, (1 + F.sq) * fs * (F.state === 'rest' ? 0.85 : 1), (1 - F.sq * 0.5) * fs);
     if (F.state === 'spoon') fill.rotation.y += dt * 0.8;
 
@@ -819,6 +871,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     W.pleats.forEach((p) => (p.k = damp(p.k, 1, 14, dt)));
     W.cV += ((W.cT - W.c) * 90 - W.cV * 11) * dt; W.c = clamp(W.c + W.cV * dt, 0, 1);
     W.twist = damp(W.twist, W.twistT, 5, dt);
+    W.tk = W.tkT ? damp(W.tk, W.tkT, 4, dt) : 0; if (Math.abs(W.tk - W.tkT) < 1e-3) W.tk = W.tkT;
     W.sqV += (-W.sq * 220 - W.sqV * 12) * dt; W.sq += W.sqV * dt;
     W.hopV -= dt * 14; W.hop = Math.max(0, W.hop + W.hopV * dt * 0.12); if (W.hop === 0 && W.hopV < 0) W.hopV = 0;
     W.tvx += (-W.tx * 160 - W.tvx * 9) * dt; W.tx += W.tvx * dt * 0.06;
@@ -887,7 +940,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     }
     const gOp = step === 'pleat' && W.pleats.length < 2 ? 0.3 + 0.25 * Math.sin(t * 4) : 0;
     guide.material.opacity = damp(guide.material.opacity, gOp, 6, dt); guide.visible = guide.material.opacity > 0.01;
-    guide.scale.setScalar(W.R * lerp(1.06, 0.7, W.c)); guide.position.y = 0.03 + W.c * 0.3;
+    guide.scale.setScalar(RIM.r + 0.09); guide.position.y = W.hop + RIM.y * wrapper.scale.y;
     flash.material.opacity = damp(flash.material.opacity, 0, 3, dt); flash.scale.setScalar(damp(flash.scale.x, 2.2, 3, dt));
 
     // ---- parked dumplings slide to the back
