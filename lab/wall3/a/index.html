@@ -26,7 +26,14 @@
   <header class="top" id="top">
     <p class="kicker" data-copy="page.kicker"></p>
     <h1 id="h1" data-copy="page.title"></h1>
-    <p class="hint"><span id="hint"></span></p>
+    <div class="when">
+      <p class="day" data-copy="page.day"></p>
+      <ul class="stops">
+        <li><b data-copy="page.t1"></b><span data-copy="page.s1"></span></li>
+        <li><b data-copy="page.t2"></b><span data-copy="page.s2"></span></li>
+        <li><b data-copy="page.t3"></b><span data-copy="page.s3"></span></li>
+      </ul>
+    </div>
   </header>
   <section class="rail" id="rail" aria-roledescription="carousel" aria-labelledby="h1">
     <div class="zone" id="zone" aria-hidden="true"></div>
@@ -34,10 +41,12 @@
     <div class="track" id="track"></div>
   </section>
   <nav class="scrub" id="scrub" aria-label="Passes">
+    <p class="hint" id="hint"></p>
     <p class="now" aria-live="polite"><b id="nowN"></b><span id="nowName"></span><span class="count" id="count"></span></p>
     <div class="ticks" id="ticks" data-ui></div>
   </nav>
 </main>
+<div id="over" aria-hidden="true"></div>
 <div class="dev" data-ui><button type="button" id="reset" data-copy="dev.reset"></button></div>
 <script type="module" src="./app.js"></script>
 </body>
