@@ -59,12 +59,12 @@ const STYLE = `
   font:400 clamp(10px,2.8cqmin,12px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,241,234,.6);transition:opacity .6s}
 .dk-step i{display:block;width:clamp(14px,4cqmin,22px);height:2px;border-radius:2px;background:rgba(246,241,234,.22);transition:background .4s}
 .dk-step i.on{background:${P.a}}
-.dk-chips{position:absolute;right:max(14px,4cqw);top:max(10px,3.4cqh);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70cqw}
+.dk-chips{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,7cqh) + 38px);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92cqw}
 .dk-chip.alt{background:rgba(7,6,13,.55);color:#f6f1ea;box-shadow:inset 0 0 0 1px rgba(246,241,234,.35)}
 .dk-chip{position:relative;min-height:44px;padding:0 22px;border-radius:999px;border:0;
   background:#f6f1ea;color:#07060d;font:700 clamp(11px,3.2cqmin,13px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;
   transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)}
-.dk-chip.off{opacity:0;pointer-events:none;transform:translateY(-8px)}
+.dk-chip.off{opacity:0;pointer-events:none;transform:translateY(8px)}
 .dk-meter{position:absolute;left:50%;bottom:calc(max(18px,7cqh) + 30px);width:min(44cqw,220px);height:3px;border-radius:3px;background:rgba(246,241,234,.18);
   transform:translateX(-50%);overflow:hidden;opacity:0;transition:opacity .4s;pointer-events:none}
 .dk-meter.on{opacity:1}
