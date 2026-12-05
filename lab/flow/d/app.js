@@ -38,9 +38,8 @@ acc.innerHTML = STEPS.map((k, i) => {
   const c = copy.stops[k];
   return `<section class="row" data-step="${k}">
     <h3 class="row-hh"><button type="button" class="row-h" id="h-${k}" aria-controls="b-${k}" aria-expanded="false">
-      <span class="st" aria-hidden="true"><i>${i + 1}</i>${CHECK}</span>
       <span class="tx"><span class="l1">${T(`stops.${k}.time`, 'b')}${T(`stops.${k}.title`)}${T(`stops.${k}.venue`, 'em')}</span><span class="l2"></span></span>
-      <span class="chev" aria-hidden="true"></span>
+      <span class="chev" aria-hidden="true">${CHECK}</span>
     </button></h3>
     <div class="row-b" id="b-${k}" role="region" aria-labelledby="h-${k}"><div class="row-in"><div class="row-pad">
       ${T(`stops.${k}.info`, 'p', 'info')}
@@ -122,22 +121,19 @@ const paintFoot = (animate = false) => {
 foot.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
-  if (b.dataset.act === 'shuffle') { S.line = pickLine(S.line); save(); paintLine(); sfx.tick(); b.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: reduced ? 1 : 450, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
 });
-const paintLine = () => { const el = $('.ln-txt', foot); if (el) el.innerHTML = `${esc(S.line[0])}<br>${esc(S.line[1])}`; };
 const askName = () => {
-  if (!S.line) { S.line = pickLine(); save(); }
   foot.innerHTML = `<form class="nameform final" novalidate>
     <label class="sr" for="nm">${copy.pass.nameLabel}</label>
     <input id="nm" name="nm" type="text" maxlength="18" autocomplete="given-name" placeholder="${copy.pass.namePh}" value="${esc(S.name)}" required>
-    <div class="ln-row"><p class="ln ln-txt" aria-live="polite" aria-label="${copy.pass.lineLabel}"></p>
-      <button type="button" class="shuf" data-act="shuffle" aria-label="${copy.pass.shuffle}" title="${copy.pass.shuffle}">↻</button></div>
     <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.add')}<span class="arr" aria-hidden="true">→</span></button></form>`;
-  paintLine(); bindCopy(foot);
+  bindCopy(foot);
   const f = $('form', foot), inp = $('input', f), btn = $('button[type=submit]', f);
   inp.addEventListener('input', () => { btn.disabled = !inp.value.trim(); });
   f.addEventListener('submit', (e) => {
     e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+    // the two-line personal line is assigned silently; it only appears on the finished pass
+    if (!S.line) S.line = pickLine();
     S.name = v; S.saved = true; editing = false; save(); inp.blur();
     storeEntry(); sfx.land(1); paintFoot(true);
   });
@@ -255,7 +251,8 @@ await fontsReady();
 const L0 = LOOK[S.exploded ? 'mix' : (S.open || S.look || 'drink')];
 bg = await mountBg($('#bg'), {
   gradient: L0.gradient, objects: L0.objects, density: .62, reduced, focus: pass, overlay: $('#over'), sfx, drinkStyle,
-  onPoke: dropHint, onResult: (kind) => (kind === 'karaoke' ? playSnippet() : false),
+  onPoke: dropHint, ticketLabels: { ...copy.ticket },
+  onResult: (kind) => (kind === 'karaoke' || kind === 'ticket' ? playSnippet() : false),
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
 STEPS.forEach((k) => S.results[k] && bg.setResult(k, S.results[k], { arrive: false }));

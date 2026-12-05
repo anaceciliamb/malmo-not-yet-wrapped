@@ -18,8 +18,6 @@ export const copy = editable('flowD', {
     save: 'Save my pass',
     nameLabel: 'Your name',
     namePh: 'Your name',
-    lineLabel: 'Your line',
-    shuffle: 'Another line',
     add: 'Add to the wall',
     seeWall: 'See the wall',
     edit: 'Edit',
@@ -65,6 +63,8 @@ export const copy = editable('flowD', {
       i: 'Ordering {more} dumplings.',
     },
   },
+  // printed on the karaoke ticket (a 3D element; reload to see edits)
+  ticket: { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' },
   stub: {
     kicker: 'Stand-in',
     close: 'Close',

@@ -870,21 +870,25 @@ export default async function mountBg(container, opts = {}) {
     passRect = r.width > 0 ? { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height } : null;
   };
   // slots in viewport px around the pass rect P. s = px size of the element's larger side.
-  const DUMP_M = [[.5, 46, 46], [.04, 126, 44], [-.03, -14, 42], [.36, 136, 40], [.6, 128, 36], [1.035, -.4, 38]];
-  const DUMP_D = [[-.2, -36, 92], [.02, 40, 80], [.3, 74, 70], [-.44, 30, 76], [.6, 86, 64], [-.16, -150, 66]];
+  // dumplings: few and big (the bg's mid dumpling size), peeking from behind the pass edges. [x, y, size] from P.
+  const DUMP_M = [(P, H) => [P.x + P.w * .5, P.y + P.h + clamp((H - P.y - P.h) * .36, 50, 90), 116], (P) => [P.x - 4, P.y + P.h * .42, 124], (P) => [P.x + P.w * .1, P.y + 2, 112]];
+  const DUMP_D = [(P, H, k) => [P.x + P.w * .16, P.y + P.h + 34 * k, 210 * k], (P, H, k) => [P.x + P.w + 70 * k, P.y + 26 * k, 190 * k], (P, H, k) => [P.x - 120 * k, P.y + P.h * .56, 180 * k]];
   const slotFor = (kind, i = 0) => (P) => {
-    const m = mobile(), Pb = P.y + P.h, k = P.w / 320;
+    const m = mobile(), Pb = P.y + P.h, k = clamp(P.h / 640, .8, 1.15);
     if (kind === 'drink') {
       if (m) { const free = H - Pb - 46, sz = clamp(free - 6, 120, 250); return { x: P.x + P.w - sz * .36, y: H - 46 - sz / 2, s: sz, rx: .12, ry: 0, rz: 0, dz: .4 }; }
       const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched'; return { x: P.x + P.w + sz * (et ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et ? 0 : Math.PI, rz: 0, dz: .4 };
     }
-    if (kind === 'karaoke') {
-      if (m) { const sz = clamp(H - Pb - 30, 120, 190); return { x: P.x + P.w * .2, y: Pb + sz * .46, s: sz, rx: 0, ry: 0, rz: 0, dz: -.5 }; }
+    if (kind === 'karaoke') {   // the mic: peeks over the pass's top-right corner on phones, top-left on desktop
+      if (m) { const sz = 156; return { x: P.x + P.w - 46, y: P.y + 34, s: sz, rx: 0, ry: 0, rz: -.2, dz: -.5 }; }
       const sz = clamp(P.h * .62, 260, 420); return { x: P.x - sz * .16, y: P.y + sz * .32, s: sz, rx: 0, ry: 0, rz: 0, dz: -.6 };
     }
-    const T = m ? DUMP_M : DUMP_D, [u, dy, sz] = T[i % T.length];
-    const y = i === 5 && m ? P.y + P.h * .58 : Pb + dy * (m ? 1 : k);
-    return { x: P.x + u * P.w, y, s: sz * (m ? 1 : k), rx: 0, ry: 0, rz: 0, dz: (i % 3) * .25 };
+    if (kind === 'ticket') {    // the karaoke slip: bottom-left, outside the pass
+      if (m) { const sz = clamp(H - Pb - 64, 110, 158); return { x: P.x + sz * .3, y: Pb + sz * .5 + 12, s: sz, rx: 0, ry: .25, rz: .08, dz: .2 }; }
+      const sz = clamp(P.h * .5, 230, 340); return { x: P.x - sz * .5, y: Pb - sz * .3, s: sz, rx: 0, ry: .3, rz: -.12, dz: .2 };
+    }
+    const [x, y, sz] = (m ? DUMP_M : DUMP_D)[i % 3](P, H, k);
+    return { x, y, s: sz, rx: 0, ry: 0, rz: 0, dz: (i % 3) * .2 };
   };
   // result zones in the isotropic layout space (for keeping near objects off them)
   const zonesFor = (A) => {
@@ -908,7 +912,7 @@ export default async function mountBg(container, opts = {}) {
     const made = [];
     if (kind === 'dumplings') {
       const pile = buildResult('dumplings', payload);
-      pile.userData.items.forEach((item, i) => {
+      pile.userData.items.slice(0, 3).forEach((item, i) => {
         item.parent.remove(item); item.position.set(0, 0, 0);
         const b = new THREE.Box3().setFromObject(item), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
         const holder = new THREE.Group(), inner = new THREE.Group(); inner.add(item); item.position.sub(c);
@@ -918,6 +922,9 @@ export default async function mountBg(container, opts = {}) {
       const disp = pile.userData.dispose; made[0].dispose = disp;
     } else {
       const el = buildResult(kind, payload, { drinkStyle }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
+      if (kind === 'karaoke') {   // the karaoke ticket rides along with the mic
+        const tk = buildResult('ticket', payload, { labels: opts.ticketLabels }); const q = mkPiece('karaoke', tk, slotFor('ticket')); q.sub = 'ticket'; q.dispose = () => tk.userData.dispose(); made.push(q);
+      }
     }
     const g = new THREE.Group(); made.forEach((p) => g.add(p.outer));
     try { await renderer.compileAsync(g, camera, scene); } catch (e) { /* optimisation only */ }
@@ -935,6 +942,7 @@ export default async function mountBg(container, opts = {}) {
     const side = p.cur && x < p.cur.x ? 1 : -1;
     if (p.kind === 'drink') { p.j.rz.v += side * 2.6; p.j.sq.v -= 2; p.j.hop.v += 1.2; p.el.userData.poke?.(1); sfx?.clink(); }
     else if (p.kind === 'dumplings') { p.j.sq.v -= 9; p.j.hop.v += 3; p.spin += side * 7; sfx?.squish(1 + ((p.idx || 0) - 2) * .08); }
+    else if (p.sub === 'ticket') { p.j.rz.v += side * 3; p.j.sq.v -= 1.5; p.j.hop.v += 1.6; sfx?.tick?.(); opts.onResult?.('ticket'); return; }
     else if (p.kind === 'karaoke') {
       p.j.hop.v += 3; p.j.rz.v += side * 4; p.j.sq.v -= 2.5; p.el.userData.poke?.(1);
       if (p.cur) [0, .12, .24].forEach((d) => fx?.ring(p.cur.x, p.cur.y - p.cur.s * .3, { r0: p.cur.s * .12, r1: p.cur.s * .6, dur: .7, delay: d, color: cols[d ? 2 : 0].getStyle(), width: 1.5 }));

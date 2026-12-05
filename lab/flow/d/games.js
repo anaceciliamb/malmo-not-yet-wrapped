@@ -1,5 +1,5 @@
 // One function per stop. Same contract as the real games: mount(el, { onDone, sfx, reduced }) -> cleanup().
-// Payloads (BRIEF-v4):  drink { name, colors[], shaken, art }   dumplings { count, coatings[] }   karaoke { song, artist, preview }
+// Payloads (BRIEF-v4):  drink { name, colors[], shaken, art }   dumplings { count, coatings[] }   karaoke { song, artist, preview, line }
 //
 // Swapping in the real games is one function each, e.g.
 //   drink: async (el, o) => { const m = await import('../../games/drink/game.js');
@@ -123,7 +123,7 @@ function karaoke(el, { onDone, sfx, reduced }) {
     };
     drum.classList.remove('landed'); tickf();
   });
-  take.addEventListener('click', () => { if (!res) return; stopAudio(); onDone({ song: res.song, artist: res.artist, preview: res.preview }); });
+  take.addEventListener('click', () => { if (!res) return; stopAudio(); onDone({ song: res.song, artist: res.artist, preview: res.preview, line: copy.ticket.line }); });
   return () => { alive = false; clearTimeout(timer); stopAudio(); };
 }
 
