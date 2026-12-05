@@ -385,10 +385,31 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   // ---------- pincer: two chrome beads that clamp where you tap
   const beadGeo = new THREE.SphereGeometry(0.075, 20, 14), beadMat = chrome('#ffe9d0', { roughness: 0.08 });
   const pincers = Array.from({ length: 3 }, () => {
-    const g = new THREE.Group(); const a = new THREE.Mesh(beadGeo, beadMat), b = new THREE.Mesh(beadGeo, beadMat); g.add(a, b); g.visible = false; world.add(g);
-    return { g, a, b, t: 1 };
+    const g = new THREE.Group(); const a = new THREE.Mesh(beadGeo, beadMat), b = new THREE.Mesh(beadGeo, beadMat); g.add(a, b); g.visible = false; wrapper.add(g);
+    return { g, a, b, t: 1, j: 0 };
   });
   let pincerI = 0;
+  // the rim as it is right now (deformed, cupped, drawn in): vertex j of the last ring, wrapper space
+  const RIM0 = 1 + (NR - 1) * NC;
+  const rimAt = (j, out) => { const o = (RIM0 + (((j % NS) + NS) % NS)) * 3; return out.set(pos[o], pos[o + 1], pos[o + 2]); };
+  const _rv = new THREE.Vector3(), _sx = new Float32Array(NS), _sy = new Float32Array(NS);
+  // screen px of every rim vertex; a tap on the rim takes the nearest one, a tap anywhere else takes the rim point
+  // in the same direction from the rim's centre on screen
+  const rimPick = (p) => {
+    const w = root.clientWidth || 1, h = root.clientHeight || 1, tx = (p.nx + 1) * 0.5 * w, ty = (1 - p.ny) * 0.5 * h;
+    wrapper.updateMatrixWorld(true);
+    let cx = 0, cy = 0, best = 0, bd = Infinity;
+    for (let j = 0; j < NS; j++) {
+      rimAt(j, _rv).applyMatrix4(wrapper.matrixWorld).project(camera);
+      _sx[j] = (_rv.x + 1) * 0.5 * w; _sy[j] = (1 - _rv.y) * 0.5 * h; cx += _sx[j] / NS; cy += _sy[j] / NS;
+      const d = Math.hypot(_sx[j] - tx, _sy[j] - ty); if (d < bd) { bd = d; best = j; }
+    }
+    if (bd > 24) {
+      const a = Math.atan2(ty - cy, tx - cx); let ba = Infinity;
+      for (let j = 0; j < NS; j++) { const d = Math.abs(wrapA(Math.atan2(_sy[j] - cy, _sx[j] - cx) - a)); if (d < ba) { ba = d; best = j; } }
+    }
+    return { j: best, px: _sx[best], py: _sy[best], tx, ty };
+  };
 
   // ---------- pour: a liquid metal stream
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1, 20, 1, true).translate(0, 0.5, 0), wMat); stream.visible = false; world.add(stream);
@@ -617,7 +638,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const k = W.pleats.length;
     // quick taps are sloppy: uneven fold size and width, leaning to one side
     const sl = clamp((0.45 - gap) / 0.3);
-    phi += sl * rand(-0.3, 0.3);   // and they land where they land, on top of each other
+    phi += sl * rand(-0.05, 0.05);   // a few degrees of slop, no more: it lands where you tapped
     W.pleats.push({ phi, sl, a: rand(0.9, 1.1) * (1 + sl * rand(-0.5, 0.9)), w: 1 + rand(-0.12, 0.12) + sl * rand(-0.5, 1.3), lean: rand(-0.05, 0.05) + sl * rand(-0.95, 0.95), cr: sl * rand(0.5, 1), ph: rand(0, TAU), k: 0 });
     const n = k + 1;
     W.cT = 0.46 + 0.44 * (1 - Math.exp(-n / 2.6));
@@ -627,12 +648,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     countB.textContent = String(n); countB.classList.remove('bump'); void countB.offsetWidth; countB.classList.add('bump');
     // pincer beads at the rim
     const pc = pincers[pincerI++ % pincers.length];
-    const rr = W.R * lerp(1, 0.62, W.c), ang = phi - wrapper.rotation.y;
-    pc.g.position.set(Math.cos(ang) * rr, 0.12 + W.c * 0.45, Math.sin(ang) * rr); pc.g.rotation.y = -ang; pc.t = 0; pc.g.visible = true;
+    pc.j = Math.round(((((phi % TAU) + TAU) % TAU) / TAU) * NS) % NS; pc.t = 0; pc.g.visible = true;
+    const ang = -Math.atan2(rimAt(pc.j, _rv).z, _rv.x); pc.g.position.copy(_rv); pc.g.rotation.y = ang;
+    const rw = wrapper.localToWorld(_rv.clone()); world.worldToLocal(rw); const rr = Math.hypot(rw.x, rw.z), wa = Math.atan2(rw.z, rw.x);
     // overfilled: it squeezes out
     const over = clamp((F.amt - 1.05) / 0.35);
     if (over > 0 && n >= 3 && Math.random() < 0.35 + over * 0.6) {
-      later(() => { drip(new THREE.Vector3(Math.cos(ang) * rr * 0.9, 0.35 + W.c * 0.4, Math.sin(ang) * rr * 0.9), new THREE.Vector3(Math.cos(ang) * 1.3, 1.4, Math.sin(ang) * 1.3), rand(0.8, 1.3)); dripSnd(); }, 90);
+      later(() => { drip(new THREE.Vector3(Math.cos(wa) * rr * 0.9, rw.y, Math.sin(wa) * rr * 0.9), new THREE.Vector3(Math.cos(wa) * 1.3, 1.4, Math.sin(wa) * 1.3), rand(0.8, 1.3)); dripSnd(); }, 90);
     }
     if (n >= MINP && step === 'pleat') { sealBtn.classList.remove('off'); if (n === MINP) setHint('seal', 120); }
     if (n >= MAXP) later(seal, 260);
@@ -740,16 +762,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         const now = performance.now();
         const gap = lastTap ? clamp((now - lastTap) / 1000, 0.08, 1.2) : 0.6; lastTap = now;
         let phi;
-        const hb = kb ? null : toBoard(p);
-        const rimR = W.R * lerp(1, 0.62, W.c);
-        if (hb && Math.hypot(hb.x, hb.z) > rimR * 0.45) phi = Math.atan2(hb.z, hb.x) + wrapper.rotation.y + rand(-0.04, 0.04);
-        else {
-          // a tap in the middle fills the biggest gap; quick taps land sloppier
+        if (kb) {
+          // keyboard: no finger to follow, so it fills the biggest gap
           const sorted = W.pleats.map((q) => ((q.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
           let best = -Math.PI / 2, bg = -1;
           if (sorted.length) sorted.forEach((a, i) => { let g = (sorted[(i + 1) % sorted.length] - a); if (g <= 0) g += TAU; if (g > bg) { bg = g; best = a + g / 2; } });
-          phi = best + (0.6 - Math.min(0.6, gap)) * rand(-0.9, 0.9) + rand(-0.06, 0.06);
-        }
+          phi = best;
+        } else { const pk = rimPick(p); phi = (pk.j / NS) * TAU; }   // exactly where you tapped on the rim
         pinch(phi, gap);
       } else if (step === 'pour' && !PO.done) {
         if (kb) { if (!PO.held) pickFinish(IDS[0]); else startPour(); return; }
@@ -880,6 +899,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       if (pc.t >= 1) { pc.g.visible = false; return; }
       pc.t = Math.min(1, pc.t + dt * 2.6);
       const close = ss(0, 0.25, pc.t), fade = 1 - ss(0.55, 1, pc.t);
+      rimAt(pc.j, pc.g.position); pc.g.rotation.y = -Math.atan2(pc.g.position.z, pc.g.position.x);   // rides the rim as it draws in
       const sp = lerp(0.2, 0.06, close);
       pc.a.position.set(0, 0, -sp); pc.b.position.set(0, 0, sp);
       pc.g.scale.setScalar(fade * (1 + 0.25 * (1 - close)));
