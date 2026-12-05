@@ -1,8 +1,8 @@
 // THE WALL. Everyone's pass hangs side by side on one chrome bar, like a coat check (and the office clothesline:
 // posters can hang between the passes). Swipe / drag / scroll along it: the rail has momentum, snaps item by item,
 // and everything on it swings on its hook when the rail starts and stops.
-// Tap a pass and it comes off the hook: the neighbours slide away, the room takes on their drink's colours, their
-// drink slides in along the rail and clinks to a stop, their dumplings drop from above and bounce, their song plays.
+// Tap a pass and it lifts gently off the hook: the neighbours slide away, the room drifts toward their drink's colours,
+// their drink and dumplings come forward out of the scene in place (as if always there), their song plays.
 // Keep swiping while one is open and each pass you land on opens in turn, song after song.
 // The bugle floats by the heading; the landing's full live object set fills the room (all tappable).
 // ?new=<id> starts on that pass, open. ?edit: copy editing + posters (add / remove, IndexedDB on this device).
@@ -218,9 +218,9 @@ function loop(now) {
     if (vis !== it.shown) { it.shown = vis; it.el.style.visibility = vis ? '' : 'hidden'; }
     // pendulum on its hook (posters: on their pegs, stiffer): driven by the rail's acceleration
     if (!reduced) {
-      const poster = it.type === 'poster', K = (poster ? 70 : 52) * it.k, Cd = poster ? 5.2 : 4.4, G = poster ? .00042 : .00062;
+      const poster = it.type === 'poster', K = (poster ? 70 : 52) * it.k, Cd = poster ? 5.2 : 4.4, G = poster ? .00034 : .0005;
       const acc = -K * it.th - Cd * it.w + R.ax * G * (it.i === R.open && R.openK > .5 ? .25 : 1);
-      it.w += acc * dt; it.th += it.w * dt; it.th = clamp(it.th, -.21, .21);
+      it.w += acc * dt; it.th += it.w * dt; it.th = clamp(it.th, -.15, .15);
       if (Math.abs(it.th) > .0006 || Math.abs(it.w) > .002) moving = true;
       else { it.th = 0; it.w = 0; }
     }
@@ -385,12 +385,9 @@ function openAt(i, { sound = true } = {}) {
   if (R.open !== i) collapse();
   if (R.open === i && c.items) { if (sound && playingCard !== c) start(c); return; }
   R.open = i; R.lastOpen = i;
-  // off the hook: the glass lifts off, drops, lands (CSS); the room changes colour and breathes
-  c.el.classList.remove('is-open', 'was-open'); void c.el.offsetWidth;
+  // off the hook (a soft lift, CSS); the room drifts toward their drink's colours
   c.el.classList.add('is-open'); c.el.setAttribute('aria-pressed', 'true');
-  if (audio.ready()) sfx.swish();
-  bg?.setGradient(gradFor(c.e), reduced ? 0 : 1100);
-  bg?.pulse(.55);
+  bg?.setGradient(gradFor(c.e), reduced ? 0 : 2400);
   spawn(c);
   if (sound) start(c);
   wake(1400);
@@ -400,8 +397,7 @@ function collapse() {
   if (R.open < 0) return;
   const c = items[R.open];
   if (c) {
-    c.el.classList.remove('is-open'); c.el.classList.add('was-open'); c.el.setAttribute('aria-pressed', 'false'); unspawn(c);
-    clearTimeout(c.rehookT); c.rehookT = setTimeout(() => c.el.classList.remove('was-open'), 700);
+    c.el.classList.remove('is-open'); c.el.setAttribute('aria-pressed', 'false'); unspawn(c);
   }
   R.open = -1; wake(900);
 }
@@ -410,23 +406,24 @@ function close() {
   collapse();
   R.listening = false;
   if (c?.e) audio.stop(c.e.id);
-  bg?.setGradient(MIX, reduced ? 0 : 1100);
+  bg?.setGradient(MIX, reduced ? 0 : 2400);
 }
 
-// drink + dumplings: live objects in the bg scene, anchored to the pass. The drink slides in along the rail from
-// the right and clinks to a stop (flag flutters); the dumplings drop from above, land with a squash and bounce.
+// drink + dumplings: live objects in the bg scene, anchored around the pass. They are simply there, as if they had
+// always been part of the room: they come forward out of the depth in place (fade, scale from .96), then move with the
+// engine's own idle motion (drift, sway, spin, pointer parallax). On close they recede the same way.
 const SPECS = {
   phone: [
-    { kind: 'drink', enter: 'slide', x: 1.5, y: .38, s: 1.12, z: 2.4, delay: .3 },
-    { kind: 'dumpling', enter: 'drop', i: 0, x: .2, y: 1.15, s: .62, z: 1.4, delay: .55 },
-    { kind: 'dumpling', enter: 'drop', i: 1, x: .72, y: 1.2, s: .54, z: 2.0, delay: .72 },
-    { kind: 'dumpling', enter: 'drop', i: 2, x: 1.55, y: 1.05, s: .5, z: 1.0, delay: .86 },
+    { kind: 'drink', soft: true, x: 1.5, y: .38, s: 1.12, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: .2, y: 1.15, s: .62, z: 1.4, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: .72, y: 1.2, s: .54, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: 1.55, y: 1.05, s: .5, z: 1.0, delay: .3 },
   ],
   wide: [
-    { kind: 'drink', enter: 'slide', x: 1.82, y: .42, s: 1.7, z: 2.4, delay: .3 },
-    { kind: 'dumpling', enter: 'drop', i: 0, x: -.55, y: .8, s: .8, z: 1.4, delay: .55 },
-    { kind: 'dumpling', enter: 'drop', i: 1, x: .28, y: 1.17, s: .66, z: 2.0, delay: .7 },
-    { kind: 'dumpling', enter: 'drop', i: 2, x: -.62, y: .22, s: .56, z: .8, delay: .84 },
+    { kind: 'drink', soft: true, x: 1.82, y: .42, s: 1.7, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: -.55, y: .8, s: .8, z: 1.4, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: .28, y: 1.17, s: .66, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: -.62, y: .22, s: .56, z: .8, delay: .3 },
   ],
 };
 async function spawn(c) {

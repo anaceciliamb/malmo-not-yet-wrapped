@@ -115,21 +115,12 @@ h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:cla
 
 @media (hover:hover) and (pointer:fine){ .pass:hover .glass{border-color:rgba(255,255,255,.4);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.06))} .pass.is-open .play:hover{transform:scale(1.1)} }
 
-/* off the hook: the glass lifts off the stem, drops, lands and settles a little lower, lit */
-.pass.is-open .glass{animation:unhook .95s cubic-bezier(.3,.7,.2,1) both;border-color:rgba(255,255,255,.5);
-  background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
-  box-shadow:0 0 0 1px rgba(255,255,255,.12),0 30px 70px rgba(0,0,0,.5),0 0 70px var(--c1,rgba(194,61,255,.4))}
-.pass.is-open .hook::after{transform:scaleY(.35);opacity:0}
-@keyframes unhook{
-  0%{transform:none}
-  20%{transform:translateY(-18px) rotate(-2.2deg) scale(1.01)}
-  48%{transform:translateY(16px) rotate(1.2deg) scale(1.045)}
-  66%{transform:translateY(7px) rotate(-.5deg) scale(1.03)}
-  82%{transform:translateY(11px) rotate(.2deg) scale(1.036)}
-  100%{transform:translateY(10px) scale(1.035)}
-}
-.pass.was-open .glass{animation:rehook .6s var(--ease-out) both}
-@keyframes rehook{0%{transform:translateY(10px) scale(1.035)}40%{transform:translateY(-8px)}100%{transform:none}}
+/* off the hook: a soft lift toward you, lit; no bounce. Back on the hook the same way. */
+.glass{transition:transform 1.2s var(--ease-out),border-color .6s,box-shadow 1.2s,background .6s}
+.pass.is-open .glass{transform:translateY(8px) scale(1.025);border-color:rgba(255,255,255,.45);
+  background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.065));
+  box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 70px rgba(0,0,0,.5),0 0 70px var(--c1,rgba(194,61,255,.4))}
+.pass.is-open .hook::after{transform:scaleY(.6);opacity:.35}
 .pass.is-open .chip{height:5px}
 .pass.is-new .glass{border-color:rgba(255,255,255,.65);box-shadow:0 0 0 1px rgba(255,255,255,.3),0 0 60px rgba(194,61,255,.55),0 24px 60px rgba(0,0,0,.42)}
 
@@ -189,7 +180,5 @@ body.dropping::after{content:"";position:fixed;inset:10px;z-index:70;border:2px 
 
 @media (prefers-reduced-motion:reduce){
   .glass,.chip,.hook::after{transition-duration:.01s!important}
-  .pass.is-open .glass{animation:none;transform:translateY(10px) scale(1.035)}
-  .pass.was-open .glass{animation:none}
   .play i{animation:none!important}
 }

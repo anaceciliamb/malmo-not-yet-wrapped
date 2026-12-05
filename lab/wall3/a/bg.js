@@ -1,5 +1,6 @@
-// THE WALL (wall3/a) copy of flow D's bg.js. Changes: anchored objects get a physical arrival and exit
-// (spec.enter 'slide' | 'drop', handle.exit()), taps reach anchored objects anywhere (no calm-zone dead area), pulse().
+// THE WALL (wall3/a) copy of flow D's bg.js. Changes: anchored objects can be `soft` (fade in place out of the depth,
+// scale from .96, then the engine's own idle motion; handle.exit() recedes them), taps reach anchored objects anywhere
+// (no calm-zone dead area), pulse().
 // Flow D copy of lab/pass/bg/bg.js (via flow C). Same aurora + objects, plus:
 //   - every object reacts to a tap (bottle pops + foam on the pass, disco throws flecks, lanterns swing and knock,
 //     bubbles pop and reform, dumplings squish, mic squeals and bounces, baubles jingle)
@@ -1069,6 +1070,18 @@ export default async function mountBg(container, opts = {}) {
 
   // ---------- frame
   const tmpV = new THREE.Vector3(), tmp3 = new THREE.Vector3();
+  // soft objects fade with their appear (opacity on every material, restored exactly once fully in)
+  const fadeObj = (o, ap) => {
+    const a = ap >= .999 ? 1 : Math.max(0, ap);
+    if (o.fadeA === a) return; o.fadeA = a;
+    o.outer.traverse((x) => {
+      if (!x.isMesh) return;
+      (Array.isArray(x.material) ? x.material : [x.material]).forEach((m) => {
+        const u = m.userData.op0 ||= { o: m.opacity, t: m.transparent };
+        m.opacity = u.o * a; m.transparent = a < 1 ? true : u.t;
+      });
+    });
+  };
   const stepObj = (o, dt) => {
     // appear / leave
     if (o.leaving) o.appear = Math.max(0, o.appear - dt / 1.1);
@@ -1089,8 +1102,9 @@ export default async function mountBg(container, opts = {}) {
       tmpV.multiplyScalar(.5); tmpV.y += Math.sin(u * Math.PI) * s * .3;
       if (u >= 1) o.done = true;
     }
-    const lift = (1 - ap) * s * 1.2;
+    const lift = o.soft ? 0 : (1 - ap) * s * 1.2;
     o.outer.position.copy(o.cur).add(tmpV).add(o.kick); o.outer.position.y -= lift;
+    if (o.soft) o.outer.position.z -= (1 - ap) * 1.4;   // soft: comes forward out of the depth, no rise
     if (!o.anchor && scrollOff) o.outer.position.y += scrollOff * { back: .35, mid: .7, near: 1.3 }[o.cls] * 2 * halfH(o.cur.z) / H;
     // reactions
     const J = o.j; J.sq.step(dt); J.hop.step(dt); J.rz.step(dt);
@@ -1108,10 +1122,11 @@ export default async function mountBg(container, opts = {}) {
       pk = p.t < .2 ? 1 : p.t < .26 ? 1 - (p.t - .2) / .06 : p.t < 1.7 ? 0 : easeElastic((p.t - 1.7) / 1.1);
       if (p.t > 2.8) o.pop = null;
     }
-    const sc = Math.max(1e-4, s * (.35 + .65 * ap) * (1 + o.hover * .045) * pk);
+    const sc = Math.max(1e-4, s * (o.soft ? .96 + .04 * ap : .35 + .65 * ap) * (1 + o.hover * .045) * pk);
     o.outer.scale.set(sc * (1 - J.sq.x * .5), sc * (1 + J.sq.x), sc * (1 - J.sq.x * .5));
     o.outer.rotation.z = sw + J.rz.x;
     o.outer.visible = ap > .002 && pk > .002;
+    if (o.soft) fadeObj(o, ap);
     if (o.b.cork) stepCork(o, dt);
     if (o.b.btn) { o.flash *= Math.exp(-dt * 3); o.b.btn.emissiveIntensity = .6 + o.flash * 5; }
     if (o.wheeze) { // bugle: breathes with the recording; the bell shakes on the loud bits, the tassel flaps
@@ -1155,7 +1170,7 @@ export default async function mountBg(container, opts = {}) {
       }
       const o = makeObj(sp.kind, 'mid', 0, { ...(sp.o || {}), b });
       o.anchor = { el, ...sp }; o.appear = reduced ? 1 : 0; o.delay = reduced ? 0 : sp.delay ?? R(0, .25);
-      if (sp.enter && !reduced) { o.appear = 1; o.ent = { type: sp.enter, wait: o.delay, x: 0, y: 0, v: 0, started: false, hits: 0 }; o.delay = 0; }
+      o.soft = !!sp.soft;
       return o;
     });
     await compileThen(made);
@@ -1163,47 +1178,9 @@ export default async function mountBg(container, opts = {}) {
     made.forEach((o) => { anchored.push(o); scene.add(o.outer); });
     requestFrame(600);
     const dispose = () => { made.forEach((o) => { const i = anchored.indexOf(o); if (i >= 0) anchored.splice(i, 1); disposeObj(o); }); };
-    // leave the way they came: the drink slides off, the dumplings hop and fall away. Disposes itself.
-    const exit = () => {
-      if (reduced) { made.forEach((o) => { o.leaving = true; }); setTimeout(dispose, 1200); return; }
-      made.forEach((o, i) => { const sl = o.ent?.type === 'slide' || o.anchor.enter === 'slide'; o.ent = null; o.exit = { type: sl ? 'slide' : 'drop', x: o.exit?.x || 0, y: 0, v: sl ? 0 : -R(520, 760), wait: i * .04 }; o.spinV += R(-4, 4); });
-      busy(1400); setTimeout(dispose, 1300);
-    };
+    // recede back into the scene the way bg objects leave: appear runs down (fade + back into depth), then dispose
+    const exit = () => { made.forEach((o) => { o.leaving = true; }); busy(1400); setTimeout(dispose, 1300); };
     return { objects: made, dispose, exit };
-  };
-  // arrival physics, in px offsets from the anchored home. drop: falls from above the screen, lands with a squash,
-  // bounces twice (thud + squish). slide: comes in from the right along the rail with weight, overshoots, tips, clinks.
-  const stepEnter = (o, e, dt, cx, cy, sPx) => {
-    if (e.wait > 0) { e.wait -= dt; return false; }
-    if (!e.started) {
-      e.started = true;
-      if (e.type === 'drop') { e.y = -(cy + sPx * 1.1); e.v = R(80, 260); o.spinV += R(-5, 5); o.j.rz.v += R(-2, 2); }
-      else { e.x = W - cx + sPx * .9; e.v = -R(300, 500); }
-    }
-    if (e.type === 'drop') {
-      e.v += 3400 * dt; e.y += e.v * dt;
-      if (e.y >= 0) {
-        e.y = 0;
-        if (e.v > 240) {
-          const k = clamp(e.v / 2200, .15, 1);
-          o.j.sq.v -= e.v * .0042; o.j.rz.v += R(-1.4, 1.4) * k; o.spinV += R(-2, 2) * k;
-          sfx?.land(k); if (!e.hits) sfx?.squish(1 + R(-.12, .12));
-          e.hits++; e.v *= -.36;
-        } else { o.ent = null; }
-      }
-    } else {
-      // a heavy, slightly underdamped spring; the glass leans against its own acceleration
-      const k = 42, c = 6.2, a = -k * e.x - c * e.v; e.v += a * dt; e.x += e.v * dt;
-      o.j.rz.v += a * .0009 * dt;
-      if (!e.clinked && e.x <= 0) { e.clinked = true; sfx?.clink(); o.j.sq.v -= 2.2; o.j.hop.v += .9; o.b.node.userData?.poke?.(1.2); }
-      if (e.clinked && Math.abs(e.x) < .5 && Math.abs(e.v) < 6) { o.ent = null; o.b.node.userData?.poke?.(.5); }
-    }
-    return true;
-  };
-  const stepExit = (o, e, dt) => {
-    if (e.wait > 0) { e.wait -= dt; return; }
-    if (e.type === 'drop') { e.v += 3400 * dt; e.y += e.v * dt; }
-    else { e.v += 3600 * dt; e.x += e.v * dt; o.j.rz.v += 6 * dt; }
   };
   const stepAnchored = (dt) => {
     if (!anchored.length) return;
@@ -1212,15 +1189,12 @@ export default async function mountBg(container, opts = {}) {
       const a = o.anchor;
       let r = rects.get(a.el); if (!r) { r = a.el.getBoundingClientRect(); rects.set(a.el, r); }
       const sPx = a.s * r.width, cy0 = r.top - c.top + r.height * a.y;
-      let cx = r.left - c.left + r.width * a.x, cy = cy0 + (a.par || 0) * (r.top - c.top + r.height / 2 - H / 2);
-      let snap = false;
-      if (o.ent) { if (!stepEnter(o, o.ent, dt, cx, cy, sPx)) { o.outer.visible = false; continue; } snap = true; if (o.ent) { cx += o.ent.x; cy += o.ent.y; } }
-      else if (o.exit) { stepExit(o, o.exit, dt); cx += o.exit.x; cy += o.exit.y; snap = true; }
+      const cx = r.left - c.left + r.width * a.x, cy = cy0 + (a.par || 0) * (r.top - c.top + r.height / 2 - H / 2);
       if (cy < -sPx * 1.2 || cy > H + sPx * 1.2 || cx < -sPx || cx > W + sPx) { o.outer.visible = false; o.seen = false; continue; }
       const z = a.z ?? 2.2, hh = halfH(z);
       o.home.set((cx / W * 2 - 1) * A * hh, (1 - cy / H * 2) * hh, z);
       if (!o.cur) o.cur = o.home.clone();
-      if (!o.seen || reduced || snap) { o.cur.copy(o.home); o.seen = true; } else o.cur.lerp(o.home, 1 - Math.exp(-dt * (a.lag ?? 9)));
+      if (!o.seen || reduced) { o.cur.copy(o.home); o.seen = true; } else o.cur.lerp(o.home, 1 - Math.exp(-dt * (a.lag ?? 9)));
       o.size = sPx / 2 * 2 * hh / H;
       stepObj(o, dt);
     }
