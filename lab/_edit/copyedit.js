@@ -5,7 +5,7 @@
 //   // in HTML: <span data-copy="pass.kicker"></span>   (or set el.dataset.copy = 'pass.kicker' when rendering)
 //   bindCopy(document);   // fills every [data-copy] and, in edit mode, makes it editable
 //
-// Edit mode: add ?edit to the URL (sticks until ?edit=0). Tap any text, type, tap away: saved on this device.
+// Edit mode: add ?edit to the URL (only that page load). Tap any text, type, tap away: saved on this device.
 // The panel can copy every change as JSON (send it over and it gets baked in) or reset.
 // Only plain strings are editable; function-valued lines (templates) are left alone.
 // Multiline blocks: add data-multiline to the element. Enter inserts a newline there; each row is trimmed, empty rows dropped.
@@ -13,8 +13,9 @@
 
 const LS = 'malmo.copy.v1';
 const q = new URLSearchParams(location.search);
-if (q.has('edit')) { try { localStorage.setItem(LS + '.on', q.get('edit') === '0' ? '' : '1'); } catch {} }
-export const editing = (() => { try { return !!localStorage.getItem(LS + '.on'); } catch { return false; } })();
+// Only on when the URL says so (?edit). Clear any old sticky flag.
+try { localStorage.removeItem(LS + '.on'); } catch {}
+export const editing = q.has('edit') && q.get('edit') !== '0';
 
 const load = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
 const save = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch {} };
@@ -102,5 +103,5 @@ function mountPanel() {
     setTimeout(() => (el.querySelector('#ce-copy').textContent = 'Copy changes'), 1400);
   };
   el.querySelector('#ce-reset').onclick = () => { if (confirm('Undo all text changes on this device?')) { save({}); location.reload(); } };
-  el.querySelector('#ce-off').onclick = () => { try { localStorage.setItem(LS + '.on', ''); } catch {} location.href = location.pathname; };
+  el.querySelector('#ce-off').onclick = () => { const u = new URL(location.href); u.searchParams.delete('edit'); location.href = u.toString(); };
 }
