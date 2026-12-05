@@ -3,35 +3,39 @@
 //   2 shake    optional. The tin goes on; drag side to side and the layers turn into a gradient built from your colours.
 //              Or pour as is: the layers become a poster-like pattern in the glass (drink/art.js).
 //   3 serve    hold to tip the shaker into the glass.
-//   4 garnish  tap extras onto the glass. Then name it and serve.
+//   4 garnish  one or two Christmas toppings, lined up on the bar in front of the glass: tap one, or drag it onto the glass.
+//              Then name it and serve.
 // onDone({ name, colors, layers, garnish, shaken, pattern, snapshot, art }) — snapshot: 256px PNG of the glass (transparent);
 // art: 512px square PNG of just the liquid composition.
-import { THREE, PAL, stage, neonEnv, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
+// The set (backdrop, reflections, bar top, contact shadows) lives in ./set.js. Every plain-string line is editable (?edit).
+import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { makeArt, gradientFor } from './art.js';
+import { backdrop, barEnv, bar, blob, disposeBlob } from './set.js';
+import { editable, bindCopy } from '../../_edit/copyedit.js';
 
-export const copy = {
+export const copy = editable('drink', {
   pour: 'Hold a bottle to pour.',
   shakeBtn: 'Shake it',
   skipBtn: 'Pour as is',
   full: 'Full.',
   shake: 'Drag side to side.',
   serve: 'Hold to pour.',
-  garnish: 'Tap to garnish.',
+  garnish: 'Tap or drag one or two.',
   doneBtn: 'Done',
   name: 'Name it.',
-  nameLabel: 'Drink name',
   serveBtn: 'Serve',
   noname: 'No name.',
   step: 'Step',
   end2: '16:00. Pre-drinks.',
   again: 'Again',
-};
+});
+const NS = 'drink:';
 
 const P = PAL.office;
 const N = 64;          // cells per liquid column
 const MAX = 0.9;       // shaker fill limit
 const SHAKES = 8;      // good shakes to mix
-const MAXG = 4;        // garnish limit
+const MAXG = 2;        // garnish limit
 
 const BOTTLES = [
   { hex: '#c8ff3d', shape: 'tall' },
@@ -70,7 +74,10 @@ const STYLE = `
 .dk-name.off{opacity:0;pointer-events:none;transform:translate(-50%,10px)}
 .dk-name input{flex:1;min-width:0;min-height:48px;border-radius:999px;border:1px solid rgba(246,241,234,.3);background:rgba(7,6,13,.6);color:#f6f1ea;
   padding:0 20px;font:400 16px/1 "Space Mono",monospace;letter-spacing:.04em;outline:none;-webkit-appearance:none;appearance:none}
-.dk-name input::placeholder{color:rgba(246,241,234,.5)}
+.dk-name label{position:relative;flex:1;min-width:0;display:flex}
+.dk-name .dk-ph{position:absolute;left:21px;top:50%;transform:translateY(-50%);pointer-events:none;color:rgba(246,241,234,.5);
+  font:400 16px/1 "Space Mono",monospace;letter-spacing:.04em;transition:opacity .2s}
+.dk-name input:not(:placeholder-shown)+.dk-ph{opacity:0}
 .dk-name input:focus{border-color:${P.a}}
 .dk-name button{min-height:48px;padding:0 20px;border-radius:999px;border:0;background:#f6f1ea;color:#07060d;cursor:pointer;
   font:700 clamp(11px,3.2cqmin,13px)/1 "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase}
@@ -78,6 +85,9 @@ const STYLE = `
 .mg.dk .mg-end .l1{font-size:clamp(34px,12cqmin,140px);max-width:94cqw;overflow-wrap:anywhere}
 .mg.dk-done .mg-end{justify-content:flex-end;padding-bottom:calc(max(18px,7cqh) + 26px)}
 @container (max-aspect-ratio: 9/10) { .dk-chips{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(18px,7cqh) + 38px);justify-content:center;max-width:92cqw} }
+.mg.dk .ce{pointer-events:auto}
+.mg.dk .mg-end:not(.on) .ce,.mg.dk .mg-again:not(.on).ce,.mg.dk .dk-name.off .ce,.mg.dk .dk-chip.off .ce,.mg.dk .mg-hint.off .ce{outline:none}
+.mg.dk .mg-hint,.mg.dk .mg-again{text-shadow:0 1px 18px rgba(7,4,6,.8)}
 @media (prefers-reduced-motion:reduce){.dk-chip,.dk-name{transition-duration:.01s}}
 `;
 
@@ -252,38 +262,63 @@ function buildCane(keep) {
   return g;
 }
 function buildBauble() {
-  // a tiny chrome bauble hanging off the rim on a thread
+  // a chrome bauble on a gold thread; hooks over the rim
   const g = new THREE.Group();
-  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 4), new THREE.MeshBasicMaterial({ color: '#d8c38a' })); thread.position.set(0.04, -0.11, 0); g.add(thread);
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: '#d8c38a' })); hook.position.set(0.01, 0, 0); g.add(hook);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 20), chrome('#ff3b4a', { roughness: 0.08, iridescence: 0.8 })); ball.position.set(0.04, -0.33, 0); g.add(ball);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.04, 16), chrome('#ffd9a0')); cap.position.set(0.04, -0.215, 0); g.add(cap);
+  const gold = new THREE.MeshPhysicalMaterial({ color: '#e9c27a', metalness: 1, roughness: 0.25, envMapIntensity: 1.6 });
+  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), gold); thread.position.set(0.04, -0.1, 0); g.add(thread);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), gold); hook.position.set(0.01, 0, 0); g.add(hook);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 40, 28), new THREE.MeshPhysicalMaterial({ color: '#d8102a', metalness: 0.55, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.35, iridescenceIOR: 1.5, envMapIntensity: 1.8, emissive: '#4a0008', emissiveIntensity: 0.4 })); ball.position.set(0.04, -0.37, 0); g.add(ball);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.05, 20), chrome('#ffd9a0', { iridescence: 0.2 })); cap.position.set(0.04, -0.215, 0); g.add(cap);
   return g;
 }
-function buildCitrus(keep) {
+function buildOrange(keep) {
+  // an orange wheel: peel, pith ring, segments
   const tex = keep(canvasTex((x, w) => {
-    const c = w / 2; x.fillStyle = '#ffd23d'; x.beginPath(); x.arc(c, c, c, 0, 7); x.fill();
-    x.fillStyle = '#fff6c8'; x.beginPath(); x.arc(c, c, c * 0.86, 0, 7); x.fill();
+    const c = w / 2; x.fillStyle = '#ff7a12'; x.beginPath(); x.arc(c, c, c, 0, 7); x.fill();
+    x.fillStyle = '#fff1d8'; x.beginPath(); x.arc(c, c, c * 0.9, 0, 7); x.fill();
     for (let i = 0; i < 10; i++) {
-      const a0 = (i / 10) * Math.PI * 2 + 0.05, a1 = ((i + 1) / 10) * Math.PI * 2 - 0.05;
-      x.fillStyle = i % 2 ? '#ffe45c' : '#ffdb3d'; x.beginPath(); x.moveTo(c, c); x.arc(c, c, c * 0.8, a0, a1); x.closePath(); x.fill();
+      const a0 = (i / 10) * Math.PI * 2 + 0.045, a1 = ((i + 1) / 10) * Math.PI * 2 - 0.045;
+      const gr = x.createRadialGradient(c, c, c * 0.1, c, c, c * 0.84); gr.addColorStop(0, '#ffc25a'); gr.addColorStop(1, i % 2 ? '#ff8f1f' : '#ff9a2a');
+      x.fillStyle = gr; x.beginPath(); x.moveTo(c, c); x.arc(c, c, c * 0.84, a0, a1); x.closePath(); x.fill();
     }
-    x.fillStyle = '#fff6c8'; x.beginPath(); x.arc(c, c, c * 0.08, 0, 7); x.fill();
-  }));
-  const face = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.35, clearcoat: 0.6, emissive: '#ffcc33', emissiveIntensity: 0.25, emissiveMap: tex });
-  const peel = new THREE.MeshPhysicalMaterial({ color: '#ffc21a', roughness: 0.4, clearcoat: 0.5, emissive: '#ff9a00', emissiveIntensity: 0.2 });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.05, 48), [peel, face, face]); m.rotation.x = Math.PI / 2;
+    x.globalAlpha = 0.35; x.strokeStyle = '#fff6e0'; x.lineWidth = 1.2;
+    for (let i = 0; i < 160; i++) { const a = Math.random() * 6.283, r0 = c * (0.15 + Math.random() * 0.55); x.beginPath(); x.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0); x.lineTo(c + Math.cos(a) * (r0 + 10), c + Math.sin(a) * (r0 + 10)); x.stroke(); }
+    x.globalAlpha = 1; x.fillStyle = '#fff1d8'; x.beginPath(); x.arc(c, c, c * 0.07, 0, 7); x.fill();
+  }, 512, 512));
+  const face = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15, emissive: '#ff8a1a', emissiveIntensity: 0.18, emissiveMap: tex });
+  const peel = new THREE.MeshPhysicalMaterial({ color: '#ff7a12', roughness: 0.42, clearcoat: 0.6, emissive: '#c84a00', emissiveIntensity: 0.15 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 56), [peel, face, face]); m.rotation.x = Math.PI / 2;
   const g = new THREE.Group(); g.add(m); return g;
 }
-function buildSprig() {
+function buildRosemary() {
+  // a rosemary sprig: a woody stem, needles in a loose spiral (one instanced mesh)
   const g = new THREE.Group();
-  const leaf = new THREE.MeshPhysicalMaterial({ color: '#19d29a', roughness: 0.45, sheen: 1, sheenColor: new THREE.Color('#bfffe8'), emissive: '#0a6b4a', emissiveIntensity: 0.35, side: THREE.DoubleSide });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.6, 8), leaf); stem.position.y = 0.3; g.add(stem);
-  const lg = new THREE.SphereGeometry(1, 16, 10);
-  [[0.34, 0.6, 0.11], [0.42, -2.4, 0.12], [0.5, 1.9, 0.13], [0.57, -0.9, 0.12], [0.63, 2.8, 0.1], [0.66, 0.2, 0.09]].forEach(([y, a, s]) => {
-    const l = new THREE.Mesh(lg, leaf); l.scale.set(s, s * 0.18, s * 0.55);
-    l.position.set(Math.cos(a) * s * 0.8, y, Math.sin(a) * s * 0.8); l.rotation.set(0, -a, 0.5); g.add(l);
-  });
+  const stemM = new THREE.MeshStandardMaterial({ color: '#6b5a3a', roughness: 0.7 });
+  const crv = new THREE.CatmullRomCurve3([[0, 0, 0], [0.01, 0.2, 0.005], [-0.01, 0.42, 0], [0.012, 0.62, -0.005]].map((p) => new THREE.Vector3(...p)));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 24, 0.009, 6, false), stemM));
+  const ndl = new THREE.CylinderGeometry(0.004, 0.009, 0.13, 5).translate(0, 0.065, 0);
+  const NN = 64;
+  const im = new THREE.InstancedMesh(ndl, new THREE.MeshPhysicalMaterial({ color: '#2f6e4c', roughness: 0.5, sheen: 1, sheenColor: new THREE.Color('#bfe8cf'), emissive: '#0c3a22', emissiveIntensity: 0.3 }), NN);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (let i = 0; i < NN; i++) {
+    const k = i / (NN - 1), y = 0.08 + k * 0.54, a = i * 2.4;
+    crv.getPointAt(Math.min(1, y / 0.62), p);
+    e.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05); q.setFromEuler(e);
+    const s = 0.75 + 0.45 * Math.sin(k * Math.PI) - k * 0.25; sc.set(1, s, 1);
+    im.setMatrixAt(i, m4.compose(p, q, sc));
+  }
+  g.add(im);
+  return g;
+}
+function buildStar() {
+  // a gold tree-top star; origin between its two lower points, so it can stand on the rim (or the bar)
+  const R = 0.17, r = 0.072, sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r : R; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.018, bevelSegments: 3 });
+  geo.translate(0, R * Math.cos(Math.PI / 5) + 0.012, -0.015);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#ffcf70', metalness: 1, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 2.6, emissive: '#a8700f', emissiveIntensity: 0.55 })));
   return g;
 }
 function buildJar(glassMat, capMat) {
@@ -293,40 +328,6 @@ function buildJar(glassMat, capMat) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.06, 24), capMat); cap.position.y = 0.12; g.add(cap);
   return g;
 }
-function buildUmbrella(keep) {
-  const g = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.62, 6), new THREE.MeshStandardMaterial({ color: '#e9d2a8', roughness: 0.6 })); stick.position.y = 0.31; g.add(stick);
-  const tex = keep(canvasTex((x, w, h) => { const cs = [P.d, '#fff3e0', P.c, '#fff3e0', '#ff3d9a', '#fff3e0', P.a, '#fff3e0']; cs.forEach((c, i) => { x.fillStyle = c; x.fillRect((i * w) / 8, 0, w / 8 + 1, h); }); }, 256, 8));
-  const can = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.13, 8, 1, true), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.6, sheen: 0.6, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.25 }));
-  can.position.y = 0.6; g.add(can);
-  return g;
-}
-function buildChilli() {
-  const g = new THREE.Group();
-  const red = new THREE.MeshPhysicalMaterial({ color: '#ff2a1a', roughness: 0.22, clearcoat: 1, emissive: '#7a0800', emissiveIntensity: 0.35 });
-  const crv = new THREE.CatmullRomCurve3([[0.0, 0.0, 0], [0.06, -0.07, 0], [0.1, -0.2, 0], [0.09, -0.36, 0], [0.04, -0.48, 0], [-0.02, -0.53, 0]].map((p) => new THREE.Vector3(...p)));
-  const tube = new THREE.TubeGeometry(crv, 40, 1, 12, false);
-  const p = tube.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { // taper the tube: fat at the stem, pointed at the tip
-    const seg = Math.floor(i / 13) / 40; v.fromBufferAttribute(p, i); crv.getPointAt(Math.min(1, seg), c);
-    v.sub(c).multiplyScalar(0.055 * Math.pow(1 - seg, 0.7) + 0.004).add(c); p.setXYZ(i, v.x, v.y, v.z);
-  }
-  tube.computeVertexNormals();
-  g.add(new THREE.Mesh(tube, red));
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.025, 0.1, 8), new THREE.MeshStandardMaterial({ color: '#19a85a', roughness: 0.5 }));
-  stem.position.set(-0.03, 0.04, 0); stem.rotation.z = 0.9; g.add(stem);
-  return g;
-}
-function buildClip(mat) {
-  const pts = []; const arc = (cx, cy, r, a0, a1) => { for (let i = 0; i <= 10; i++) { const a = lerp(a0, a1, i / 10); pts.push(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0)); } };
-  pts.push(new THREE.Vector3(0.02, -0.08, 0));
-  arc(-0.02, 0.16, 0.04, 0, Math.PI);
-  arc(-0.01, -0.16, 0.05, Math.PI, Math.PI * 2);
-  arc(-0.02, 0.2, 0.06, 0, Math.PI);
-  pts.push(new THREE.Vector3(-0.08, 0.02, 0));
-  const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 120, 0.011, 8, false), mat));
-  return g;
-}
 
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
   css('mg-drink-css', STYLE);
@@ -334,12 +335,16 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const { scene, camera, root } = S;
   root.classList.add('dk');
   const A = sfx(sound);
-  neonEnv(S, [P.a, P.b, P.c, P.d], { dome: '#1d1a2c' });
-  scene.add(new THREE.HemisphereLight('#fff6e0', '#140f22', 0.8));
-  const key = new THREE.DirectionalLight('#fff4e6', 1.6); key.position.set(2, 6, 4); scene.add(key);
-  const rimL = new THREE.DirectionalLight(P.c, 1.2); rimL.position.set(-4, 3, -4); scene.add(rimL);
+  // ---------- the set: aurora backdrop, festive studio reflections, a polished stone bar
+  const BG = backdrop(S, { reduced });
+  barEnv(S);
+  scene.add(new THREE.HemisphereLight('#ffe9d2', '#1a0b12', 0.7));
+  const key = new THREE.DirectionalLight('#fff1de', 1.7); key.position.set(2, 6, 4); scene.add(key);
+  const rimL = new THREE.DirectionalLight('#ff4f6a', 1.3); rimL.position.set(-4, 3, -4); scene.add(rimL);
+  const rimR = new THREE.DirectionalLight('#ffb31a', 1.1); rimR.position.set(5, 2.5, -3); scene.add(rimR);
   const wob = reduced ? 0.3 : 1;
   const keep = (x) => S.keep(x);
+  const BAR = bar(S, { front: 8.5 });
 
   const world = new THREE.Group(); scene.add(world);
   const chromeMat = chrome('#ffffff', { roughness: 0.1 });
@@ -347,18 +352,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     envMapIntensity: 2.2, iridescence: 0.5, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 600], depthWrite: false, side: THREE.DoubleSide });
   const rimMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.6, roughness: 0.08, clearcoat: 1, envMapIntensity: 2.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
 
-  // ---------- counter + shelf
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 6), new THREE.MeshPhysicalMaterial({ color: '#09080d', roughness: 0.6, clearcoat: 0.4, clearcoatRoughness: 0.3, envMapIntensity: 0.07 }));
-  counter.position.set(0, -0.1, -1.6); world.add(counter);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(P.a).multiplyScalar(1.3), toneMapped: false }));
-  edge.position.set(0, -0.005, 1.4); world.add(edge);
-  const shelf = new THREE.Group(); world.add(shelf);
-  const shelfBar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 0.55), chrome('#ffffff', { roughness: 0.16, envMapIntensity: 1.1 })); shelfBar.position.y = -0.025; shelf.add(shelfBar);
-  const shelfGlow = new THREE.Mesh(new THREE.BoxGeometry(1, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: new THREE.Color(P.c).multiplyScalar(1.3), toneMapped: false }));
-  shelfGlow.position.set(0, -0.055, 0.28); shelf.add(shelfGlow);
-
-  // ---------- layout
-  const L = { wide: true, shelfY: 1.85, shelfZ: -1.5, sp: 0.8, sc: 0.85, mixX: -0.85, coupeX: 0.8, dist: 8, ty: 1.4 };
+  // ---------- layout. BH: bottle homes on the bar [x, z], flanking the shaker. GS: topping slots [x, z], in front of the glass.
+  const L = { wide: true, sc: 0.85, mixX: -0.85, coupeX: 0.8, dist: 8, ty: 1.4, BH: [], GS: [], gsc: 1, cell: 1 };
 
   // ---------- vessels
   const mix = makeVessel({
@@ -383,6 +378,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const coupeRig = new THREE.Group(); coupeRig.add(coupe.g); world.add(coupeRig); coupeRig.visible = false;
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.025, 64), chrome('#ffffff', { roughness: 0.2 })); coaster.position.y = 0.0125; coaster.scale.setScalar(0.001); coupeRig.add(coaster);
   const C = { x: 6, sq: 0, sqV: 0, hop: 0, hopV: 0, spin: 0 };
+  // contact shadows: everything stands on the bar
+  const mixShadow = blob(S, 1.35, 1.35, 0.7); world.add(mixShadow);
+  const coupeShadow = blob(S, 1.25, 1.25, 0.65); coupeRig.add(coupeShadow);
 
   // ---------- bottles
   const hidden = new THREE.MeshBasicMaterial({ visible: false });
@@ -399,23 +397,38 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const collar = new THREE.Mesh(new THREE.TorusGeometry(top[0] * 1.12, 0.02, 8, 24), chromeMat); collar.rotation.x = Math.PI / 2; collar.position.y = top[1] - 0.04; g.add(collar);
     world.add(g);
     const proxy = new THREE.Mesh(proxyGeo, hidden); proxy.userData.i = i; world.add(proxy);
-    return { ...b, i, g, proxy, tipY: top[1] + 0.16, h: top[1], A3: toA(b.hex), k: 0, glugT: 0 };
+    const rMax = Math.max(...pts.map((q) => q[0]));
+    const sh = blob(S, rMax * 2.6, rMax * 2.6, 0.75); world.add(sh);
+    return { ...b, i, g, proxy, sh, rMax, tipY: top[1] + 0.16, h: top[1], A3: toA(b.hex), k: 0, glugT: 0 };
   });
 
-  // ---------- garnish
+  // ---------- garnish: Christmas toppings. rest: how it lies on the bar (Euler), ds: display scale, tgt: its place on the glass.
+  const onRim = (a, dy = 0) => [0.8 * Math.cos(a), 1.67 + dy, 0.8 * Math.sin(a)];
   const GARN = [
-    { id: 'candycane', obj: buildCane(keep), shelf: [0, 0.05, 0], sr: [0, 0, 0], tgt: () => { const a = -0.5; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
-    { id: 'citrus', obj: buildCitrus(keep), shelf: [0, 0.27, 0], sr: [0, 0, 0], tgt: () => { const a = 0.55; return [[0.8 * Math.cos(a), 1.67 + 0.1, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
-    { id: 'bauble', obj: buildBauble(), shelf: [0, 0.42, 0], sr: [0, 0, 0], tgt: () => { const a = 2.85; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
-    { id: 'glitter', obj: buildJar(glassMat, chromeMat), shelf: [0, 0.1, 0], sr: [0, 0, 0], tgt: () => [[0.12, 1.67 + 0.5, 0.05], [0, 0, 2.3]], jar: 1 },
-    { id: 'umbrella', obj: buildUmbrella(keep), shelf: [0, 0, 0], sr: [0, 0, 0.15], tgt: (sy) => [[0.16, sy - 0.08, -0.12], [-0.2, 0, -0.5]], surf: 1 },
-    { id: 'chilli', obj: buildChilli(), shelf: [0, 0.55, 0], sr: [0, 0, 0.2], tgt: () => { const a = Math.PI + 0.55; return [[0.8 * Math.cos(a), 1.67, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
-    { id: 'paperclip', obj: buildClip(chrome('#ffffff', { roughness: 0.12 })), shelf: [0, 0.2, 0], sr: [0, 0, 0.25], tgt: () => { const a = 2.25; return [[0.8 * Math.cos(a), 1.67 - 0.08, 0.8 * Math.sin(a)], [0, -a, 0]]; } },
+    { id: 'star', obj: buildStar(), rest: [0, 0.25, 0], ds: 1.2, tgt: () => [onRim(-Math.PI / 2 - 0.55, -0.01), [0, 0.2, 0.06]] },
+    { id: 'glitter', obj: buildJar(glassMat, chromeMat), rest: [0, 0.4, 0], ds: 1.2, tgt: () => [[0.12, 1.67 + 0.5, 0.05], [0, 0, 2.3]], jar: 1 },
+    { id: 'bauble', obj: buildBauble(), rest: [0, 0.6, Math.PI / 2 + 0.42], ds: 1, tgt: () => [onRim(2.85), [0, -2.85, 0]] },
+    { id: 'orange', obj: buildOrange(keep), rest: [0, 0.35, 0], ds: 1.05, tgt: () => [onRim(0.55, 0.1), [0, -0.55, 0]] },
+    { id: 'candycane', obj: buildCane(keep), rest: [0, 0.3, 1.255], ds: 1.05, tgt: () => [onRim(-0.5), [0, 0.5, 0]] },
+    { id: 'rosemary', obj: buildRosemary(), rest: [0, 0.5, -Math.PI / 2], ds: 1.15, tgt: (sy) => [[-0.16, sy - 0.12, 0.02], [0.15, 0, 0.42]], surf: -0.12 },
   ].map((G, i) => {
     world.add(G.obj);
+    // resting pose: lowest point on the bar, footprint centred on the slot
+    G.obj.rotation.set(...G.rest); G.obj.position.set(0, 0, 0); G.obj.scale.setScalar(1); G.obj.updateMatrixWorld(true);
+    const bx = new THREE.Box3().setFromObject(G.obj), ctr = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3());
     const proxy = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), hidden); proxy.userData.gi = i; world.add(proxy);
-    return { ...G, i, proxy, state: 'shelf', t: 0, from: new THREE.Vector3(), q0: new THREE.Quaternion(), s0: 1, to: new THREE.Vector3(), q1: new THREE.Quaternion(), fade: 1 };
+    const sh = blob(S, 1, 1, 0.7); sh.userData.w = Math.max(0.3, sz.x * 1.3); sh.userData.d = Math.max(0.3, sz.z * 1.7); world.add(sh);
+    return {
+      ...G, i, proxy, sh, state: 'shelf', t: 0, from: new THREE.Vector3(), q0: new THREE.Quaternion(), s0: 1, to: new THREE.Vector3(), q1: new THREE.Quaternion(), fade: 1,
+      off: new THREE.Vector3(-ctr.x, -bx.min.y, -ctr.z), qRest: new THREE.Quaternion().setFromEuler(new THREE.Euler(...G.rest)), ht: sz.y,
+      h: 1.4, vh: 0, delay: 0, out: 0, lift: 0, pos: new THREE.Vector3(), drag: new THREE.Vector3(),
+    };
   });
+  GARN.forEach((G) => { G.obj.visible = false; G.sh.visible = false; });
+  const homeOf = (G, out = new THREE.Vector3()) => {
+    const [x, z] = L.GS[G.i] || [0, 0], s = L.gsc * G.ds;
+    return out.set(x, 0, z).addScaledVector(G.off, s);
+  };
 
   // ---------- pour stream + splash/sparkle particles (world space)
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, -0.5, 0),
@@ -458,10 +471,12 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   S.onResize(() => {
     const wide = S.aspect >= 0.9;
     Object.assign(L, wide
-      ? { wide, shelfY: 1.9, shelfZ: -1.5, sp: 0.8, sc: 0.85, mixX: -0.85, coupeX: 0.8, dist: S.fitDist(6.4, 3.7), ty: 1.45 }
-      : { wide, shelfY: 2.2, shelfZ: -1.4, sp: 0.5, sc: 0.56, mixX: -0.6, coupeX: 0.55, dist: S.fitDist(3.8, 4.7), ty: 1.4 });
-    shelf.position.set(0, L.shelfY, L.shelfZ);
-    shelfBar.scale.x = shelfGlow.scale.x = L.sp * 7 + 0.4;
+      ? { wide, sc: 0.85, mixX: -0.85, coupeX: 0.8, dist: S.fitDist(6.6, 3.9), ty: 1.3, gsc: 1.1, cell: 1.05,
+        BH: [[-3.0, -1.5], [-2.2, -1.0], [-1.4, -0.55], [1.4, -0.55], [2.2, -1.0], [3.0, -1.5]],
+        GS: [[-1.5, 1.35], [0.5, 1.5], [1.5, 1.35], [-2.45, 1.05], [-0.5, 1.5], [2.45, 1.05]] }
+      : { wide, sc: 0.6, mixX: -0.6, coupeX: 0.55, dist: S.fitDist(3.9, 4.7), ty: 1.25, gsc: 1.5, cell: 1.15,
+        BH: [[-1.62, -1.5], [-1.25, -0.95], [-0.86, -0.5], [0.86, -0.5], [1.25, -0.95], [1.62, -1.5]],
+        GS: [[-1.15, 1.25], [0, 1.3], [1.15, 1.25], [-1.2, 2.75], [0, 2.85], [1.2, 2.75]] });
     const px = (S.h * S.renderer.getPixelRatio() * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     [mix, coupe].forEach((v) => (v.BU.uPx.value = px));
     spMat.uniforms.uPx.value = px;
@@ -483,11 +498,14 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const H = hint(root, '');
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
   const timers = new Set();
-  const setHint = (txt) => { H.hide(); later(() => { H.el.firstChild.textContent = txt; H.show(); }, 260); };
+  // every visible line is a [data-copy] span, so ?edit can reach it (lab/_edit/copyedit.js)
+  const txt = (k) => { const sp = document.createElement('span'); sp.dataset.copy = NS + k; sp.textContent = copy[k]; return sp; };
+  const setHint = (k) => { H.hide(); later(() => { H.el.firstChild.replaceChildren(txt(k)); bindCopy(root); H.show(); }, 260); };
   const E = endCard(root, '', copy.end2, copy.again);
-  const l1 = root.querySelector('.mg-end .l1>span');
+  let l1 = root.querySelector('.mg-end .l1>span');
+  root.querySelector('.mg-end .l2>span').dataset.copy = NS + 'end2'; root.querySelector('.mg-again').dataset.copy = NS + 'again';
   const stepEl = document.createElement('div'); stepEl.className = 'dk-step'; stepEl.setAttribute('aria-hidden', 'true');
-  stepEl.innerHTML = '<span></span>' + '<i></i>'.repeat(4); stepEl.firstChild.textContent = copy.step; root.appendChild(stepEl);
+  stepEl.innerHTML = '<i></i>'.repeat(4); stepEl.prepend(txt('step')); root.appendChild(stepEl);
   const bars = [...stepEl.querySelectorAll('i')];
   const setStep = (n) => bars.forEach((b, i) => b.classList.toggle('on', i < n));
   const shield = (x) => ['pointerdown', 'keydown', 'keyup'].forEach((ev) => x.addEventListener(ev, (e) => e.stopPropagation()));
@@ -496,12 +514,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'dk-chip off'; chips.appendChild(chip);
   const meter = document.createElement('div'); meter.className = 'dk-meter'; meter.innerHTML = '<i></i>'; root.appendChild(meter);
   const form = document.createElement('form'); form.className = 'dk-name off'; form.autocomplete = 'off';
-  form.innerHTML = '<input type="text" maxlength="28" enterkeyhint="done" spellcheck="false"><button type="submit"></button>';
-  const input = form.querySelector('input'); input.placeholder = copy.name; input.setAttribute('aria-label', copy.nameLabel);
-  form.querySelector('button').textContent = copy.serveBtn; root.appendChild(form); shield(form);
-  const showChip = (txt, fn) => { chip.textContent = txt; chip.onclick = fn; chip.classList.remove('off'); };
+  form.innerHTML = '<label><input type="text" maxlength="28" enterkeyhint="done" spellcheck="false" placeholder=" "></label><button type="submit"></button>';
+  const input = form.querySelector('input'), ph = txt('name'); ph.className = 'dk-ph'; ph.id = 'dk-ph-' + Math.random().toString(36).slice(2, 8);
+  input.after(ph); input.setAttribute('aria-labelledby', ph.id);
+  form.querySelector('button').append(txt('serveBtn')); root.appendChild(form); shield(form);
+  const showChip = (k, fn) => { chip.replaceChildren(txt(k)); chip.onclick = fn; chip.classList.remove('off'); bindCopy(root); };
   const hideChip = () => { chip.classList.add('off'); chip2.classList.add('off'); };
-  const showChip2 = (txt, fn) => { chip2.textContent = txt; chip2.onclick = fn; chip2.classList.remove('off'); };
+  const showChip2 = (k, fn) => { chip2.replaceChildren(txt(k)); chip2.onclick = fn; chip2.classList.remove('off'); bindCopy(root); };
 
   // ---------- state
   let step = 'pour', stepT = 0, t = 0, doneFired = false, endK = 0;
@@ -511,7 +530,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const SH = { x: 0, xT: 0, v: 0, lastSign: 0, shakes: 0, dragging: false, x0: 0, base: 0, kbS: 1 };
   const T = { y: 5, vy: 0, state: 'off', t: 0 };
   const SV = { k: 0, hold: false, L0: 0, moved: 0, done: false, glugT: 0, x: 0 };
-  let gCount = 0;
+  let gCount = 0, drag = null, hot = 0;
   const go = (s) => { step = s; stepT = 0; };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const pick = (p, list) => { ndc.set(p.nx, p.ny); ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(list, false); return h.length ? h[0].object : null; };
@@ -530,9 +549,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     artTex?.dispose(); artTex = new THREE.CanvasTexture(art.canvas); artTex.colorSpace = THREE.SRGBColorSpace;
     const finalLv = Math.min(0.93, 0.93 * Math.cbrt(SV.L0 / 0.9));
     coupe.U.uArt.value = artTex; coupe.U.uUseArt.value = 1; coupe.U.uVTop.value = coupe.y0 + finalLv * (coupe.H - coupe.y0);
-    later(() => setHint(copy.serve), 500);
+    later(() => setHint('serve'), 500);
   };
-  const toGarnish = () => { go('garnish'); setStep(3); setHint(copy.garnish); later(() => step === 'garnish' && showChip(copy.doneBtn, toName), 900); };
+  const toGarnish = () => {
+    go('garnish'); setStep(3); setHint('garnish');
+    // the toppings drop onto the bar one after another
+    GARN.forEach((G, i) => { G.h = 1.2; G.vh = 0; G.delay = 0.15 + i * 0.09; G.out = 0; G.lift = 0; homeOf(G, G.pos); G.pos.y += G.h; });
+    later(() => step === 'garnish' && showChip('doneBtn', toName), 900); };
   const toName = () => {
     if (step !== 'garnish') return;
     go('name'); setStep(4); hideChip(); H.hide();
@@ -548,7 +571,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const op = glassMat.opacity; glassMat.opacity = 0.32; // a bit more glass so it reads on paper of any colour
     try { shot = snapshot(S, [coupe.g], { dir: [0, 0.3, 1] }); } catch (_) { /* noop */ }
     glassMat.opacity = op;
-    l1.textContent = name;
+    { const fresh = document.createElement('span'); l1.replaceWith(fresh); l1 = fresh; }
+    l1.textContent = name; if (name === copy.noname) l1.dataset.copy = NS + 'noname'; else delete l1.dataset.copy;
+    bindCopy(root);
     go('done'); root.classList.add('dk-done');
     chime(); clink(3136, 0.07, 0.05); clink(3520, 0.05, 0.17);
     C.hopV = 4; C.sqV -= 3; flash.material.opacity = 1; flash.scale.setScalar(0.5);
@@ -556,7 +581,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const payload = {
       name, colors: sampleColors(), shaken, pattern: art?.style || null,
       layers: pours.map((p) => ({ color: p.hex, amount: +p.amt.toFixed(3) })),
-      garnish: GARN.filter((G) => G.state !== 'shelf').map((G) => G.id),
+      garnish: GARN.filter((G) => G.state !== 'shelf' && G.state !== 'drag').map((G) => G.id),
       snapshot: shot,
       art: art ? art.canvas.toDataURL('image/png') : '',
     };
@@ -565,11 +590,12 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   form.addEventListener('submit', (e) => { e.preventDefault(); serveIt(); });
 
   const launchGarnish = (G) => {
-    if (G.state !== 'shelf' || gCount >= MAXG || step !== 'garnish') return;
+    if ((G.state !== 'shelf' && G.state !== 'drag') || gCount >= MAXG || step !== 'garnish') return;
+    if (drag?.G === G) drag = null;
     gCount++; G.state = 'fly'; G.t = 0;
     coupe.g.updateWorldMatrix(true, false);
     coupe.g.attach(G.obj);
-    G.from.copy(G.obj.position); G.q0.copy(G.obj.quaternion); G.s0 = G.obj.scale.x;
+    G.from.copy(G.obj.position); G.q0.copy(G.obj.quaternion); G.s0 = G.obj.scale.x; G.s1 = G.jar ? 1 : Math.max(1, L.gsc * G.ds * 0.8);
     const [p, r] = G.tgt(coupe.surfLocal());
     G.to.set(...p); G.q1.setFromEuler(new THREE.Euler(...r));
     whoosh(); H.hide();
@@ -583,6 +609,25 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     else clink(rand(2400, 3000), 0.05);
   };
 
+  // dragging a topping: it follows the finger on a plane facing the camera, through its own place on the bar
+  const dPlane = new THREE.Plane(), dHit = new THREE.Vector3(), dN = new THREE.Vector3(), dTmp = new THREE.Vector3(), rimC = new THREE.Vector3();
+  const dragTo = (p, G) => {
+    ndc.set(p.nx, p.ny); ray.setFromCamera(ndc, camera);
+    camera.getWorldDirection(dN).negate();
+    homeOf(G, dTmp); dTmp.y += 0.35;
+    dPlane.setFromNormalAndCoplanarPoint(dN, dTmp);
+    if (ray.ray.intersectPlane(dPlane, dHit)) { G.drag.copy(dHit); G.drag.y = Math.max(0.05, G.drag.y - 0.12 * L.gsc); }
+  };
+  // screen distance from the pointer to the middle of the glass's mouth, against the mouth's radius on screen
+  const overGlass = (p) => {
+    coupeRig.updateWorldMatrix(true, false);
+    rimC.set(0, 1.45, 0); coupeRig.localToWorld(rimC);
+    dTmp.copy(rimC).project(camera);
+    const sx = (dTmp.x + 1) / 2 * p.w, sy = (1 - dTmp.y) / 2 * p.h;
+    dTmp.set(0.8, 1.45, 0); coupeRig.localToWorld(dTmp); dTmp.project(camera);
+    const rr = Math.abs((dTmp.x + 1) / 2 * p.w - sx);
+    return Math.hypot(p.x - sx, (p.y - sy) * 1.2) < Math.max(60, rr * 1.35);
+  };
   const unbind = pointer(root, {
     down(p, e) {
       if (!L_.running) return;
@@ -602,16 +647,25 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       } else if (step === 'serve' && C.x < 0.3 + (L.coupeX) && !SV.done) {
         SV.hold = true; H.hide();
       } else if (step === 'garnish') {
-        if (kb) { const G = GARN.find((x) => x.state === 'shelf'); if (G) launchGarnish(G); return; }
-        const o = pick(p, GARN.map((G) => G.proxy)); if (o) launchGarnish(GARN[o.userData.gi]);
+        if (kb) { const G = GARN.find((x) => x.state === 'shelf' && x.h < 0.05); if (G) launchGarnish(G); return; }
+        if (gCount >= MAXG) return;
+        const o = pick(p, GARN.map((G) => G.proxy));
+        if (o) { const G = GARN[o.userData.gi]; if (G.state !== 'shelf') return; G.state = 'drag'; drag = { G, x0: p.x, y0: p.y, t0: p.t, moved: false }; dragTo(p, G); H.hide(); clink(rand(1900, 2300), 0.03); }
       }
     },
     move(p, isDown) {
+      if (isDown && drag) { if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 9) drag.moved = true; dragTo(p, drag.G); drag.over = drag.moved && overGlass(p); return; }
       if (!isDown || step !== 'shake' || !SH.dragging) return;
       const span = L.wide ? 2.6 : 1.6;
       SH.xT = clamp(SH.base + ((p.x - SH.x0) / p.w) * span * 1.6, -span / 2, span / 2);
     },
-    up() { holding = false; SH.dragging = false; SV.hold = false; if (step === 'shake') SH.xT = 0; },
+    up(p) {
+      if (drag) {
+        const { G, moved, t0 } = drag; drag = null;
+        // a tap, or a drop over the glass, puts it on; anywhere else it goes back to its place
+        if ((!moved && p.t - t0 < 500) || overGlass(p)) launchGarnish(G); else { G.state = 'shelf'; whoosh(); }
+      }
+      holding = false; SH.dragging = false; SV.hold = false; if (step === 'shake') SH.xT = 0; },
   });
 
   const reset = () => {
@@ -621,42 +675,41 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(T, { y: 5, vy: 0, state: 'off', t: 0 }); tin.visible = false;
     Object.assign(SV, { k: 0, hold: false, L0: 0, moved: 0, done: false });
     Object.assign(C, { x: 6, sq: 0, sqV: 0, hop: 0, hopV: 0, spin: 0 }); coupeRig.visible = false; coupeRig.rotation.y = 0; coaster.scale.setScalar(0.001);
-    GARN.forEach((G) => { world.attach(G.obj); G.state = 'shelf'; G.fade = 1; G.obj.visible = true; });
+    GARN.forEach((G) => { world.attach(G.obj); G.state = 'shelf'; G.fade = 1; G.obj.visible = false; G.sh.visible = false; G.h = 1.4; G.vh = 0; G.out = 0; G.lift = 0; });
+    drag = null; hot = 0;
     mixRig.rotation.set(0, 0, 0);
     endK = 0; doneFired = false;
-    setHint(copy.pour);
+    setHint('pour');
   };
 
   // scratch
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), mixTop = new THREE.Vector3(), lipW = new THREE.Vector3(), camT = new THREE.Vector3();
   const camDir = new THREE.Vector3(0, 0.3, 0.95).normalize();
-  const shelfX = (i, n) => (i - (n - 1) / 2) * L.sp;
+  let camEl = 0.3;
   const qTmp = new THREE.Quaternion(), eTmp = new THREE.Euler();
 
   const L_ = loop((dt) => {
     t += dt; stepT += dt;
     spMat.uniforms.uT.value = t;
 
-    // ---- shelf content: bottles until garnish time, then the extras
-    const bottleDrop = damp(bottles[0].drop ?? 0, step === 'pour' ? 0 : 1, 3, dt); bottles[0].drop = bottleDrop;
-    const garnRise = damp(GARN[0].rise ?? 0, step === 'garnish' ? 1 : 0, 3, dt); GARN[0].rise = garnRise;
+    // ---- bottles stand on the bar, flanking the shaker; after pouring they slide off to the sides
+    const bOut = damp(bottles[0].out ?? 0, step === 'pour' ? 0 : 1, 2.6, dt); bottles[0].out = bOut;
     bottles.forEach((b, i) => {
       if (i !== active) b.k = damp(b.k, 0, 6, dt);
-      const hx = shelfX(i, bottles.length), hy = L.shelfY - bottleDrop * 2.6 + Math.sin(t * 1.3 + i) * 0.006 * wob, hz = L.shelfZ;
+      const [bx, bz] = L.BH[i], hx = bx + Math.sign(bx) * ss(0, 1, bOut) * 4.5, hy = 0, hz = bz;
       const e = ss(0, 1, b.k), sc = lerp(L.sc, L.wide ? 0.85 : 0.7, e), a = 2.2 * ss(0.15, 0.9, b.k);
       // pour pose: spout over the glass, body up and to the right
       mix.g.getWorldPosition(mixTop); world.worldToLocal(mixTop);
       const sx = mixTop.x + 0.14, sy = 1.55 + 0.42, sz = 0.05;
       const px = sx + Math.sin(2.2) * b.tipY * sc, py = sy - Math.cos(2.2) * b.tipY * sc;
       b.g.position.set(lerp(hx, px, e), lerp(hy, py, e) + Math.sin(Math.PI * e) * 0.5, lerp(hz, sz, e) + Math.sin(Math.PI * e) * 0.3);
-      b.g.rotation.set(0, 0, a); b.g.scale.setScalar(sc * (1 - bottleDrop * 0.85));
-      b.g.visible = bottleDrop < 0.98;
-      b.proxy.position.set(hx, hy + 0.75 * L.sc, hz); b.proxy.scale.set(L.sp * 0.95, 1.6 * L.sc, L.sp * 0.95);
+      b.g.rotation.set(0, 0, a); b.g.scale.setScalar(sc);
+      b.g.visible = bOut < 0.98;
+      b.sh.position.set(hx, 0.004, hz); b.sh.scale.set(b.rMax * 2.7 * L.sc, b.rMax * 2.7 * L.sc, 1);
+      b.sh.material.opacity = b.sh.userData.op * (1 - ss(0, 0.35, b.k)); b.sh.visible = b.g.visible;
+      b.proxy.position.set(hx, 0.75 * L.sc, hz); b.proxy.scale.set(L.wide ? 0.75 : 0.42, 1.7 * L.sc, 0.6);
     });
 
-    shelf.position.y = damp(shelf.position.y, (step === 'name' || step === 'done') ? L.shelfY - 4 : L.shelfY, 3, dt);
-    shelf.visible = shelf.position.y > -0.3;
-    edge.visible = step !== 'done';
     // ---- pour
     stream.visible = false;
     if (step === 'pour') {
@@ -685,14 +738,14 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           }
         } else { b.k = damp(b.k, 0, 6, dt); if (b.k < 0.05) active = -1; }
       }
-      if (mix.col.level >= 0.25) { if (chip.classList.contains('off') && !full && stepT > 0) { showChip(copy.shakeBtn, toShake); showChip2(copy.skipBtn, pourAsIs); } }
-      if (full) { fullT += dt; if (fullT > 0.05 && fullT - dt <= 0.05) { setHint(copy.full); showChip(copy.shakeBtn, toShake); showChip2(copy.skipBtn, pourAsIs); } }
+      if (mix.col.level >= 0.25) { if (chip.classList.contains('off') && !full && stepT > 0) { showChip('shakeBtn', toShake); showChip2('skipBtn', pourAsIs); } }
+      if (full) { fullT += dt; if (fullT > 0.05 && fullT - dt <= 0.05) { setHint('full'); showChip('shakeBtn', toShake); showChip2('skipBtn', pourAsIs); } }
     }
 
     // ---- shake
     if (T.state === 'drop') {
       T.vy -= dt * 26; T.y += T.vy * dt;
-      if (T.y <= TIN_Y) { T.y = TIN_Y; T.state = 'on'; clunk(); mix.kick(0, -0.4); setHint(copy.shake); meter.classList.add('on'); }
+      if (T.y <= TIN_Y) { T.y = TIN_Y; T.state = 'on'; clunk(); mix.kick(0, -0.4); setHint('shake'); meter.classList.add('on'); }
     } else if (T.state === 'pop') {
       T.vy -= dt * 14; T.y += T.vy * dt; T.t += dt; tin.rotation.z += dt * 3;
       if (T.t > 1.2) { T.state = 'off'; tin.visible = false; }
@@ -760,6 +813,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       mixRig.rotation.z = step === 'shake' ? clamp(-SH.v * 0.035, -0.35, 0.35) * wob : damp(mixRig.rotation.z, 0, 6, dt);
     }
     mixRig.visible = SV.x > -6.5;
+    mixShadow.position.set(mixRig.position.x, 0.004, mixRig.position.z); mixShadow.visible = mixRig.visible;
+    mixShadow.material.opacity = mixShadow.userData.op * (1 - ss(0, 0.6, mixRig.position.y));
 
     // ---- coupe
     const cx = step === 'serve' ? L.coupeX : 0;
@@ -775,17 +830,43 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     flash.material.opacity = damp(flash.material.opacity, 0, 2.6, dt); flash.scale.setScalar(damp(flash.scale.x, 2.0, 3, dt));
 
     // ---- garnish
+    hot = damp(hot, drag?.over ? 1 : 0, 10, dt);
+    rimMat.emissiveIntensity = 0.15 + hot * 1.4;
+    const gOn = step === 'garnish' || step === 'name' || step === 'done', gOut = step === 'garnish' ? 0 : 1;
     GARN.forEach((G, i) => {
-      if (G.state === 'shelf') {
-        const hx = shelfX(i, GARN.length), hy = L.shelfY - (1 - garnRise) * 2.6;
-        G.obj.position.set(hx + G.shelf[0] * L.sc, hy + G.shelf[1] * L.sc + Math.sin(t * 1.4 + i) * 0.01 * wob, L.shelfZ);
-        G.obj.rotation.set(G.sr[0], G.sr[1] + Math.sin(t * 0.8 + i) * 0.25 * wob, G.sr[2]); G.obj.scale.setScalar(L.sc * (0.15 + 0.85 * garnRise));
-        G.obj.visible = garnRise > 0.02;
-        G.proxy.position.set(hx, hy + 0.3 * L.sc, L.shelfZ); G.proxy.scale.setScalar(L.sp * 0.95);
-      } else if (G.state === 'fly') {
+      if (G.state === 'shelf' || G.state === 'drag') {
+        const s = L.gsc * G.ds, live = gOn && (step !== 'garnish' || stepT > G.delay);
+        // drop onto the bar with a small bounce
+        if (live && G.state === 'shelf' && (G.h > 0 || G.vh !== 0)) {
+          G.vh -= 24 * dt; G.h += G.vh * dt;
+          if (G.h <= 0) { G.h = 0; if (G.vh < -1.5 && !reduced) { G.vh = -G.vh * 0.3; if (stepT < 2) clink(rand(2600, 3400), 0.018); } else G.vh = 0; }
+          if (reduced) { G.h = 0; G.vh = 0; }
+        }
+        G.lift = damp(G.lift, G.state === 'drag' ? 1 : 0, 12, dt);
+        G.out = damp(G.out, gOut, 4, dt);
+        homeOf(G, v1); v1.y += G.h;
+        if (G.state === 'drag') v1.copy(G.drag);
+        if (G.state === 'drag' || G.lift > 0.01) G.pos.lerp(v1, 1 - Math.exp(-16 * dt)); else G.pos.copy(v1);
+        G.obj.position.copy(G.pos);
+        G.obj.quaternion.copy(G.qRest);
+        if (G.lift > 0.01) { eTmp.set(0, 0, Math.sin(t * 5 + i) * 0.06 * G.lift * wob); qTmp.setFromEuler(eTmp); G.obj.quaternion.premultiply(qTmp); }
+        const k = 1 - ss(0, 1, G.out);
+        G.obj.scale.setScalar(Math.max(0.001, s * (1 + 0.1 * G.lift) * k));
+        G.obj.visible = live && k > 0.02;
+        // shadow under the footprint, softer and fainter as it lifts
+        const hgt = Math.max(0, G.pos.y - G.off.y * s);
+        G.sh.position.set(G.pos.x - G.off.x * s, 0.004, G.pos.z - G.off.z * s);
+        G.sh.scale.set(G.sh.userData.w * s * (1 + hgt * 0.8), G.sh.userData.d * s * (1 + hgt * 0.8), 1);
+        G.sh.material.opacity = G.sh.userData.op * (1 - ss(0, 1.1, hgt)) * k;
+        G.sh.visible = G.obj.visible;
+        homeOf(G, v2); G.proxy.position.set(v2.x - G.off.x * s, 0.28 * s, v2.z - G.off.z * s); G.proxy.scale.setScalar(L.cell);
+      } else {
+        G.sh.visible = false;
+      }
+      if (G.state === 'fly') {
         G.t += dt; const e = ss(0, 1, G.t / 0.6);
         G.obj.position.lerpVectors(G.from, G.to, e); G.obj.position.y += Math.sin(Math.PI * e) * 0.9;
-        G.obj.quaternion.slerpQuaternions(G.q0, G.q1, e); G.obj.scale.setScalar(lerp(G.s0, 1, e));
+        G.obj.quaternion.slerpQuaternions(G.q0, G.q1, e); G.obj.scale.setScalar(lerp(G.s0, G.s1, e));
         if (G.t >= 0.6) landGarnish(G);
       } else if (G.state === 'pour') { // glitter jar sprinkles, then goes
         G.t += dt;
@@ -794,7 +875,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         coupe.col.glit = clamp(G.t / 0.9);
         if (G.t > 0.9) { G.fade = damp(G.fade, 0, 8, dt); G.obj.scale.setScalar(Math.max(0.001, G.fade)); if (G.fade < 0.02) { G.obj.visible = false; G.state = 'used'; } }
       } else if (G.state === 'on' && G.surf) {
-        G.obj.position.y = coupe.surfLocal() - 0.08;
+        G.obj.position.y = coupe.surfLocal() + G.surf;
       }
     });
 
@@ -810,12 +891,18 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
     // ---- camera
     endK = damp(endK, step === 'done' ? 1 : 0, 2.4, dt);
-    const zoom = { pour: 1, shake: 0.92, serve: 0.95, garnish: 1, name: L.wide ? 0.8 : 0.62, done: L.wide ? 1.25 : 0.72 }[step] ?? 1;
-    const ty = { pour: L.ty, shake: L.ty - 0.1, serve: L.ty - 0.05, garnish: L.ty + 0.05, name: 1.05, done: L.wide ? 0.4 : 0.5 }[step] ?? L.ty;
+    const zoom = { pour: 1, shake: 0.92, serve: 0.95, garnish: L.wide ? 1.04 : 1, name: L.wide ? 0.8 : 0.62, done: L.wide ? 1.25 : 0.72 }[step] ?? 1;
+    const ty = { pour: L.ty, shake: L.ty - 0.1, serve: L.ty - 0.05, garnish: L.wide ? 0.55 : 0.4, name: 1.05, done: L.wide ? 0.4 : 0.5 }[step] ?? L.ty;
+    // garnish: look down on the bar so the line-up reads, and centre between the glass and the toppings
+    const el = step === 'garnish' ? (L.wide ? 0.5 : 0.62) : 0.3, tz = step === 'garnish' ? (L.wide ? 0.75 : 1.55) : 0;
+    camEl = damp(camEl, el, 2.4, dt); camDir.set(0, camEl, 0.95).normalize();
     const dz = damp(camera.userData.z ?? L.dist, L.dist * zoom, 2.4, dt); camera.userData.z = dz;
-    camT.y = damp(camT.y || L.ty, ty, 2.4, dt);
-    camera.position.copy(camDir).multiplyScalar(dz).add(camT.set(0, camT.y, 0));
-    camera.lookAt(0, camT.y, 0);
+    camT.y = damp(camT.y || L.ty, ty, 2.4, dt); camT.z = damp(camT.z, tz, 2.4, dt);
+    camera.position.copy(camDir).multiplyScalar(dz).add(camT);
+    camera.lookAt(camT);
+    BG.update(dt);
+    // looking down at the line-up, the drink's mirror image would sit among the toppings: let the stone go satin
+    const RU = BAR.top.material.uniforms.uRefl; RU.value = damp(RU.value, step === 'garnish' ? 0.18 : 1, 2.4, dt);
 
     // ---- vessels last (they read their world pose)
     mix.update(dt, t, lipY, wob);
@@ -830,12 +917,12 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     at(kind, i) { const o = kind === 'b' ? bottles[i].proxy : GARN[i].proxy; const v = o.getWorldPosition(new THREE.Vector3()).project(camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; },
     input, form, chip,
   };
-  setHint(copy.pour);
+  setHint('pour'); bindCopy(root);
   mix.update(0.016, 0); coupe.update(0.016, 0);
   S.render();
   return {
     start() { L0.start(); },
     stop() { L0.stop(); holding = false; SV.hold = false; SH.dragging = false; },
-    destroy() { L0.stop(); A.stopAll(); timers.forEach(clearTimeout); unbind(); mix.dispose(); coupe.dispose(); S.dispose(); },
+    destroy() { L0.stop(); A.stopAll(); timers.forEach(clearTimeout); unbind(); mix.dispose(); coupe.dispose(); BAR.dispose(); S.dispose(); disposeBlob(); },
   };
 }
