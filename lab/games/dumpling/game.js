@@ -33,7 +33,7 @@ const C = (p) => `dumpling:${p}`;
 
 const P = PAL.sajja;
 const NR = 48, NS = 192;               // wrapper rings x segments (+1 seam column for clean UVs)
-const MAXP = 14, MINP = 3, MAXN = 3;   // pleats, pleats before sealing, dumplings
+const MAXP = 20, MINP = 3, MAXN = 3;   // pleats, pleats before sealing, dumplings
 const R_START = 0.42, R_FULL = 1.15;
 const FILL_MAX = 1.45;
 const BAND = [0.5, 0.92];              // the "just right" scoop
@@ -104,7 +104,7 @@ function studioEnv(S) {
   pmrem.dispose();
 }
 
-const crownOf = (n) => clamp((n - 4) / 9);   // 0 fat pouch .. 1 tight crown
+const crownOf = (n) => clamp((n - 5) / 12);   // 0 fat pouch .. 1 tight crown
 const tacoOf = (n) => (n <= 3 ? 1 : n === 4 ? 0.85 : 0); // sealed with this few: a folded half-moon (only ever the final shape)
 const mulberry = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -188,12 +188,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const derive = () => {
     const n = W.pleats.length;
     let cx = 0, cz = 0; W.pleats.forEach((p) => { cx += Math.cos(p.phi); cz += Math.sin(p.phi); });
-    const grow = W.sealed ? 1 : ss(3, 7, n);
+    const grow = W.sealed ? 1 : ss(3, 9, n);
     const cl = n >= 2 ? clamp((Math.hypot(cx, cz) / n - 0.22) / 0.55) * grow : 0;
     const taco = W.tk, flaps = [];
     if (n >= 2) {
       const sorted = W.pleats.map((p) => ((p.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
-      sorted.forEach((a, i) => { let g = sorted[(i + 1) % n] - a; if (g <= 0) g += TAU; const amt = clamp((g - 1.15) / 1.5) * (1 - taco) * grow; if (amt > 0.02) flaps.push({ phi: a + g / 2, amt, w: g * 0.2 }); });
+      // only the wrap-around gap adds a full turn (two pleats on the same spot are a zero gap, not a 360° one)
+      sorted.forEach((a, i) => { let g = sorted[(i + 1) % n] - a; if (i === n - 1) g += TAU; const amt = 0.6 * clamp((g - 1.15) / 1.5) * (1 - taco) * grow; if (amt > 0.02) flaps.push({ phi: a + g / 2, amt, w: Math.min(g * 0.16, 0.42) }); });
     }
     return { n, crown: crownOf(n), taco, cl, clA: Math.atan2(cz, cx), flaps };
   };
@@ -202,7 +203,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   // Fast pinches crumple, overlap and lean; gaps leave flaps; bunched pleats pull it over; the roll, the scoop and the
   // seal each leave their mark (lopsided wall, sag and wrinkles, lumps and a split seam, gaping/squashed/twisted knot).
   let sig = '', maxY = 0;
-  const OOZ = new THREE.Vector3(), SH = { lx: 0, lz: 0 }, RIM = { r: 1, y: 0 };
+  const OOZ = new THREE.Vector3(), SH = { lx: 0, lz: 0, open: 0 }, RIM = { r: 1, y: 0 };
   const shape = () => {
     const f = W.f;
     const key = [W.R, W.c, W.twist, W.dome, W.bulge, W.ovalX, W.lopX, W.lopZ, W.uneven, W.sag, W.split, W.kg, W.ks, W.kn, W.tk, W.sealed, f.seed, ...W.pleats.map((p) => p.k)].map((x) => x.toFixed(4)).join();
@@ -218,7 +219,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const lopA = Math.min(0.6, Math.hypot(W.lopX, W.lopZ)), lopD = Math.atan2(W.lopZ, W.lopX);
     // lean: bunched pleats pull it over that way, plus this one's own tilt; a lean scoop droops its top
     const lx = (D.cl * 0.34 * Math.cos(D.clA) + f.tilt * Math.cos(f.tiltA)) * ec, lz = (D.cl * 0.34 * Math.sin(D.clA) + f.tilt * Math.sin(f.tiltA)) * ec;
-    SH.lx = lx; SH.lz = lz;
+    SH.lx = lx; SH.lz = lz; SH.open = D.flaps.reduce((m, q) => Math.max(m, q.amt), 0);
     const qx = Math.cos(f.droop) * sag * 0.4 * W.R * (1 - 0.6 * taco), qz = Math.sin(f.droop) * sag * 0.4 * W.R * (1 - 0.6 * taco);
     const twX = D.cl * 0.4 * f.twistDir * ec;
     const cT = Math.cos(f.taco), sT = Math.sin(f.taco);
@@ -247,7 +248,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         const lump = bul ? (0.55 * Math.cos(2 * phi + f.lump2) + 0.45 * Math.cos(3 * phi + f.lump3)) * Math.sin(Math.PI * t) : 0;
         // each pinch gathers the rim locally where you tapped; the pouch as a whole closes as pleats add up
         let gl = 0; if (!W.sealed) for (const p of pl) { const d = wrapA(phi - p.phi); gl += p.k0 * Math.exp(-d * d * 2.4); }
-        const cL = Math.min(1, W.c + Math.min(gl, 1.4) * 0.17 * (1 - W.c));
+        const cL = Math.min(1, W.c + Math.min(gl, 1.4) * 0.12 * (1 - W.c));
         const ec = cL * cL * (3 - 2 * cL), thL = lerp(1e-4, 2.72, ec), rhoL = W.R / thL, pin0 = pin1 * ec;
         const ph = phi + twistT;
         const Rl = W.R * (1 + ridge * 0.02 * rimW) * (1 - 0.16 * lp);
@@ -581,7 +582,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(F, { state: 'spoon', amt: 0, y: 1.6, x: 0, z: 0 }); fill.visible = true; fill.material = fillMat;
     Object.assign(SP, { y: 4.5, tilt: 0, tiltV: 0 }); spoon.visible = true; meter.classList.remove('off'); whoosh();
   };
-  const toPleat = () => { W.cT = 0.46; go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
+  const toPleat = () => { W.cT = 0.54; go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
   const toPour = () => {
     go('pour'); setStep(3); setHint('pick'); countEl.classList.add('off');
     cur = null; PO.held = null; PO.drag = false;
@@ -606,7 +607,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   };
   const stats = () => {
     const sorted = W.pleats.map((p) => ((p.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
-    const gaps = sorted.map((a, i) => { let g = sorted[(i + 1) % sorted.length] - a; if (g <= 0) g += TAU; return g; });
+    const gaps = sorted.map((a, i) => { let g = sorted[(i + 1) % sorted.length] - a; if (i === sorted.length - 1) g += TAU; return g; });
     const mean = TAU / Math.max(1, gaps.length);
     const dev = Math.sqrt(gaps.reduce((acc, g) => acc + (g - mean) ** 2, 0) / Math.max(1, gaps.length)) / mean;
     const sloppy = W.pleats.filter((p) => p.sl > 0.4).length / Math.max(1, W.pleats.length);
@@ -641,7 +642,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     phi += sl * rand(-0.05, 0.05);   // a few degrees of slop, no more: it lands where you tapped
     W.pleats.push({ phi, sl, a: rand(0.9, 1.1) * (1 + sl * rand(-0.5, 0.9)), w: 1 + rand(-0.12, 0.12) + sl * rand(-0.5, 1.3), lean: rand(-0.05, 0.05) + sl * rand(-0.95, 0.95), cr: sl * rand(0.5, 1), ph: rand(0, TAU), k: 0 });
     const n = k + 1;
-    W.cT = 0.46 + 0.44 * (1 - Math.exp(-n / 2.6));
+    W.cT = 0.54 + 0.36 * Math.pow(clamp(n / 14), 0.85);   // slow: about 14 pinches to close it
     W.sqV -= 2.2; W.hopV += 1.2;
     const lp = phi - wrapper.rotation.y; W.tvx += Math.cos(-lp) * 1.4; W.tvz += Math.sin(-lp) * 1.4;
     squish(Math.min(k, 12)); buzz(8);
@@ -664,7 +665,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     go('sealing'); sealBtn.classList.add('off'); H.hide();
     // when you seal sets the knot: early gapes open, middling gets squashed, late twists neatly
     const ns = W.pleats.length, tc = tacoOf(ns);
-    W.kg = clamp((6.5 - ns) / 2) * (1 - tc); W.ks = clamp(1 - Math.abs(ns - 7.5) / 2) * (1 - tc); W.kn = clamp((ns - 8) / 2.5);
+    W.kg = clamp((8.5 - ns) / 2.5) * (1 - tc); W.ks = clamp(1 - Math.abs(ns - 10.5) / 3) * (1 - tc); W.kn = clamp((ns - 12) / 3);
     W.sealed = 1; W.tkT = tc;
     W.cT = 1 - 0.22 * W.kg; W.twistT = (0.05 + 0.1 * W.ks + 0.3 * W.kn + rand(0, 0.06)) * W.f.twistDir; twistSnd(); squish(6); W.sqV -= 3.5; W.hopV += 2;
     if (F.amt > 1.05) later(() => { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); drip(new THREE.Vector3(0, wrapH + 0.1, 0), new THREE.Vector3(Math.cos(a) * 1.2, 1.8, Math.sin(a) * 1.2), rand(0.9, 1.4)); } dripSnd(); splat(0.6); }, 320);
@@ -766,7 +767,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           // keyboard: no finger to follow, so it fills the biggest gap
           const sorted = W.pleats.map((q) => ((q.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
           let best = -Math.PI / 2, bg = -1;
-          if (sorted.length) sorted.forEach((a, i) => { let g = (sorted[(i + 1) % sorted.length] - a); if (g <= 0) g += TAU; if (g > bg) { bg = g; best = a + g / 2; } });
+          if (sorted.length) sorted.forEach((a, i) => { let g = (sorted[(i + 1) % sorted.length] - a); if (i === sorted.length - 1) g += TAU; if (g > bg) { bg = g; best = a + g / 2; } });
           phi = best;
         } else { const pk = rimPick(p); phi = (pk.j / NS) * TAU; }   // exactly where you tapped on the rim
         pinch(phi, gap);
@@ -864,8 +865,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     }
     if (F.state === 'rest') { F.x = damp(F.x, 0, 3 * W.c + 0.5, dt); F.z = damp(F.z, 0, 3 * W.c + 0.5, dt); }
     F.sqV += (-F.sq * 260 - F.sqV * 12) * dt; F.sq += F.sqV * dt;
-    const fs = fillScale() * (1 - (F.amt > 1.05 ? 0.38 : 0.5) * ss(0.25, 0.85, W.c));   // tucked well inside the pouch
-    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.3 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
+    const fs = fillScale() * (1 - (F.amt > 1.05 ? 0.38 : 0.5) * ss(0.25, 0.62, W.c)) * (1 - 0.35 * SH.open);   // smaller still if a side gapes   // tucked well inside the pouch
+    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.22 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
     if (F.state === 'rest') { const ry = wrapper.rotation.y, c = Math.cos(ry), s = Math.sin(ry), h = fill.position.y - W.hop; fill.position.x += (SH.lx * c + SH.lz * s) * h; fill.position.z += (-SH.lx * s + SH.lz * c) * h; }
     { const oz = W.split * ss(0.25, 0.9, W.c); ooze.visible = oz > 0.03; if (ooze.visible) { ooze.position.copy(OOZ).multiplyScalar(0.96); ooze.scale.set(0.24 + 0.2 * oz, (0.24 + 0.2 * oz) * 0.75, 0.24 + 0.2 * oz); } }
     fill.scale.set((1 - F.sq * 0.5) * fs, (1 + F.sq) * fs * (F.state === 'rest' ? 0.85 : 1), (1 - F.sq * 0.5) * fs);
