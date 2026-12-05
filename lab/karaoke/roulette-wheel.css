@@ -90,3 +90,8 @@
   .rw-results{max-height:min(46vh,420px)}
   .kb--wheel .rw-text{gap:16px}
 }
+
+.rw-edit-st{list-style:none;margin:8px 0 0;padding:0;font-size:12px;line-height:1.5;letter-spacing:0;text-transform:none}
+.rw-edit-st .st-ok{color:rgba(246,241,234,.45)}
+.rw-edit-st .st-wait{color:rgba(246,241,234,.3)}
+.rw-edit-st .st-miss{color:#ff4fd8;font-weight:700}

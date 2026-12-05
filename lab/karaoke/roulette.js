@@ -88,12 +88,13 @@ function seedTrack(x) {
   return { id: c?.id || 'seed:' + k, seedKey: k, song: x.song, artist: x.artist, artwork: c?.artwork || '', thumb: c?.thumb || '', previewUrl: c?.previewUrl || '' };
 }
 /** Look up seeds missing from the cache. Resolves true if anything new came in. */
+const seedMiss = new Set(); // seeds iTunes had no preview for (this page load)
 async function lookupSeeds(list) {
   const todo = list.filter((x) => !ls.get(SEEDCACHE, {})[seedKey(x)]); if (!todo.length) return false;
   const got = await Promise.all(todo.map((x) => searchSongs(`${x.song} ${x.artist}`, { limit: 5 })
     .then((r) => r.find((h) => !x.artist || norm(h.artist).includes(norm(x.artist))) || r[0] || null).catch(() => null)));
   const c = ls.get(SEEDCACHE, {}); let any = false;
-  todo.forEach((x, i) => { const h = got[i]; if (h) { c[seedKey(x)] = { id: h.id, artwork: h.artwork, thumb: h.thumb, previewUrl: h.previewUrl }; any = true; } });
+  todo.forEach((x, i) => { const h = got[i]; if (h) { c[seedKey(x)] = { id: h.id, artwork: h.artwork, thumb: h.thumb, previewUrl: h.previewUrl }; seedMiss.delete(seedKey(x)); any = true; } else seedMiss.add(seedKey(x)); });
   ls.set(SEEDCACHE, c); return any;
 }
 /** A different ticket line each time (never the same twice in a row on this device). */
@@ -177,6 +178,7 @@ export default async function mount(el, opts = {}) {
     ${editing ? `<details class="rw-edit" data-el="edit"><summary>Songs · lines</summary>
       <p class="rw-edit-k">Wheel songs. One per line: Title — Artist</p>
       <div class="rw-edit-box" data-copy="karaoke:seeds" data-multiline></div>
+      <ul class="rw-edit-st" data-el="seedSt" aria-live="polite"></ul>
       <p class="rw-edit-k">Ticket lines. One per line, one is picked each time</p>
       <div class="rw-edit-box" data-copy="karaoke:lines" data-multiline></div>
     </details>` : ''}`;
@@ -241,7 +243,18 @@ export default async function mount(el, opts = {}) {
     S.segs.forEach((s) => { if (s.t.seedKey) s.t = seedTrack(s.t); });
     if (S.phase === 'idle' && !S.result) preload();
   }
-  function loadSeeds() { lookupSeeds(parseSeeds(copy.seeds)).then((any) => { if (any && !dead) refreshSeeds(); }); }
+  function seedStatus() {
+    if (!E.seedSt) return;
+    const cache = ls.get(SEEDCACHE, {});
+    E.seedSt.replaceChildren(...parseSeeds(copy.seeds).map((x) => {
+      const k = seedKey(x), li = document.createElement('li');
+      const st = cache[k]?.previewUrl ? 'ok' : seedMiss.has(k) ? 'miss' : 'wait';
+      li.className = 'st-' + st;
+      li.textContent = `${st === 'ok' ? '✓' : st === 'miss' ? '✕' : '…'} ${x.song}${x.artist ? ' — ' + x.artist : ''}${st === 'miss' ? '  ·  no preview found' : !x.artist ? '  ·  add the artist' : ''}`;
+      return li;
+    }));
+  }
+  function loadSeeds() { seedStatus(); lookupSeeds(parseSeeds(copy.seeds)).then((any) => { if (dead) return; seedStatus(); if (any) refreshSeeds(); }); }
   function count() { const n = S.segs.filter((s) => !s.dying && !s.waiting).length; E.count.textContent = T('count', { n }); E.cv.setAttribute('aria-label', T('count', { n })); }
   // geometry: segment starts in wheel degrees
   function arcs() {
@@ -650,6 +663,7 @@ export default async function mount(el, opts = {}) {
   loadSeeds();
   // ?edit: the starting songs were changed -> rebuild the wheel (unless a spin is under way or done; it shows next time)
   L.on(root, 'copychange', async (e) => {
+    if (e.detail?.path === 'seeds') { seedStatus(); lookupSeeds(parseSeeds(copy.seeds)).then(() => !dead && seedStatus()); }
     if (e.detail?.path !== 'seeds' || S.result || !['intro', 'search', 'idle'].includes(S.phase)) return;
     await buildWheel(); if (S.phase === 'idle') { const ar = arcs(), i = S.segs.findIndex((x) => x.mine); if (i >= 0) S.th = -(ar[i].a + ar[i].span / 2); preload(); }
     S.glow = 1; draw(); loadSeeds();
