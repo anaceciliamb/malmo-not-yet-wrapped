@@ -413,7 +413,7 @@ function makeLibrary() {
       const tg = [new THREE.SphereGeometry(.05, 14, 10), new THREE.ConeGeometry(.075, .26, 18, 1, true)];
       const tassel = new THREE.Group(); tassel.position.set(-.1, -.42, .12);
       const skirt = new THREE.Mesh(tg[1], skirtM); skirt.position.y = -.16; tassel.add(new THREE.Mesh(tg[0], cordM), skirt); node.add(tassel);
-      return { node, mats: [brass, brass2, cordM, skirtM], dispose: () => tg.forEach((g) => g.dispose()) };
+      return { node, mats: [brass, brass2, cordM, skirtM], bell, rim, tassel, dispose: () => tg.forEach((g) => g.dispose()) };
     },
     lantern() {
       const [base, hot] = LCOLS[lanternN++ % LCOLS.length];
@@ -837,7 +837,10 @@ export default async function mountBg(container, opts = {}) {
         [0, .12, .24].forEach((d) => fx?.ring(o.sx, o.sy, { r0: o.sr * .5, r1: o.sr * 1.9, dur: .7, delay: d, color: cols[d ? 2 : 0].getStyle(), width: 1.5 })); break;
       case 'bauble': o.j.rz.v += side * 5; o.spinV += 6; o.j.hop.v += 1; sfx?.jingle(); break;
       case 'coupe': o.j.rz.v += side * 4; o.j.sq.v -= 3; sfx?.clink(); break;
-      case 'bugle': o.j.rz.v += side * 3; o.j.hop.v += 1.2; sfx?.toot(); break;
+      case 'bugle': { // the boss's attempt: the recording, and a wheezy wobble + bell shake driven by its loudness
+        const b = sfx?.bugle ? sfx.bugle() : { dur: 3.85, level: () => .5 };
+        o.wheeze = { t: 0, dur: b.dur, level: b.level, lv: 0 }; o.j.hop.v += .8; o.j.rz.v += side * 1.2; busy(b.dur * 1000 + 600); break;
+      }
       default: o.j.sq.v -= 4;
     }
   };
@@ -1106,6 +1109,18 @@ export default async function mountBg(container, opts = {}) {
     o.outer.visible = ap > .002 && pk > .002;
     if (o.b.cork) stepCork(o, dt);
     if (o.b.btn) { o.flash *= Math.exp(-dt * 3); o.b.btn.emissiveIntensity = .6 + o.flash * 5; }
+    if (o.wheeze) { // bugle: breathes with the recording; the bell shakes on the loud bits, the tassel flaps
+      const w = o.wheeze; w.t += dt;
+      const env = ss(0, .08, w.t) * (1 - ss(w.dur - .25, w.dur, w.t)), k = reduced ? .35 : 1;
+      w.lv += (clamp(w.level(), 0, 1) * env - w.lv) * (1 - Math.exp(-dt * 18));
+      const lv = w.lv * k, t2 = w.t;
+      o.outer.scale.x *= 1 + lv * .07 * (.6 + .4 * Math.sin(t2 * 9.7)); o.outer.scale.y *= 1 - lv * .045;
+      o.outer.rotation.z += lv * (.05 * Math.sin(t2 * 17.3) + .03 * Math.sin(t2 * 41)) + env * .04 * Math.sin(t2 * 2.3);
+      o.outer.position.y += lv * o.size * .05 * Math.sin(t2 * 6.1);
+      if (o.b.bell) { const sh = 1 + lv * .16 + lv * .05 * Math.sin(t2 * 53); o.b.bell.scale.set(sh, 1 + lv * .1, sh); o.b.bell.rotation.x = lv * .12 * Math.sin(t2 * 37); o.b.rim.scale.setScalar(sh); }
+      if (o.b.tassel) o.b.tassel.rotation.z = lv * .6 * Math.sin(t2 * 11) + env * .15 * Math.sin(t2 * 3);
+      if (w.t > w.dur) { o.wheeze = null; if (o.b.bell) { o.b.bell.scale.set(1, 1, 1); o.b.bell.rotation.x = 0; o.b.rim.scale.setScalar(1); } if (o.b.tassel) o.b.tassel.rotation.z = 0; }
+    }
     // screen circle for picking
     tmp3.copy(o.outer.position).project(camera);
     o.sx = (tmp3.x + 1) / 2 * W; o.sy = (1 - tmp3.y) / 2 * H; o.sr = s * ap * pk / Math.max(.5, (camera.position.z - o.outer.position.z) * TAN) * H / 2;

@@ -31,11 +31,46 @@ const burstNoise = (dur, { type = 'bandpass', f = 1600, q = 1, gain = .4, when =
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   n.connect(fl).connect(g).connect(out); n.start(t);
 };
+// the boss's bugle: a real recording, decoded once, played through the same output (so the sound toggle mutes it)
+const BUGLE_URL = new URL('../../../assets/sfx/bugle.m4a', import.meta.url).href;
+let bugleBuf = null, bugleP = null, analyser = null, abuf = null;
+const loadBugle = () => {
+  if (bugleP || !ac) return bugleP;
+  bugleP = fetch(BUGLE_URL).then((r) => r.arrayBuffer()).then((b) => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
+    .then((buf) => { bugleBuf = buf; return buf; }).catch(() => { bugleP = null; return null; });
+  return bugleP;
+};
 const bell = (f, when = 0, gain = .05) => { [1, 2.76, 5.4].forEach((m, i) => tone(f * m, { dur: .9 / (i + 1), gain: gain / (i + 1), when, type: 'sine', attack: .002 })); };
 
 export const sfx = {
   get on() { return on; },
-  unlock() { const a = ensure(); if (a && a.state !== 'running') a.resume(); },
+  unlock() { const a = ensure(); if (a && a.state !== 'running') a.resume(); loadBugle(); },
+  // plays the recording at a slightly random rate. Returns { dur (s), level() 0..1 live loudness } for the animation.
+  // Sound off (or not decoded yet): still returns a duration and a synthetic level so the wheeze plays silently.
+  bugle() {
+    const rate = .92 + Math.random() * .14, dur = (bugleBuf ? bugleBuf.duration : 3.85) / rate, t0 = performance.now();
+    const fake = () => { const t = (performance.now() - t0) / 1000; return t > dur ? 0 : Math.max(0, .55 + .3 * Math.sin(t * 7.3) * Math.sin(t * 2.1 + 1) + .15 * Math.sin(t * 23)); };
+    if (!ensure()) return { dur, level: fake };
+    const play = (buf) => {
+      if (!buf || !ok()) return null;
+      const src = ac.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+      if (!analyser) { analyser = ac.createAnalyser(); analyser.fftSize = 512; abuf = new Float32Array(analyser.fftSize); }
+      const g = ac.createGain(); g.gain.value = .9;
+      src.connect(g); g.connect(out); g.connect(analyser); src.start();
+      src.onended = () => { g.disconnect(); };
+      return true;
+    };
+    let live = false;
+    if (bugleBuf) live = !!play(bugleBuf); else loadBugle()?.then((b) => { live = !!play(b); });
+    return {
+      dur,
+      level: () => {
+        if (!live || !analyser) return fake();
+        analyser.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
+        return Math.min(1, Math.sqrt(s / abuf.length) * 4.5);
+      },
+    };
+  },
   set(v) {
     on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
     const a = ensure(); if (!a) return; a.resume();
