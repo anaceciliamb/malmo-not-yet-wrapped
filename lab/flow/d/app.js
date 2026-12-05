@@ -112,14 +112,25 @@ const paintFoot = (animate = false) => {
   if (editing) return askName();
   if (S.saved) {
     foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}<br>${esc(S.line[1])}</p>
+      ${ticketHTML(cls)}
       <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
   } else {
     foot.innerHTML = `<div class="final">${T('pass.done', 'p', `mine ${cls}`)}<button type="button" class="pill ${cls}" data-act="save">${T('pass.save')}<span class="arr" aria-hidden="true">→</span></button></div>`;
   }
   bindCopy(foot);
 };
+// the karaoke ticket, printed into the finished pass as its lower panel (tap = the song)
+const ticketHTML = (cls) => {
+  const k = S.results.karaoke; if (!k) return '';
+  return `<div class="tk ${cls}" role="button" tabindex="0" data-act="play" aria-label="${esc(`${k.song}, ${k.artist}`)}">
+    <p class="tk-k">${T('ticket.head')}${T('ticket.date')}</p>
+    <p class="tk-s">${esc(k.song)}</p><p class="tk-a">${esc(k.artist)}</p>
+    <div class="tk-f">${k.line ? `<p class="tk-l">${esc(k.line)}</p>` : T('ticket.line', 'p', 'tk-l')}<span class="tk-p" aria-hidden="true"><i></i><i></i><i></i></span></div></div>`;
+};
+foot.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.tk')) { e.preventDefault(); playSnippet(); } });
 foot.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'play') { playSnippet(); return; }
   if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
 });
 const askName = () => {
@@ -135,9 +146,22 @@ const askName = () => {
     // the two-line personal line is assigned silently; it only appears on the finished pass
     if (!S.line) S.line = pickLine();
     S.name = v; S.saved = true; editing = false; save(); inp.blur();
-    storeEntry(); sfx.land(1); paintFoot(true);
+    storeEntry(); handOff();
   });
   setTimeout(() => inp.focus({ preventScroll: true }), 60);
+};
+// straight to the wall: the pass lifts away (results drop out of the scene) and the wall opens with this pass first
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // back from the wall: no faded page
+const handOff = () => {
+  const url = `${WALL_URL}?new=${encodeURIComponent(S.id)}`;
+  sfx.land(1);
+  if (reduced) { location.href = url; return; }
+  try { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = WALL_URL; document.head.appendChild(l); } catch (e) { /* ignore */ }
+  bg?.resultsVisible(false); bg?.burst();
+  pass.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(2%) scale(.97)', opacity: 1, offset: .25 },
+    { transform: 'translateY(-70vh) scale(.82) rotate(-3deg)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
+  document.body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 420, fill: 'forwards' });
+  setTimeout(() => { location.href = url; }, 640);
 };
 const storeEntry = () => {
   if (!S.id) { S.id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; save(); }
@@ -215,7 +239,11 @@ let audio = null, audioT = 0;
 const playSnippet = () => {
   const p = S.results.karaoke?.preview; if (!p || !sfx.on) return false;
   clearTimeout(audioT);
-  if (!audio || audio.dataset.src !== p) { audio?.pause(); audio = new Audio(p); audio.dataset.src = p; audio.volume = .55; }
+  if (!audio || audio.dataset.src !== p) {
+    audio?.pause(); audio = new Audio(p); audio.dataset.src = p; audio.volume = .55;
+    const on = (v) => () => $('.tk', foot)?.classList.toggle('is-playing', v);
+    audio.addEventListener('play', on(true)); audio.addEventListener('pause', on(false)); audio.addEventListener('ended', on(false));
+  }
   if (!audio.paused) { audio.pause(); return true; }
   audio.currentTime = 6; audio.play().catch(() => {});
   audioT = setTimeout(() => audio?.pause(), 7000);
@@ -251,8 +279,7 @@ await fontsReady();
 const L0 = LOOK[S.exploded ? 'mix' : (S.open || S.look || 'drink')];
 bg = await mountBg($('#bg'), {
   gradient: L0.gradient, objects: L0.objects, density: .62, reduced, focus: pass, overlay: $('#over'), sfx, drinkStyle,
-  onPoke: dropHint, ticketLabels: { ...copy.ticket },
-  onResult: (kind) => (kind === 'karaoke' || kind === 'ticket' ? playSnippet() : false),
+  onPoke: dropHint, onResult: (kind) => (kind === 'karaoke' ? playSnippet() : false),
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
 STEPS.forEach((k) => S.results[k] && bg.setResult(k, S.results[k], { arrive: false }));

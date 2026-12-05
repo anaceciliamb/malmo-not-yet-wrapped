@@ -8,9 +8,8 @@
 // buildResult(kind, payload, opts) -> THREE.Group
 //   Normalised: the larger of width/height is 1, origin at the bounding-box centre.
 //   userData: { kind, dispose(), tick(t, dt), poke(strength), box:{w,h,d}, items? (dumplings: one Object3D per dumpling) }
-//   kinds: 'drink' | 'dumplings' | 'karaoke' (chrome mic) | 'ticket' (karaoke slip: song, artist and one dry line;
-//          takes the karaoke payload { song, artist, line }; line falls back to labels.line)
-//   opts: { drinkStyle: 'martini'|'etched', labels: {head,date,line} (ticket copy) }
+//   kinds: 'drink' | 'dumplings' | 'karaoke' (chrome mic). The karaoke ticket is typography in the pass, not 3D.
+//   opts: { drinkStyle: 'martini'|'etched' }
 // renderStill(kind, payload, { size = 512, drinkStyle = 'martini', angle = 0, palette }) -> Promise<HTMLCanvasElement>
 //   Transparent background, lit like the bg engine, object centred and filling the frame. `angle` = yaw in radians.
 //   `palette` (optional, 4 hex) tints the studio reflections and rim lights; defaults to the engine's 'ice' gradient.
@@ -42,8 +41,6 @@ export const chromeMat = (col = '#ffffff', o = {}) => new THREE.MeshPhysicalMate
 // ===================================================================== fonts
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap';
 const DISPLAY = '"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif';
-const SERIF = '"Instrument Serif", Georgia, serif';
-const MONO = '"Space Mono", ui-monospace, Menlo, monospace';
 let fontsP = null;
 export function fontsReady() {
   if (fontsP) return fontsP;
@@ -450,55 +447,7 @@ function buildMic(r) {
   });
 }
 
-// karaoke ticket: a clean typographic slip (no thermal paper, no torn edge). Printed both sides, gently bowed.
-export const TICKET_LABELS = { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' };
-function ticketTexture(r, L, accent) {
-  const W = 900, H = 1300, M = 70, ink = '#15121b', mute = 'rgba(21,18,27,.55)';
-  const ls = (g, v) => { if ('letterSpacing' in g) g.letterSpacing = v; };
-  const wrapText = (g, text, maxW) => {
-    const words = String(text || '').split(/\s+/).filter(Boolean), out = []; let line = '';
-    for (const w of words) { const t = line ? `${line} ${w}` : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
-    if (line) out.push(line); return out;
-  };
-  return canvasTex(W, H, (g) => {
-    g.fillStyle = '#f5f1ea'; g.beginPath(); g.roundRect(0, 0, W, H, 34); g.fill();
-    const rr = rng(hash(r.song)); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(80,60,40,${.015 + rr() * .03})`; g.fillRect(rr() * W, rr() * H, 2, 2); }
-    g.textBaseline = 'alphabetic'; g.fillStyle = ink;
-    g.font = `700 30px ${MONO}`; ls(g, '4px');
-    g.textAlign = 'left'; g.fillText(String(L.head).toUpperCase(), M, M + 26);
-    g.textAlign = 'right'; g.fillText(L.date, W - M, M + 26);
-    g.textAlign = 'left'; g.fillRect(M, M + 58, W - M * 2, 3); ls(g, '0px');
-    // the song, big serif italic; shrinks to fit up to 4 lines
-    const maxW = W - M * 2; let fs = 168, lines;
-    for (fs = 220; fs > 70; fs -= 8) { g.font = `italic ${fs}px ${SERIF}`; lines = wrapText(g, r.song, maxW); if (lines.length * fs * .92 <= 760 && lines.every((l) => g.measureText(l).width <= maxW)) break; }
-    let y = M + 110 + fs * .82;
-    lines.slice(0, 5).forEach((l) => { g.fillText(l, M, y, maxW); y += fs * .92; });
-    g.fillStyle = mute; g.font = `700 36px ${MONO}`; ls(g, '3px');
-    g.fillText(String(r.artist || '').toUpperCase().slice(0, 30), M, y + 30 - fs * .3 + 20, maxW); ls(g, '0px');
-    // one dry line at the foot, after a rule; accent dot
-    const text = r.line || L.line, fy = H - M - 150;
-    g.fillStyle = ink; g.fillRect(M, fy, W - M * 2, 3);
-    g.font = `600 52px ${DISPLAY}`; ls(g, '-1px');
-    const dl = wrapText(g, text, maxW - 70).slice(0, 2);
-    dl.forEach((l, i) => g.fillText(l, M, fy + 76 + i * 58));
-    g.fillStyle = accent; g.beginPath(); g.arc(W - M - 20, fy + 60, 20, 0, Math.PI * 2); g.fill();
-  });
-}
-function buildTicket(r, opts) {
-  const L = { ...TICKET_LABELS, ...(opts.labels || {}) };
-  const accent = MIC_ACCENTS[hash(`${r.song}|${r.artist}`) % MIC_ACCENTS.length];
-  const tex = ticketTexture(r, L, accent);
-  const w = 9, h = 13, geo = new THREE.PlaneGeometry(w, h, 24, 2), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (w / 2); p.setZ(i, -(x * x) * .45); }
-  geo.computeVertexNormals();
-  const front = new THREE.MeshStandardMaterial({ map: tex, roughness: .62, metalness: 0, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, envMapIntensity: .7, side: THREE.FrontSide });
-  const back = new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: .7, emissive: '#ffffff', emissiveIntensity: .25, side: THREE.BackSide });
-  const root = new THREE.Group(); root.add(new THREE.Mesh(geo, front), new THREE.Mesh(geo, back));
-  return wrap('ticket', root, { accent, dispose: disposer([geo, front, back, tex]) });
-}
-
 export function buildResult(kind, payload = {}, opts = {}) {
-  if (kind === 'ticket') return buildTicket(payload, opts);
   if (kind === 'drink') return (opts.drinkStyle || opts.style) === 'etched' ? buildEtched(payload) : buildMartini(payload, opts);
   if (kind === 'dumplings') return buildDumplings(payload);
   if (kind === 'karaoke') return buildMic(payload);
@@ -547,7 +496,7 @@ function stillCtx() {
   still = { renderer, scene, camera, lights: null, lightsKey: '' };
   return still;
 }
-export async function renderStill(kind, payload, { size = 512, drinkStyle = 'martini', angle = 0, palette = DEFAULT_PALETTE, labels } = {}) {
+export async function renderStill(kind, payload, { size = 512, drinkStyle = 'martini', angle = 0, palette = DEFAULT_PALETTE } = {}) {
   await fontsReady();
   const job = queue.then(() => {
     const C = stillCtx(), { renderer, scene, camera } = C;
@@ -555,11 +504,11 @@ export async function renderStill(kind, payload, { size = 512, drinkStyle = 'mar
     if (!envCache.has(key)) envCache.set(key, studioEnv(renderer, palette));
     scene.environment = envCache.get(key).texture;
     if (C.lightsKey !== key) { if (C.lights) { scene.remove(C.lights); C.lights.traverse((l) => l.dispose?.()); } C.lights = studioLights(palette); scene.add(C.lights); C.lightsKey = key; }
-    const obj = buildResult(kind, payload, { drinkStyle, labels });
+    const obj = buildResult(kind, payload, { drinkStyle });
     obj.rotation.y = angle; obj.userData.tick(1.3, 0);
     const holder = new THREE.Group(); holder.add(obj); scene.add(holder);
     // fit: camera slightly above (we look a little into the glass), framing the projected bounds
-    const elev = kind === 'drink' ? .14 : kind === 'ticket' ? 0 : .1, dist = 10, T = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const elev = kind === 'drink' ? .14 : .1, dist = 10, T = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     holder.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(holder, true), ctr = box.getCenter(new THREE.Vector3());
     const up = new THREE.Vector3(0, Math.cos(elev), -Math.sin(elev)), back = new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));

@@ -14,10 +14,9 @@ export const copy = editable('wall', {
   card: {
     kicker: 'Malmö · Christmas party',
     you: 'You',
-    singing: 'Singing',
     play: 'Play {name}’s song, {song} by {artist}',
   },
-  // printed on the karaoke ticket next to each pass (a rendered element; reload to see edits)
+  // the karaoke ticket printed into each pass
   ticket: { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' },
   audio: {
     enable: 'Click for sound',

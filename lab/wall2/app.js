@@ -1,7 +1,10 @@
-// The wall, in pass D's language. One live scene (flow D's bg engine on the MIX look) fixed behind the page;
-// every pass is frosted glass at the pass's type scale, surrounded by the same set of result elements
-// (drink with its name, three big dumplings, the mic, the karaoke ticket) rendered once each by flow D's
-// elements.js renderStill() in the scene's studio light, and composited in the DOM over the live scene.
+// The wall, in pass D's language. One live three.js scene (flow D's bg engine on the MIX look) fixed behind the page.
+// Every pass is frosted glass at the pass's type scale with the karaoke ticket printed in as its lower panel.
+// Around each pass float its drink (with the name) and three big dumplings in its coatings: live objects in the
+// same scene and light as the bg objects, anchored to the pass as it scrolls (bg.anchor), drifting, spinning,
+// leaning with the pointer, tappable, seen frosted through the glass where they pass behind it.
+// Scroll has depth: bg objects lag (0), elements run at their own parallax, the passes tilt and settle in.
+// The brass bugle floats by the heading (the boss's recording, via pass D's sfx).
 // Audio: tap / hover = ~3 s snippet, hold / stay = ~15 s, one at a time, iOS unlock on the first gesture.
 import { copy, fill } from './copy.js';
 import { bindCopy } from '../_edit/copyedit.js';
@@ -9,7 +12,8 @@ import * as store from './store.js';
 import { previewFor, clearSongCache } from './songs.js';
 import * as audio from './audio.js';
 import mountBg from '../flow/d/bg.js';
-import { renderStill, DRINK_STYLES, COATING_IDS } from '../flow/d/elements.js';
+import { sfx } from '../flow/d/sfx.js';
+import { fontsReady, DRINK_STYLES, COATING_IDS } from '../flow/d/elements.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,26 +25,31 @@ const INTENT = 110;    // ms of hover before anything plays (so sweeping across 
 const MIX = { id: 'mix', name: 'Mix', colors: ['#c23dff', '#4a2cff', '#3df2ff', '#ffb43d'], bg: '#07060d', aurora: { mode: 1, scale: 1.6, intensity: .95, spread: .38, speed: 1 } };
 const qs = new URLSearchParams(location.search);
 const drinkOverride = DRINK_STYLES.includes(qs.get('drink')) ? qs.get('drink') : null;
+const fresh = qs.get('new');   // arriving from pass D: this pass comes first, highlighted
 const hashS = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 document.title = copy.meta.title;
 $('#hint').dataset.copy = hoverable.matches ? 'page.hintHover' : 'page.hintTouch';
 $('#reset').title = copy.dev.resetTitle;
-$('#reset').addEventListener('click', () => { store.reset(); clearSongCache(); location.reload(); });
+$('#reset').addEventListener('click', () => { store.reset(); clearSongCache(); location.href = location.pathname; });
+if (reduced.matches) document.documentElement.classList.add('reduced');
 
 const colEls = [...document.querySelectorAll('#cols .col')];
-const cards = []; // { e, slot, pass, els: [{el, kind}], url, urlPending, rendered }
+const cards = []; // { e, slot, pass, url, urlPending }
+let bg = null;
 
-// ------------------------------------------------------------------ the set of elements around every pass
-// x, y: centre in units of the pass box; s: size in pass widths; front: over the glass (else seen through it)
-const SET = [
-  { kind: 'drink', cls: 'drink', x: .9, y: .06, s: .7, front: true },
-  { kind: 'dump', cls: 'dump', i: 0, x: -.02, y: .5, s: .38 },
-  { kind: 'dump', cls: 'dump', i: 1, x: 1.0, y: .7, s: .32, front: true },
-  { kind: 'dump', cls: 'dump', i: 2, x: .47, y: 1.04, s: .27, front: true },
-  { kind: 'mic', cls: 'mic', x: .1, y: 1.17, s: .5, r: -4 },
-  { kind: 'ticket', cls: 'ticket', x: .8, y: 1.12, s: .52, r: 7 },
+// ------------------------------------------------------------------ the set of live objects around every pass
+// x, y: centre in fractions of the pass box; s: diameter in pass widths; z: depth in the scene; par: scroll parallax
+const SET = [   // s is the object's bounding-sphere diameter, so a little larger than what you see
+  { kind: 'drink', x: .9, y: -.02, s: .9, z: 2.6, par: -.07 },
+  { kind: 'dumpling', i: 0, x: -.06, y: .4, s: .46, z: 1.1, par: .12 },
+  { kind: 'dumpling', i: 1, x: 1.04, y: .64, s: .4, z: 2.0, par: .05 },
+  { kind: 'dumpling', i: 2, x: .22, y: 1.02, s: .36, z: 1.6, par: .1 },
 ];
+const coatingsFor = (e) => {
+  const cs = (e.dumplings?.coatings || []).filter((x) => COATING_IDS.includes(x)), h = hashS(e.id);
+  return [0, 1, 2].map((i) => (cs.length ? cs[(i + (cs.length < 3 ? h : 0)) % cs.length] : COATING_IDS[(h + i * 2) % COATING_IDS.length]));
+};
 
 function cardHTML(e) {
   const [l1 = '', l2 = ''] = Array.isArray(e.line) ? e.line : String(e.line || '').split('\n');
@@ -51,23 +60,27 @@ function cardHTML(e) {
       <p class="k"><span data-copy="card.kicker"></span>${e.you ? '<b class="you" data-copy="card.you"></b>' : ''}</p>
       <h2 class="name">${esc(e.name)}</h2>
       <p class="ln">${esc(l1)}<br>${esc(l2)}</p>
-      ${k.song ? `<div class="song"><div class="tx"><span class="lb" data-copy="card.singing"></span><span class="t">${esc(k.song)}</span>
-        <span class="a">${esc(k.artist || '')}</span><span class="a msg"></span></div><span class="play" aria-hidden="true"><i></i><i></i><i></i></span></div>` : ''}
-    </article>
-    ${SET.map((p, n) => `<div class="el ${p.cls}${p.front ? ' front' : ''}" data-n="${n}" aria-hidden="true"
-      style="--x:${p.x};--y:${p.y};--s:${p.s};--r:${p.r || 0}deg;--d:${(5 + (hashS(e.id + n) % 40) / 10).toFixed(1)}s;--dl:-${(hashS(n + e.id) % 50) / 10}s"><b></b><i class="hit"></i></div>`).join('')}`;
+      ${k.song ? `<div class="tk">
+        <p class="tk-k"><span data-copy="ticket.head"></span><span data-copy="ticket.date"></span></p>
+        <p class="tk-s">${esc(k.song)}</p>
+        <p class="tk-a"><span class="a">${esc(k.artist || '')}</span><span class="msg"></span></p>
+        <div class="tk-f">${k.line ? `<p class="tk-l">${esc(k.line)}</p>` : '<p class="tk-l" data-copy="ticket.line"></p>'}
+          <span class="play" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      </div>` : ''}
+    </article>`;
 }
 
 function build(list) {
+  if (fresh) { const i = list.findIndex((e) => e.id === fresh); if (i > 0) list.unshift(...list.splice(i, 1)); }
   $('#count').textContent = fill(copy.page.count, { n: list.length });
   list.forEach((e) => {
     const slot = document.createElement('div');
     slot.className = 'slot'; slot.dataset.ui = '';
+    if (fresh && e.id === fresh) slot.classList.add('is-new');
     slot.innerHTML = cardHTML(e);
-    const c = { e, slot, pass: $('.pass', slot), els: [...slot.querySelectorAll('.el')].map((el) => ({ el, p: SET[+el.dataset.n] })) };
+    const c = { e, slot, pass: $('.pass', slot) };
     cards.push(c);
     bind(c);
-    c.els.forEach(({ el, p }) => el.addEventListener('click', () => poke(c, el, p)));
   });
   layoutCols();
 }
@@ -78,69 +91,34 @@ function layoutCols() {
 }
 twoCols.addEventListener('change', () => { layoutCols(); fitNames(); });
 
-// big names fit their line (never under the drink)
+// big names fit their line (clear of the drink)
 function fitNames() {
   cards.forEach((c) => {
     const n = $('.name', c.pass); n.style.removeProperty('--nfs');
-    const max = c.pass.clientWidth * .76 - 0, w = n.scrollWidth;
+    const max = c.pass.clientWidth * .76, w = n.scrollWidth;
     if (w > max) n.style.setProperty('--nfs', `${Math.max(30, Math.floor(56 * max / w))}px`);
   });
 }
 
-// ------------------------------------------------------------------ stills (rendered once, cached as image URLs)
-const stills = new Map();
-const PAL = MIX.colors;
-const DPR = Math.min(2, devicePixelRatio || 1);
-const px = (frac) => Math.min(512, Math.ceil((frac * 360 * (twoCols.matches ? 1.22 : 1) * DPR) / 64) * 64);
-const toURL = (cv) => new Promise((res) => cv.toBlob((b) => res(b ? URL.createObjectURL(b) : cv.toDataURL()), 'image/png'));
-function still(key, kind, payload, o) {
-  if (!stills.has(key)) stills.set(key, renderStill(kind, payload, { palette: PAL, ...o }).then(toURL));
-  return stills.get(key);
+// ------------------------------------------------------------------ live objects, created as a pass nears the viewport
+function populate(c) {
+  if (c.populated || !bg) return; c.populated = true;
+  const e = c.e, co = coatingsFor(e), k = twoCols.matches ? 1.15 : 1;
+  const style = drinkOverride || (DRINK_STYLES.includes(e.drinkStyle) ? e.drinkStyle : 'martini');
+  const specs = SET.filter((p) => p.kind !== 'drink' || e.drink).map((p, n) => ({
+    ...p, s: p.s * k, payload: e.drink, drinkStyle: style, coating: co[p.i ?? 0], delay: .05 + n * .12,
+    lag: 7 + (hashS(e.id + n) % 5),   // a slightly different follow per object: they float, not glue
+  }));
+  bg.anchor(c.pass, specs);
 }
-const coatingsFor = (e) => {
-  const cs = (e.dumplings?.coatings || []).filter((x) => COATING_IDS.includes(x));
-  const pool = cs.length ? cs : COATING_IDS, h = hashS(e.id);
-  return [0, 1, 2].map((i) => (cs.length >= 3 ? pool[i] : pool[(i + h) % pool.length] || COATING_IDS[(h + i * 2) % COATING_IDS.length]));
-};
-function urlFor(c, p) {
-  const e = c.e, k = e.karaoke || {};
-  if (p.kind === 'drink') {
-    const style = drinkOverride || (DRINK_STYLES.includes(e.drinkStyle) ? e.drinkStyle : 'martini');
-    return e.drink ? still(`drink|${style}|${e.id}`, 'drink', e.drink, { drinkStyle: style, size: px(p.s) }) : null;
-  }
-  if (p.kind === 'dump') { const co = coatingsFor(e)[p.i]; return still(`dump|${co}|${p.i % 2}`, 'dumplings', { count: 1, coatings: [co], seed: p.i % 2 }, { size: px(p.s), angle: p.i % 2 ? .9 : 0 }); }
-  if (!k.song) return null;
-  if (p.kind === 'mic') return still(`mic|${k.song}|${k.artist}`, 'karaoke', k, { size: px(p.s) });
-  if (p.kind === 'ticket') return still(`ticket|${e.id}`, 'ticket', k, { size: px(p.s), labels: { ...copy.ticket } });
-  return null;
-}
-function renderCard(c) {
-  if (c.rendered) return; c.rendered = true;
-  c.els.forEach(({ el, p }, n) => {
-    const u = urlFor(c, p);
-    if (!u) { el.hidden = true; return; }
-    u.then((src) => {
-      const img = new Image(); img.alt = ''; img.decoding = 'async'; img.draggable = false; img.src = src;
-      (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => {
-        $('b', el).appendChild(img);
-        void el.offsetWidth; setTimeout(() => el.classList.add('in'), reduced.matches ? 0 : 30 + n * 70);
-      });
-    }).catch(() => { el.hidden = true; });
-  });
-}
-// render ahead of the viewport so elements are there when the pass scrolls in
 const near = new IntersectionObserver((list) => list.forEach((en) => {
-  if (!en.isIntersecting) return;
   const c = cards.find((x) => x.slot === en.target); if (!c) return;
-  renderCard(c); if (c.url) audio.prefetch(c.url); near.unobserve(en.target);
-}), { rootMargin: '700px 0px 700px 0px' });
-
-// tap an element: it wobbles; the mic and the ticket also play the song
-function poke(c, el, p) {
-  const b = $('b', el);
-  if (!reduced.matches) b.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-8deg) scale(1.08,.94)' }, { transform: 'rotate(6deg) scale(.96,1.05)' }, { transform: 'rotate(-3deg) scale(1.02)' }, { transform: 'rotate(0) scale(1)' }], { duration: 700, easing: 'ease-out', composite: 'add' });
-  if (p.kind === 'mic' || p.kind === 'ticket') { audio.unlock(); if (playingCard === c) audio.stop(c.e.id); else start(c, audio.SHORT); }
-}
+  if (en.isIntersecting) { populate(c); if (c.url) audio.prefetch(c.url); }
+}), { rootMargin: '600px 0px 600px 0px' });
+// passes tilt up and settle as they arrive
+const arrive = new IntersectionObserver((list) => list.forEach((en) => {
+  if (en.isIntersecting) { en.target.classList.add('is-in'); arrive.unobserve(en.target); }
+}), { rootMargin: '0px 0px -6% 0px', threshold: .08 });
 
 // ------------------------------------------------------------------ audio + interaction (logic kept from the previous wall)
 let playingCard = null;
@@ -246,22 +224,35 @@ function bind(c) {
 const list = await store.list();
 build(list);
 bindCopy(document);
-cards.forEach((c) => near.observe(c.slot));
+fitNames();
+cards.forEach((c) => arrive.observe(c.slot));
 
 cards.forEach((c) => {
   c.urlPending = true;
   previewFor(c.e.karaoke).then((u) => {
     c.url = u; c.urlPending = false;
-    if (u && c.rendered) audio.prefetch(u);
+    if (u && c.populated) audio.prefetch(u);
   });
 });
 
-await (document.fonts?.ready ?? Promise.resolve());
+// first gesture also wakes pass D's sfx (the bugle recording decodes on unlock)
+['touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, () => sfx.unlock(), { capture: true, passive: true, once: true }));
+
+await Promise.all([document.fonts?.ready, fontsReady()].filter(Boolean));
 fitNames();
 
-// the live scene: MIX gradient, a light scatter of the party objects, no pass focus (it scrolls)
-const bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: twoCols.matches ? .08 : .12, reduced: reduced.matches });
-window.wall = { bg, cards, audio, renderAll: () => cards.forEach(renderCard) };   // debug handle
+// the live scene: MIX gradient, a light scatter of the party objects behind; no pass focus (the page scrolls)
+bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: twoCols.matches ? .08 : .12, reduced: reduced.matches, sfx, scroll: true });
+cards.forEach((c) => near.observe(c.slot));
+// the brass bugle, floating by the heading
+const h1 = $('h1');
+const bugle = bg.anchor(h1, [twoCols.matches ? { kind: 'bugle', x: .78, y: .45, s: .26, z: 1.8, par: .18, delay: .6 } : { kind: 'bugle', x: .8, y: -.3, s: .5, z: 1.8, par: .18, delay: .6 }]);
+window.wall = { bg, cards, audio, bugle, populateAll: () => cards.forEach((c) => { populate(c); c.slot.classList.add("is-in"); }) };   // debug handle
+
+if (fresh) { // just arrived from the pass: it is first; glow, then settle
+  const c = cards.find((x) => x.e.id === fresh);
+  if (c) setTimeout(() => c.slot.classList.add('was-new'), 3200);
+}
 
 let lastW = innerWidth, rzT = 0;
 addEventListener('resize', () => {

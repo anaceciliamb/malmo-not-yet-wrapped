@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createFx } from './fx.js';
-import { buildResult } from './elements.js';
+import { buildResult, COATINGS } from './elements.js';
 
 // ------------------------------------------------------------------ gradients
 // colors feed the aurora palette, the chrome's studio reflections, the rim lights and the bauble tints.
@@ -476,6 +476,7 @@ function makeLibrary() {
 
 // resting orientation + motion personality per kind
 const POSE = {
+  drink: () => ({ e: [.08, 0, R(-.06, .06)], spin: 0, sway: .07 }),
   bauble: () => ({ e: [R(-.2, .2), R(0, 6), R(-.25, .25)], spin: R(.1, .18), sway: .12 }),
   bubble: () => ({ e: [0, 0, 0], spin: .05, sway: 0 }),
   disco: () => ({ e: [.08, R(0, 6), .04], spin: .22, sway: .04 }),
@@ -612,7 +613,7 @@ export default async function mountBg(container, opts = {}) {
 
   // ---------- objects
   const makeObj = (kind, cls, frac, o = {}, layer = cls === 'near' ? 1 : 0) => {
-    const b = lib.B[kind](o);
+    const b = o.b || lib.B[kind](o);
     const node = b.node;
     const box = new THREE.Box3().setFromObject(node), sph = box.getBoundingSphere(new THREE.Sphere());
     node.position.sub(sph.center);
@@ -620,7 +621,7 @@ export default async function mountBg(container, opts = {}) {
     const norm = new THREE.Group(); norm.scale.setScalar(1 / sph.radius); norm.add(node);
     const tilt = new THREE.Group(), outer = new THREE.Group();
     tilt.add(norm); outer.add(tilt);
-    const pose = POSE[kind]();
+    const pose = (POSE[kind] || POSE.drink)();
     tilt.rotation.set(...pose.e);
     outer.traverse((x) => x.layers.set(layer));
     const obj = {
@@ -837,6 +838,7 @@ export default async function mountBg(container, opts = {}) {
         [0, .12, .24].forEach((d) => fx?.ring(o.sx, o.sy, { r0: o.sr * .5, r1: o.sr * 1.9, dur: .7, delay: d, color: cols[d ? 2 : 0].getStyle(), width: 1.5 })); break;
       case 'bauble': o.j.rz.v += side * 5; o.spinV += 6; o.j.hop.v += 1; sfx?.jingle(); break;
       case 'coupe': o.j.rz.v += side * 4; o.j.sq.v -= 3; sfx?.clink(); break;
+      case 'drink': o.j.rz.v += side * 3; o.j.sq.v -= 2.5; o.j.hop.v += 1; o.b.node.userData?.poke?.(1); sfx?.clink(); break;
       case 'bugle': { // the boss's attempt: the recording, and a wheezy wobble + bell shake driven by its loudness
         const b = sfx?.bugle ? sfx.bugle() : { dur: 3.85, level: () => .5 };
         o.wheeze = { t: 0, dur: b.dur, level: b.level, lv: 0 }; o.j.hop.v += .8; o.j.rz.v += side * 1.2; busy(b.dur * 1000 + 600); break;
@@ -846,8 +848,8 @@ export default async function mountBg(container, opts = {}) {
   };
   const pick = (x, y) => {
     let best = null, bs = Infinity;
-    for (const o of objects) {
-      if (o.leaving || o.appear < .5 || o.sr < 4 || (o.pop && o.pop.t > .26)) continue;
+    for (const o of [...objects, ...anchored]) {
+      if (o.leaving || !o.outer.visible || o.appear < .5 || o.sr < 4 || (o.pop && o.pop.t > .26)) continue;
       const q = Math.hypot(x - o.sx, y - o.sy) / o.sr;
       const lim = o.kind === 'bottle' || o.kind === 'mic' ? .62 : .82;
       if (q > lim) continue;
@@ -882,10 +884,6 @@ export default async function mountBg(container, opts = {}) {
     if (kind === 'karaoke') {   // the mic: peeks over the pass's top-right corner on phones, top-left on desktop
       if (m) { const sz = 156; return { x: P.x + P.w - 46, y: P.y + 34, s: sz, rx: 0, ry: 0, rz: -.2, dz: -.5 }; }
       const sz = clamp(P.h * .62, 260, 420); return { x: P.x - sz * .16, y: P.y + sz * .32, s: sz, rx: 0, ry: 0, rz: 0, dz: -.6 };
-    }
-    if (kind === 'ticket') {    // the karaoke slip: bottom-left, outside the pass
-      if (m) { const sz = clamp(H - Pb - 64, 110, 158); return { x: P.x + sz * .3, y: Pb + sz * .5 + 12, s: sz, rx: 0, ry: .25, rz: .08, dz: .2 }; }
-      const sz = clamp(P.h * .5, 230, 340); return { x: P.x - sz * .5, y: Pb - sz * .3, s: sz, rx: 0, ry: .3, rz: -.12, dz: .2 };
     }
     const [x, y, sz] = (m ? DUMP_M : DUMP_D)[i % 3](P, H, k);
     return { x, y, s: sz, rx: 0, ry: 0, rz: 0, dz: (i % 3) * .2 };
@@ -922,9 +920,6 @@ export default async function mountBg(container, opts = {}) {
       const disp = pile.userData.dispose; made[0].dispose = disp;
     } else {
       const el = buildResult(kind, payload, { drinkStyle }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
-      if (kind === 'karaoke') {   // the karaoke ticket rides along with the mic
-        const tk = buildResult('ticket', payload, { labels: opts.ticketLabels }); const q = mkPiece('karaoke', tk, slotFor('ticket')); q.sub = 'ticket'; q.dispose = () => tk.userData.dispose(); made.push(q);
-      }
     }
     const g = new THREE.Group(); made.forEach((p) => g.add(p.outer));
     try { await renderer.compileAsync(g, camera, scene); } catch (e) { /* optimisation only */ }
@@ -942,7 +937,6 @@ export default async function mountBg(container, opts = {}) {
     const side = p.cur && x < p.cur.x ? 1 : -1;
     if (p.kind === 'drink') { p.j.rz.v += side * 2.6; p.j.sq.v -= 2; p.j.hop.v += 1.2; p.el.userData.poke?.(1); sfx?.clink(); }
     else if (p.kind === 'dumplings') { p.j.sq.v -= 9; p.j.hop.v += 3; p.spin += side * 7; sfx?.squish(1 + ((p.idx || 0) - 2) * .08); }
-    else if (p.sub === 'ticket') { p.j.rz.v += side * 3; p.j.sq.v -= 1.5; p.j.hop.v += 1.6; sfx?.tick?.(); opts.onResult?.('ticket'); return; }
     else if (p.kind === 'karaoke') {
       p.j.hop.v += 3; p.j.rz.v += side * 4; p.j.sq.v -= 2.5; p.el.userData.poke?.(1);
       if (p.cur) [0, .12, .24].forEach((d) => fx?.ring(p.cur.x, p.cur.y - p.cur.s * .3, { r0: p.cur.s * .12, r1: p.cur.s * .6, dur: .7, delay: d, color: cols[d ? 2 : 0].getStyle(), width: 1.5 }));
@@ -1080,7 +1074,7 @@ export default async function mountBg(container, opts = {}) {
     else o.appear = Math.min(1, o.appear + dt / 1.6);
     const ap = o.leaving ? easeIO(o.appear) : easeOut(o.appear);
     // relocate softly when the layout changes
-    o.cur.lerp(o.home, 1 - Math.exp(-dt * .9));
+    if (!o.anchor) o.cur.lerp(o.home, 1 - Math.exp(-dt * .9));
     // spring kick (bursts)
     o.kv.addScaledVector(o.kick, -6 * dt); o.kv.multiplyScalar(Math.exp(-dt * 2.4)); o.kick.addScaledVector(o.kv, dt);
     o.spinV *= Math.exp(-dt * 1.1);
@@ -1095,6 +1089,7 @@ export default async function mountBg(container, opts = {}) {
     }
     const lift = (1 - ap) * s * 1.2;
     o.outer.position.copy(o.cur).add(tmpV).add(o.kick); o.outer.position.y -= lift;
+    if (!o.anchor && scrollOff) o.outer.position.y += scrollOff * { back: .35, mid: .7, near: 1.3 }[o.cls] * 2 * halfH(o.cur.z) / H;
     // reactions
     const J = o.j; J.sq.step(dt); J.hop.step(dt); J.rz.step(dt);
     let sw = 0;
@@ -1138,6 +1133,53 @@ export default async function mountBg(container, opts = {}) {
     o.tilt.rotation.z = o.pose.e[2] + Math.sin(t * .29 + ph * 1.3) * o.pose.sway * .8 + ptr.x * -.08;
     o.b.tick?.(t);
   };
+
+  // ================================================================ anchored objects: live scene objects pinned to DOM elements
+  // (the wall: drinks + dumplings around each pass, the bugle by the heading). They float, drift, spin and react
+  // like the bg objects, and follow their element as the page scrolls. spec: { kind: 'drink'|'dumpling'|<bg kind>,
+  // payload, drinkStyle, coating, x, y (centre, in fractions of the element box), s (diameter in element widths),
+  // z (depth), par (scroll parallax: + lags behind the element, - runs ahead) }
+  const anchored = [];
+  let scrollOff = 0, scrollV = 0, lastSY = typeof scrollY === 'number' ? scrollY : 0;
+  const anchor = async (el, specs) => {
+    const made = specs.map((sp) => {
+      let b;
+      if (sp.kind === 'drink') {
+        const d = buildResult('drink', sp.payload, { drinkStyle: sp.drinkStyle });
+        b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
+      } else if (sp.kind === 'dumpling' && COATINGS[sp.coating]) {
+        b = lib.B.dumpling({}); const m = COATINGS[sp.coating]();
+        b.node.traverse((x) => { if (x.isMesh) x.material = m; }); b.mats.forEach((q) => q.dispose()); b.mats = [m]; b.tint = null;
+      }
+      const o = makeObj(sp.kind, 'mid', 0, { ...(sp.o || {}), b });
+      o.anchor = { el, ...sp }; o.appear = reduced ? 1 : 0; o.delay = reduced ? 0 : sp.delay ?? R(0, .25);
+      return o;
+    });
+    await compileThen(made);
+    if (!alive) { made.forEach(disposeObj); return { dispose() {} }; }
+    made.forEach((o) => { anchored.push(o); scene.add(o.outer); });
+    requestFrame(600);
+    return { objects: made, dispose() { made.forEach((o) => { const i = anchored.indexOf(o); if (i >= 0) anchored.splice(i, 1); disposeObj(o); }); } };
+  };
+  const stepAnchored = (dt) => {
+    if (!anchored.length) return;
+    const c = container.getBoundingClientRect(), rects = new Map(), A = aspect();
+    for (const o of anchored) {
+      const a = o.anchor;
+      let r = rects.get(a.el); if (!r) { r = a.el.getBoundingClientRect(); rects.set(a.el, r); }
+      const sPx = a.s * r.width, cy0 = r.top - c.top + r.height * a.y;
+      const cx = r.left - c.left + r.width * a.x, cy = cy0 + (a.par || 0) * (r.top - c.top + r.height / 2 - H / 2);
+      if (cy < -sPx * 1.2 || cy > H + sPx * 1.2 || cx < -sPx || cx > W + sPx) { o.outer.visible = false; o.seen = false; continue; }
+      const z = a.z ?? 2.2, hh = halfH(z);
+      o.home.set((cx / W * 2 - 1) * A * hh, (1 - cy / H * 2) * hh, z);
+      if (!o.cur) o.cur = o.home.clone();
+      if (!o.seen || reduced) { o.cur.copy(o.home); o.seen = true; } else o.cur.lerp(o.home, 1 - Math.exp(-dt * (a.lag ?? 9)));
+      o.size = sPx / 2 * 2 * hh / H;
+      stepObj(o, dt);
+    }
+  };
+  const onScroll = () => requestFrame(400);
+  if (opts.scroll) addEventListener('scroll', onScroll, { passive: true });
 
   let runUntil = 0;
   const requestFrame = (ms = 0) => { runUntil = Math.max(runUntil, performance.now() + ms); if (!raf && alive && visible) raf = requestAnimationFrame(loop); };
@@ -1191,7 +1233,13 @@ export default async function mountBg(container, opts = {}) {
     // camera parallax
     camera.position.set(ptr.x * .6, ptr.y * .4, CAM_Z); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
     // objects
+    if (opts.scroll && dt > 0) { // scroll velocity -> a soft lag in the free objects (depth while the page moves)
+      const sy = scrollY, v = (sy - lastSY) / dt; lastSY = sy;
+      scrollV += (clamp(v, -4000, 4000) - scrollV) * (1 - Math.exp(-dt * 6));
+      scrollOff = reduced ? 0 : clamp(scrollV * .035, -70, 70);
+    }
     objects.forEach((o) => stepObj(o, dt));
+    stepAnchored(dt);
     knocks(now);
     // results follow the live pass rect
     ctime += dt; stepPieces(dt);
@@ -1214,7 +1262,7 @@ export default async function mountBg(container, opts = {}) {
     }
     burstMesh.instanceMatrix.needsUpdate = true; burstMesh.visible = any;
     render();
-    const keep = !reduced || now < runUntil || now < busyUntil || fxOn || confetti.length || gradTween || aurora.busy || aurora.pulse > .01 || dying.length || objects.some((o) => o.appear < 1) || any;
+    const keep = !reduced || Math.abs(scrollV) > 2 || anchored.some((o) => o.outer.visible && o.appear < 1) || now < runUntil || now < busyUntil || fxOn || confetti.length || gradTween || aurora.busy || aurora.pulse > .01 || dying.length || objects.some((o) => o.appear < 1) || any;
     if (keep && visible) raf = requestAnimationFrame(loop);
   };
 
@@ -1291,6 +1339,7 @@ export default async function mountBg(container, opts = {}) {
     focus,
     setResult,
     setDrinkStyle,
+    anchor,
     get results() { return [...new Set(pieces.map((p) => p.kind))]; },
     get _pieces() { return pieces.map((p) => ({ k: p.kind, ...(p.cur ? { x: Math.round(p.cur.x), y: Math.round(p.cur.y), s: Math.round(p.cur.s) } : {}), v: p.outer.visible })); },
     resultsVisible(v) { resultsOn = !!v; pieces.forEach((p) => (p.outer.visible = resultsOn)); busy(300); },
@@ -1309,7 +1358,8 @@ export default async function mountBg(container, opts = {}) {
       removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onHover);
       pieces.forEach((p) => p.dispose?.()); confetti.forEach((c) => c.b.mats.forEach((m) => m.dispose()));
       fx?.destroy(); oCan?.remove();
-      [...objects, ...dying, ...(fly ? [fly] : [])].forEach(disposeObj);
+      [...objects, ...dying, ...anchored, ...(fly ? [fly] : [])].forEach(disposeObj);
+      removeEventListener('scroll', onScroll);
       lib.dispose(); burstGeo.dispose(); burstMat.dispose(); burstMesh.dispose();
       envRT?.dispose(); pmrem.dispose(); domeGeo.dispose(); domeMat.dispose(); panelGeo.dispose(); panels.forEach((p) => p.m.dispose());
       rtA.dispose(); rtB.dispose(); quadGeo.dispose(); blurMat.dispose(); compMat.dispose();

@@ -63,7 +63,7 @@ export const copy = editable('flowD', {
       i: 'Ordering {more} dumplings.',
     },
   },
-  // printed on the karaoke ticket (a 3D element; reload to see edits)
+  // the karaoke ticket panel in the finished pass
   ticket: { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' },
   stub: {
     kicker: 'Stand-in',
