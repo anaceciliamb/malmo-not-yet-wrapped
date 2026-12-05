@@ -1,14 +1,12 @@
-// One function per stop. Same contract as the real games: mount(el, { onDone, sfx, reduced }) -> cleanup().
-// Payloads (BRIEF-v4):  drink { name, colors[], shaken, art }   dumplings { count, coatings[] }   karaoke { song, artist, preview, line }
-//
-// Swapping in the real games is one function each, e.g.
-//   drink: async (el, o) => { const m = await import('../../games/drink/game.js');
-//                             const g = await m.default(el, { onDone: (p) => o.onDone(adapt.drink(p)), reduced: o.reduced });
-//                             return () => g?.destroy?.(); },
-//   dumplings: '../../games/stack/game.js'   -> adapt.stack
-//   karaoke:   '../../karaoke/roulette.js'   -> adapt.roulette (then findSong() for the preview)
+// One function per stop: mount(el, { onDone, sfx, reduced }) -> cleanup(). app.js shows it full-screen in the sheet.
+// The real games live elsewhere in the lab; each stop is one line in REAL below (src + payload adapter).
+// Set a src to null to fall back to the stand-in for that stop (also used if a game fails to load).
+// Payloads into the pass:  drink { name, colors[], shaken, pattern, garnish[] }
+//                          dumplings { count, coatings[], dumplings:[{ coating, pleats, tidy, fill, leaked, shape }] }
+//                          karaoke { song, artist, preview, line }
 import { copy, T, bindCopy } from './copy.js';
-import { COATING_IDS } from './elements.js';
+import { COATING_IDS, COATINGS } from './elements.js';
+import { sound } from './sfx.js';
 
 const C = copy.stub;
 const R = (a, b) => a + Math.random() * (b - a);
@@ -38,11 +36,47 @@ export async function findSong(song, artist, { timeout = 4000 } = {}) {
   } catch (e) { return { song, artist, preview: null }; } finally { clearTimeout(t); }
 }
 
-// payload adapters for the real games (shapes from their onDone comments)
+// payload adapters for the real games. Big images (art / snapshot data urls) stay out: the pass and the wall are live 3D,
+// and the result is persisted to localStorage.
+const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null);
 export const adapt = {
-  drink: (p) => ({ name: p.name, colors: p.colors, shaken: !!p.shaken, art: p.art || null }),
-  stack: (p) => { const n = Math.max(1, Math.min(6, p.stacked || p.dropped || 3)); return { count: n, coatings: pickN(COATING_IDS, n) }; },
-  roulette: (p) => ({ song: p.song, artist: p.artist, preview: p.preview ?? null }),
+  drink: (p = {}) => {
+    const cols = (p.colors || []).map(hex).filter(Boolean), lay = (p.layers || []).map((l) => hex(l?.color)).filter(Boolean);
+    return { name: String(p.name || '').trim() || C.drink.noname, colors: (cols.length ? cols : [...new Set(lay)]).slice(0, 4), shaken: !!p.shaken,
+      pattern: p.pattern || null, garnish: Array.isArray(p.garnish) ? p.garnish.slice(0, 2) : [] };
+  },
+  dumplings: (p = {}) => {
+    const ds = (p.dumplings || []).filter((d) => d && COATINGS[d.coating]).slice(0, 3)
+      .map(({ coating, pleats, evenness, tidy, fill, leaked, shape }) => ({ coating, pleats, evenness, tidy, fill, leaked, shape }));
+    const coatings = ds.length ? ds.map((d) => d.coating) : (p.coatings || []).filter((c) => COATINGS[c]);
+    return { count: Math.max(1, Math.min(3, ds.length || p.count || coatings.length || 1)), coatings: coatings.length ? coatings : pickN(COATING_IDS, 1), dumplings: ds };
+  },
+  karaoke: (p = {}) => ({ song: p.song, artist: p.artist, preview: p.preview || p.previewUrl || null, line: p.line || copy.ticket.line }),
+};
+
+const REAL = {
+  drink: { src: '../../games/drink/game.js', adapt: adapt.drink },
+  dumplings: { src: '../../games/dumpling/game.js', adapt: adapt.dumplings },
+  karaoke: { src: '../../karaoke/roulette.js', adapt: adapt.karaoke, bg: '#07061a' },
+};
+// backdrop per stop for the sheet (the drink + dumpling games paint their own; the wheel is transparent)
+export const SHEET_BG = Object.fromEntries(Object.entries(REAL).map(([k, v]) => [k, v.bg || null]));
+
+const real = (k, stub) => async (el, o) => {
+  const { src, adapt: fit } = REAL[k] || {};
+  if (!src) { el.classList.add('stub'); return stub(el, o); }
+  let api = null;
+  try {
+    const mod = await import(src);
+    if (o.closed?.()) return () => {};
+    api = await mod.default(el, { onDone: (p) => o.onDone(fit(p)), sound, reduced: o.reduced });
+  } catch (e) {
+    console.warn(`[flowD] ${k}: real game failed, using the stand-in`, e);
+    api?.destroy?.(); el.replaceChildren(); el.classList.add('stub');
+    return stub(el, o);
+  }
+  api?.start?.();
+  return () => { api?.stop?.(); api?.destroy?.(); };
 };
 
 // ------------------------------------------------------------------ drink stand-in
@@ -127,4 +161,5 @@ function karaoke(el, { onDone, sfx, reduced }) {
   return () => { alive = false; clearTimeout(timer); stopAudio(); };
 }
 
-export const GAMES = { drink, dumplings, karaoke };
+export const STUBS = { drink, dumplings, karaoke };
+export const GAMES = { drink: real('drink', drink), dumplings: real('dumplings', dumplings), karaoke: real('karaoke', karaoke) };

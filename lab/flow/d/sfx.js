@@ -141,4 +141,12 @@ export const sfx = {
   },
   tick() { if (!ok()) return; tone(1800, { dur: .03, gain: .04, type: 'square' }); },
 };
+// the shape the real games expect (site/js/audio.js Sound): same context + output, so the toggle mutes them too
+export const sound = {
+  get on() { return on; },
+  get ac() { return ensure(); },
+  get out() { ensure(); return out; },
+  ctx() { return ensure(); },
+  set(v) { sfx.set(v); },
+};
 export default sfx;

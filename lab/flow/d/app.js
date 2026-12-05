@@ -4,7 +4,7 @@
 import mountBg from './bg.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
-import { GAMES, esc } from './games.js';
+import { GAMES, SHEET_BG, esc } from './games.js';
 import { fontsReady, DRINK_STYLES } from './elements.js';
 
 const STEPS = ['drink', 'dumplings', 'karaoke'];
@@ -189,7 +189,9 @@ const storeEntry = () => {
   } catch (e) { /* ignore */ }
 };
 
-// ------------------------------------------------------------------ stub game sheet
+// ------------------------------------------------------------------ game sheet (full screen over the pass)
+// While a game is open the bg stops rendering and hides (one live WebGL context at a time on iPhone);
+// on close the game is destroyed (its context released) before the bg comes back.
 let sheet = null;
 const openGame = (k) => {
   if (sheet) return;
@@ -198,24 +200,38 @@ const openGame = (k) => {
   if (!S.exploded && missing.length === 1 && missing[0] === k) bg?.prepareExplosion();
   const c = copy.stops[k];
   const el = document.createElement('div');
-  el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', c.btn); el.dataset.ui = '';
-  el.innerHTML = `<header><span class="k">${T('stub.kicker')} · ${T(`stops.${k}.time`)} ${T(`stops.${k}.title`)}</span><button type="button" class="x" aria-label="${copy.stub.close}"><i></i></button></header><div class="g"></div>`;
+  el.className = 'sheet sheet--game'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', c.btn); el.dataset.ui = ''; el.dataset.k = k;
+  if (SHEET_BG[k]) el.style.background = SHEET_BG[k];
+  el.innerHTML = `<div class="g"></div><header><span class="k">${T('stub.kicker')} · ${T(`stops.${k}.time`)} ${T(`stops.${k}.title`)}</span><button type="button" class="x" aria-label="${esc(copy.stub.close)}"><i></i></button></header>`;
   document.body.appendChild(el); bindCopy(el);
   const prevFocus = document.activeElement;
-  let cleanup = () => {};
+  let cleanup = null, done = false, pauseT = 0;
   const close = (payload) => {
-    if (!sheet) return; sheet = null;
-    cleanup(); el.classList.remove('in'); removeEventListener('keydown', onKey);
-    setTimeout(() => el.remove(), 650);
+    if (sheet !== el) return; sheet = null;
+    clearTimeout(pauseT); removeEventListener('keydown', onKey);
+    try { cleanup?.(); } catch (e) { console.warn('[flowD] game cleanup', e); }
+    done = true;
+    bg?.pause(false); paintSound();
+    el.classList.remove('in');
+    setTimeout(() => el.remove(), reduced ? 50 : 650);
     if (payload) gotResult(k, payload);
     else prevFocus?.focus?.({ preventScroll: true });
   };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
   addEventListener('keydown', onKey);
   $('.x', el).addEventListener('click', () => close());
   sheet = el;
-  Promise.resolve(GAMES[k]($('.g', el), { onDone: (p) => close(p), sfx, reduced })).then((c2) => { cleanup = c2 || (() => {}); });
-  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('in'); $('.g button, .g input', el)?.focus({ preventScroll: true }); }));
+  const host = $('.g', el);
+  Promise.resolve(GAMES[k](host, { onDone: (p) => close(p), sfx, reduced, closed: () => sheet !== el }))
+    .then((fn) => { if (done) fn?.(); else cleanup = fn || null; })
+    .catch((e) => { console.warn('[flowD] game failed', e); close(); })
+    .finally(() => { if (host.classList.contains('stub')) { el.classList.remove('sheet--game'); el.style.background = ''; } });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.classList.add('in');
+    // once the sheet covers the page, stop the bg
+    pauseT = setTimeout(() => { if (sheet === el) bg?.pause(true); }, reduced ? 0 : 620);
+    $('.x', el).focus({ preventScroll: true });
+  }));
 };
 
 const gotResult = (k, payload) => {
@@ -266,7 +282,8 @@ const playSnippet = () => {
 // ------------------------------------------------------------------ dev corner
 const resetBtn = $('#reset'), soundBtn = $('#sound'), drinkBtn = $('#drinkstyle');
 resetBtn.dataset.copy = 'dev.reset';
-resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } location.reload(); });
+// dev reset: this pass, plus the wheel's own memory of this device's spin (it keeps it so a reload can't re-spin)
+resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } import('../../karaoke/roulette.js').then((m) => m.resetLocal?.()).catch(() => {}).finally(() => location.reload()); });
 const paintSound = () => { soundBtn.innerHTML = T(sfx.on ? 'dev.soundOn' : 'dev.soundOff'); bindCopy(soundBtn); soundBtn.setAttribute('aria-pressed', sfx.on); };
 soundBtn.addEventListener('click', () => { sfx.set(!sfx.on); if (!sfx.on) audio?.pause(); paintSound(); });
 paintSound();

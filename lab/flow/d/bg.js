@@ -13,6 +13,7 @@
 //   bg.burst(clientX, clientY)          // celebration: chrome baubles burst from a viewport point
 //   bg.focus(elOrRect)                  // calm zone (Element or DOMRect in viewport px); null clears
 //   bg.setPointer(nx, ny)               // -1..1 (y up). Window pointer is tracked automatically unless { pointer:false }
+//   bg.pause(true|false)               // a full-screen game is open: stop the loop, hide the canvases
 //   bg.destroy()
 //
 // Layers (both transparent-stacked inside `container`): aurora canvas (WebGL1 shader, half res) + one three.js canvas.
@@ -21,7 +22,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createFx } from './fx.js';
-import { buildResult, COATINGS } from './elements.js';
+import { buildResult, COATINGS, dumplingGeo } from './elements.js';
 
 // ------------------------------------------------------------------ gradients
 // colors feed the aurora palette, the chrome's studio reflections, the rim lights and the bauble tints.
@@ -606,7 +607,7 @@ export default async function mountBg(container, opts = {}) {
   const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
   let focusRect = null, focusEl = null;      // container-relative px {x,y,w,h}
   let objects = [], dying = [], fly = null, nextFly = reduced ? Infinity : 3.5;
-  let time = 0, last = performance.now(), raf = 0, visible = true, alive = true, gradTween = null;
+  let time = 0, last = performance.now(), raf = 0, visible = true, held = false, alive = true, gradTween = null;
   const mobile = () => W < 760 || matchMedia('(hover: none)').matches;
   const aspect = () => W / H;
   const sizeK = () => clamp(aspect() * 1.3, .62, 1);
@@ -1137,7 +1138,7 @@ export default async function mountBg(container, opts = {}) {
   // ================================================================ anchored objects: live scene objects pinned to DOM elements
   // (the wall: drinks + dumplings around each pass, the bugle by the heading). They float, drift, spin and react
   // like the bg objects, and follow their element as the page scrolls. spec: { kind: 'drink'|'dumpling'|<bg kind>,
-  // payload, drinkStyle, coating, x, y (centre, in fractions of the element box), s (diameter in element widths),
+  // payload, drinkStyle, coating, shape (dumpling game), x, y (centre, in fractions of the element box), s (diameter in element widths),
   // z (depth), par (scroll parallax: + lags behind the element, - runs ahead) }
   const anchored = [];
   let scrollOff = 0, scrollV = 0, lastSY = typeof scrollY === 'number' ? scrollY : 0;
@@ -1149,7 +1150,7 @@ export default async function mountBg(container, opts = {}) {
         b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
       } else if (sp.kind === 'dumpling' && COATINGS[sp.coating]) {
         b = lib.B.dumpling({}); const m = COATINGS[sp.coating]();
-        b.node.traverse((x) => { if (x.isMesh) x.material = m; }); b.mats.forEach((q) => q.dispose()); b.mats = [m]; b.tint = null;
+        b.node.traverse((x) => { if (x.isMesh) { x.material = m; if (sp.shape) x.geometry = dumplingGeo(sp.shape); } }); b.mats.forEach((q) => q.dispose()); b.mats = [m]; b.tint = null;
       }
       const o = makeObj(sp.kind, 'mid', 0, { ...(sp.o || {}), b });
       o.anchor = { el, ...sp }; o.appear = reduced ? 1 : 0; o.delay = reduced ? 0 : sp.delay ?? R(0, .25);
@@ -1182,7 +1183,7 @@ export default async function mountBg(container, opts = {}) {
   if (opts.scroll) addEventListener('scroll', onScroll, { passive: true });
 
   let runUntil = 0;
-  const requestFrame = (ms = 0) => { runUntil = Math.max(runUntil, performance.now() + ms); if (!raf && alive && visible) raf = requestAnimationFrame(loop); };
+  const requestFrame = (ms = 0) => { runUntil = Math.max(runUntil, performance.now() + ms); if (!raf && alive && visible && !held) raf = requestAnimationFrame(loop); };
 
   const render = () => {
     // 1) charms + confetti with the fixed camera, copied to the overlay canvas above the pass
@@ -1263,7 +1264,7 @@ export default async function mountBg(container, opts = {}) {
     burstMesh.instanceMatrix.needsUpdate = true; burstMesh.visible = any;
     render();
     const keep = !reduced || Math.abs(scrollV) > 2 || anchored.some((o) => o.outer.visible && o.appear < 1) || now < runUntil || now < busyUntil || fxOn || confetti.length || gradTween || aurora.busy || aurora.pulse > .01 || dying.length || objects.some((o) => o.appear < 1) || any;
-    if (keep && visible) raf = requestAnimationFrame(loop);
+    if (keep && visible && !held) raf = requestAnimationFrame(loop);
   };
 
   // ---------- gradient
@@ -1342,6 +1343,13 @@ export default async function mountBg(container, opts = {}) {
     anchor,
     get results() { return [...new Set(pieces.map((p) => p.kind))]; },
     get _pieces() { return pieces.map((p) => ({ k: p.kind, ...(p.cur ? { x: Math.round(p.cur.x), y: Math.round(p.cur.y), s: Math.round(p.cur.s) } : {}), v: p.outer.visible })); },
+    // a game is open over the page: stop rendering and hide both canvases (two live WebGL contexts are too much on iPhone)
+    pause(on) {
+      held = !!on;
+      root.style.visibility = held ? 'hidden' : ''; if (oCan) oCan.style.visibility = held ? 'hidden' : '';
+      if (held) { cancelAnimationFrame(raf); raf = 0; } else { last = performance.now(); requestFrame(600); }
+    },
+    get paused() { return held; },
     resultsVisible(v) { resultsOn = !!v; pieces.forEach((p) => (p.outer.visible = resultsOn)); busy(300); },
     pokeResult(kind) { pieces.filter((p) => p.kind === kind).forEach((p) => { p.j.hop.v += 2; p.j.sq.v -= 2; }); busy(); },
     prepareExplosion,

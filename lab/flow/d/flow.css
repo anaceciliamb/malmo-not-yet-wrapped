@@ -126,7 +126,7 @@ button{cursor:pointer;background:none;border:0}
 .nameform input::placeholder{color:rgba(246,241,234,.32)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* ---------------------------------------------------------------- sheet (stub games) */
+/* ---------------------------------------------------------------- sheet (games; .stub = the stand-ins) */
 .sheet{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:rgba(8,7,14,.62);
   backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);
   transform:translateY(100%);transition:transform .6s var(--ease-out);padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 20px)}
@@ -137,6 +137,12 @@ button{cursor:pointer;background:none;border:0}
 .x i{position:relative;width:16px;height:16px}
 .x i::before,.x i::after{content:"";position:absolute;left:0;right:0;top:7.5px;height:1px;background:var(--ink);transform:rotate(45deg)}
 .x i::after{transform:rotate(-45deg)}
+/* a real game: opaque, edge to edge; the game draws everything, the close button floats top-right */
+.sheet--game{padding:0;background:#07060d;backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet--game .g{position:absolute;inset:0;max-width:none;margin:0;display:block;text-align:left}
+.sheet--game header{position:absolute;z-index:20;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;min-height:0;pointer-events:none}
+.sheet--game header .k{display:none}
+.sheet--game .x{pointer-events:auto;margin:0;border-radius:50%;background:rgba(10,9,16,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .g{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;width:100%;max-width:420px;margin:0 auto}
 .g-title{font-family:var(--font-display);font-weight:800;font-size:clamp(40px,12vw,64px);line-height:.9;letter-spacing:-.04em;font-variation-settings:"wdth" 80}
 .g-sub,.g-label{font:400 11px/1.5 var(--font-mono);letter-spacing:.06em;color:var(--mute)}

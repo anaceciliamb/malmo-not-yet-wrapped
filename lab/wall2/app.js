@@ -50,6 +50,11 @@ const coatingsFor = (e) => {
   const cs = (e.dumplings?.coatings || []).filter((x) => COATING_IDS.includes(x)), h = hashS(e.id);
   return [0, 1, 2].map((i) => (cs.length ? cs[(i + (cs.length < 3 ? h : 0)) % cs.length] : COATING_IDS[(h + i * 2) % COATING_IDS.length]));
 };
+// the player's own folds (dumpling game `shape`), matched to the coating slots above; repeats when they made fewer
+const shapesFor = (e) => {
+  const ds = (e.dumplings?.dumplings || []).filter((d) => d && d.shape), h = hashS(e.id);
+  return [0, 1, 2].map((i) => (ds.length ? ds[(i + (ds.length < 3 ? h : 0)) % ds.length].shape : null));
+};
 
 function cardHTML(e) {
   const [l1 = '', l2 = ''] = Array.isArray(e.line) ? e.line : String(e.line || '').split('\n');
@@ -103,10 +108,10 @@ function fitNames() {
 // ------------------------------------------------------------------ live objects, created as a pass nears the viewport
 function populate(c) {
   if (c.populated || !bg) return; c.populated = true;
-  const e = c.e, co = coatingsFor(e), k = twoCols.matches ? 1.15 : 1;
+  const e = c.e, co = coatingsFor(e), sh = shapesFor(e), k = twoCols.matches ? 1.15 : 1;
   const style = drinkOverride || (DRINK_STYLES.includes(e.drinkStyle) ? e.drinkStyle : 'martini');
   const specs = SET.filter((p) => p.kind !== 'drink' || e.drink).map((p, n) => ({
-    ...p, s: p.s * k, payload: e.drink, drinkStyle: style, coating: co[p.i ?? 0], delay: .05 + n * .12,
+    ...p, s: p.s * k, payload: e.drink, drinkStyle: style, coating: co[p.i ?? 0], shape: sh[p.i ?? 0], delay: .05 + n * .12,
     lag: 7 + (hashS(e.id + n) % 5),   // a slightly different follow per object: they float, not glue
   }));
   bg.anchor(c.pass, specs);

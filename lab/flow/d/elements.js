@@ -59,19 +59,51 @@ export function fontsReady() {
 const shared = {};
 const once = (k, f) => (shared[k] ||= f());
 
-// xiaolongbao with UVs (for textured coatings) and seam-free normals
-function dumplingGeometry() {
+// xiaolongbao with UVs (for textured coatings) and seam-free normals.
+// With `sh` (the dumpling game's payload `shape`), it is rebuilt from the player's own fold: pleat ridges at the angles
+// they pinched (size, width, lean), crown tightness, a folded half-moon when sealed with few pleats, flaps in the gaps,
+// a lopsided wall, lumps, the dent and the squash. An approximation of the game's mesh, at bg scale and orientation.
+const TAU = Math.PI * 2, D2R = Math.PI / 180;
+const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+function dumplingGeometry(sh = null) {
   const g = new THREE.SphereGeometry(1, 96, 64);
   const p = g.attributes.position, v = new THREE.Vector3();
+  const S = sh ? readShape(sh) : null;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const y = v.y, t = (y + 1) / 2, phi = Math.atan2(v.z, v.x);
     let rr = Math.hypot(v.x, v.z), ny = y < 0 ? y * .5 : y * .92;
-    rr *= 1 + .1 * Math.exp(-((t - .42) ** 2) / .03);
-    const pinch = ss(.5, 1, t); rr *= 1 - .5 * pinch * pinch;
-    const amp = .085 * ss(.32, .9, t) * (1 - ss(.94, 1, t)), pleat = Math.sin(phi * 13 + t * 7);
-    rr *= 1 + amp * pleat; ny += amp * .5 * pleat; ny += .2 * ss(.86, 1, t);
-    p.setXYZ(i, Math.cos(phi) * rr, ny, Math.sin(phi) * rr);
+    if (!S) {
+      rr *= 1 + .1 * Math.exp(-((t - .42) ** 2) / .03);
+      const pinch = ss(.5, 1, t); rr *= 1 - .5 * pinch * pinch;
+      const amp = .085 * ss(.32, .9, t) * (1 - ss(.94, 1, t)), pleat = Math.sin(phi * 13 + t * 7);
+      rr *= 1 + amp * pleat; ny += amp * .5 * pleat; ny += .2 * ss(.86, 1, t);
+      p.setXYZ(i, Math.cos(phi) * rr, ny, Math.sin(phi) * rr);
+      continue;
+    }
+    // ---- from the player's shape
+    rr *= 1 + (.1 + .08 * S.bulge) * Math.exp(-((t - .42) ** 2) / .03);
+    const pinch = ss(.5, 1, t); rr *= 1 - (.38 + .2 * S.crown) * (1 - .7 * S.taco) * pinch * pinch;
+    const band = ss(.32, .9, t) * (1 - ss(.94, 1, t));
+    let ridge = 0;
+    for (const q of S.pleats) { const d = wrapA(phi - q.phi - q.lean * (t - .75)); ridge += q.amp * Math.exp(-d * d * q.inv); }
+    ridge = Math.min(ridge, 2.2);
+    let fl = 0; for (const q of S.flaps) { const d = wrapA(phi - q.phi); fl += q.amt * Math.exp(-d * d / (2 * q.w * q.w)); }
+    const lop = S.lop * Math.cos(phi - S.lopA) + S.uneven * (.6 * Math.cos(2 * phi + 1.3) + .4 * Math.cos(3 * phi + .4));
+    const lump = S.bulge * (.55 * Math.cos(2 * phi + S.seedA) + .45 * Math.cos(3 * phi + S.seedB)) * Math.sin(Math.PI * t);
+    let dent = 0; if (S.dent) { const d = wrapA(phi - S.dent.phi); dent = S.dent.depth * Math.exp(-d * d / .25 - ((t - S.dent.at) ** 2) / .02); }
+    rr *= (1 + .12 * band * ridge) * (1 - .14 * lop) * (1 + .06 * lump) * (1 - dent) * (1 + .5 * fl * ss(.6, 1, t));
+    ny += .05 * band * ridge + (.12 + .14 * S.crown) * (1 - S.taco) * ss(.86, 1, t) - S.sag * .12 * ss(.5, 1, t);
+    let x = Math.cos(phi) * rr, z = Math.sin(phi) * rr;
+    // sealed with few pleats: a folded half-moon (pressed flat across the fold, a raised crest along it)
+    if (S.taco) {
+      const u = x * S.ca + z * S.sa, w = -x * S.sa + z * S.ca, wk = 1 - S.taco * (.4 + .45 * ss(.2, .95, t));
+      ny += S.taco * .55 * ss(.25, 1, t) * (Math.sqrt(Math.max(0, 1 - (u / 1.05) ** 2)) - .35);
+      x = u * S.ca - w * wk * S.sa; z = u * S.sa + w * wk * S.ca;
+    }
+    // bunched pleats pull it over
+    const lw = ss(.25, 1, t) * .3; x += S.lx * lw; z += S.lz * lw;
+    p.setXYZ(i, x * S.sxz, ny * S.sq, z * S.sxz);
   }
   const tmp = g.clone(); tmp.deleteAttribute('normal'); tmp.deleteAttribute('uv');
   const m = mergeVertices(tmp, 1e-4); m.computeVertexNormals();
@@ -83,6 +115,32 @@ function dumplingGeometry() {
   tmp.dispose(); m.dispose();
   g.translate(0, -.12, 0); g.computeBoundingSphere();
   return g;
+}
+function readShape(sh) {
+  const n = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
+  const pl = Array.isArray(sh.pleats) ? sh.pleats.slice(0, 16) : [];
+  const sig0 = clamp((TAU / Math.max(pl.length, 3)) * .22, .14, .32);
+  const r = rng(n(sh.seed, 7) | 0);
+  const lean = sh.lean || {}, lop = sh.wrapper?.lop || {}, body = sh.body || {}, dent = body.dent;
+  const taco = clamp(n(sh.taco), 0, 1), ta = n(sh.tacoAxis) * D2R, sq = clamp(n(body.squash, 1), .8, 1.15);
+  return {
+    pleats: pl.map((q) => { const sg = sig0 * clamp(n(q.width, 1), .4, 2); return { phi: n(q.deg) * D2R, amp: clamp(n(q.amp, 1), 0, 1.6) * (1 + .4 * n(q.crumple)), lean: n(q.lean), inv: 1 / (2 * sg * sg) }; }),
+    flaps: (sh.flaps || []).slice(0, 8).map((q) => ({ phi: n(q.deg) * D2R, amt: clamp(n(q.amt), 0, 1), w: Math.max(.08, n(q.width, .2)) })),
+    crown: clamp(n(sh.crown, .5), 0, 1), taco, ca: Math.cos(ta), sa: Math.sin(ta),
+    bulge: clamp(n(sh.filling?.bulge ?? sh.bulge), 0, 1), sag: clamp(n(sh.filling?.sag), 0, 1),
+    lop: clamp(n(lop.amt), 0, .6), lopA: n(lop.deg) * D2R, uneven: clamp(n(sh.wrapper?.uneven), 0, 1),
+    lx: n(lean.amt) * Math.cos(n(lean.deg) * D2R), lz: n(lean.amt) * Math.sin(n(lean.deg) * D2R),
+    dent: dent ? { phi: n(dent.deg) * D2R, at: n(dent.at, .6), depth: clamp(n(dent.depth), 0, .2) } : null,
+    sq, sxz: 1 / Math.sqrt(sq), seedA: r() * TAU, seedB: r() * TAU,
+  };
+}
+// one geometry per distinct shape (cached: the wall rebuilds the same few again and again)
+const shapeGeos = new Map();
+export function dumplingGeo(sh) {
+  if (!sh || typeof sh !== 'object') return once('dumplingGeo', dumplingGeometry);
+  const k = hash(JSON.stringify(sh));
+  if (!shapeGeos.has(k)) { if (shapeGeos.size > 48) { const [k0, g0] = shapeGeos.entries().next().value; g0.dispose(); shapeGeos.delete(k0); } shapeGeos.set(k, dumplingGeometry(sh)); }
+  return shapeGeos.get(k);
 }
 function crackleMaps() {
   const S = 256, N = 34, pts = [], r = rng(7);
@@ -386,13 +444,13 @@ const SLOTS = {
 function buildDumplings(r) {
   const n = clamp(r.count | 0 || 3, 1, 6);
   const coats = (r.coatings?.length ? r.coatings : COATING_IDS).filter((c) => COATINGS[c]);
-  const geo = once('dumplingGeo', dumplingGeometry);
-  const rand = rng(hash(JSON.stringify(r)));
+  const shapes = Array.isArray(r.dumplings) ? r.dumplings : [];
+  const rand = rng(hash(JSON.stringify({ c: r.count, co: r.coatings, s: shapes.map((d) => d?.shape?.seed) })));
   const root = new THREE.Group(), mats = [], items = [];
   SLOTS[n].forEach(([sx, sy], i) => {
-    const coating = coats[i % coats.length];
+    const d = shapes[i], coating = COATINGS[d?.coating] ? d.coating : coats[i % coats.length];
     const m = COATINGS[coating](); mats.push(m);
-    const mesh = new THREE.Mesh(geo, m); mesh.rotation.set((rand() - .4) * .25, rand() * Math.PI * 2, 0);
+    const mesh = new THREE.Mesh(dumplingGeo(d?.shape), m); mesh.rotation.set((rand() - .4) * .25, rand() * Math.PI * 2, 0);
     const item = new THREE.Group(); item.add(mesh); item.userData.coating = coating;
     item.position.set(sx * 2 + (rand() - .5) * .1, sy * 1.25, -sy * .4); item.rotation.z = sy ? (rand() - .5) * .5 : (rand() - .5) * .2;
     root.add(item); items.push(item);
