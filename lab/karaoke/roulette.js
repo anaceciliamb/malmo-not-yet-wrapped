@@ -157,7 +157,6 @@ export default async function mount(el, opts = {}) {
               <div class="kb-tk-main">
                 ${C('tk.k', 'span', 'kb-tk-k')}
                 <div class="rw-tk-head"><img class="rw-art" data-el="art" alt="" width="64" height="64" hidden><span class="rw-tk-titles"><span class="kb-tk-song" data-el="tkSong"></span><span class="rw-tk-artist" data-el="tkArtist"></span></span></div>
-                <span class="rw-tk-line" data-el="tkLine"></span>
                 ${C('tk.where', 'span', 'kb-tk-where')}
                 <span class="rw-tk-say" data-el="tkSay"></span>
               </div>
@@ -606,7 +605,7 @@ export default async function mount(el, opts = {}) {
   function fillTicket() {
     const r = S.result;
     E.tkSong.textContent = r.song; E.tkArtist.textContent = r.artist;
-    E.tkLine.textContent = T('tkLine', { n: r.n, t: r.tm });
+    if (E.tkLine) E.tkLine.textContent = T('tkLine', { n: r.n, t: r.tm });
     E.tkSay.textContent = r.line || '';
     E.tkStub.textContent = T('tkStub', { n: String(r.n).padStart(3, '0') });
     if (r.artwork) { E.art.src = r.artwork; E.art.hidden = false; E.art.onerror = () => (E.art.hidden = true); }
