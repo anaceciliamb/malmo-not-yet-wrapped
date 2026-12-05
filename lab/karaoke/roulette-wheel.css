@@ -16,10 +16,6 @@
 .rw-wheel{display:block;touch-action:none;cursor:grab;transform-origin:50% 50%}
 .rw-wheel:active{cursor:grabbing}
 .kb--wheel[data-phase="landed"] .rw-wheel,.kb--wheel[data-phase="spin"] .rw-wheel{cursor:default}
-.rw-tag{position:absolute;left:0;top:0;pointer-events:none;padding:5px 9px 4px;border-radius:999px;background:#fff1fb;color:#0b0612;
-  font-family:var(--font-mono,"Space Mono",monospace);font-weight:700;font-size:10px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
-  box-shadow:0 0 0 1.5px #ff2fd0,0 0 18px rgba(255,47,208,.8);opacity:0;transition:opacity .35s}
-.rw-tag.on{opacity:1}
 
 /* buttons */
 .rw-go{min-width:200px}
@@ -46,28 +42,29 @@
 .rw-msg{font-family:var(--font-serif,"Instrument Serif",serif);font-style:italic;font-size:20px;color:var(--mute);padding:8px 0}
 .rw-sheet .kb-foot{margin:0}
 
-/* the song flying onto the wheel */
-.rw-chip{position:fixed;left:0;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;pointer-events:none;
-  background:linear-gradient(90deg,#9b5cff,#ff2fd0);color:#0b0612;box-shadow:0 0 30px rgba(255,47,208,.6);max-width:280px;transform-origin:50% 50%;
-  font-family:var(--font-display,"Bricolage Grotesque",system-ui,sans-serif)}
-.rw-chip img,.rw-chip .rw-noart{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:none}
-.rw-chip b{font-weight:800;font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ticket printing out of a slot */
 .rw-slot{position:relative;overflow:hidden;padding:0 0 18px;margin-bottom:-18px;border-top:2px solid rgba(246,241,234,.22);max-width:600px;width:100%}
 .rw-slot::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(rgba(0,0,0,.5),transparent);z-index:2;pointer-events:none}
 .rw-ticket{max-width:none}
-.rw-ticket .kb-tk-main{padding-bottom:26px}
+.rw-ticket .kb-tk-main{padding-bottom:22px}
+.rw-tk-say{display:block;margin-top:6px;padding-top:12px;border-top:1px dashed rgba(11,6,18,.3);font-family:var(--font-serif,"Instrument Serif",serif);font-style:italic;
+  font-size:clamp(22px,2.2vw,30px);line-height:1.05;letter-spacing:-.005em;color:#1d0b4f;text-wrap:balance}
+
+/* ?edit only: the wheel's starting songs and the ticket lines */
+.rw-edit{position:absolute;z-index:8;right:var(--gutter);top:calc(env(safe-area-inset-top,0px) + 74px);width:min(420px,calc(100% - 2 * var(--gutter)));
+  font-family:var(--font-mono,"Space Mono",monospace);font-size:11px;letter-spacing:.06em;color:var(--ink)}
+.rw-edit summary{list-style:none;cursor:pointer;margin-left:auto;width:max-content;padding:8px 12px;border-radius:999px;background:#ff4fd8;color:#111;font-weight:700;text-transform:uppercase}
+.rw-edit summary::-webkit-details-marker{display:none}
+.rw-edit[open]{background:rgba(7,6,26,.94);border:1px solid rgba(246,241,234,.18);border-radius:14px;padding:10px 14px 14px;max-height:calc(100% - 140px);overflow:auto;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.rw-edit-k{margin:14px 0 6px;color:var(--mute);text-transform:uppercase}
+.rw-edit-box{white-space:pre-wrap;font-size:13px;line-height:1.6;letter-spacing:0;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05);user-select:text;-webkit-user-select:text}
 .rw-tk-head{display:flex;gap:12px;align-items:center;min-width:0}
 .rw-art{width:64px;height:64px;border-radius:4px;object-fit:cover;flex:none;box-shadow:0 6px 18px rgba(11,6,18,.25)}
 .rw-tk-titles{display:flex;flex-direction:column;min-width:0;gap:6px}
 .rw-tk-artist{font-family:var(--font-mono,"Space Mono",monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
 .rw-tk-line{font-family:var(--font-mono,"Space Mono",monospace);font-weight:700;font-size:clamp(14px,1.5vw,18px);letter-spacing:.04em}
-.rw-sign{position:relative;display:flex;align-items:flex-end;height:46px;margin-top:4px;border-bottom:1px solid rgba(11,6,18,.35)}
-.rw-sign>span{position:absolute;left:0;bottom:-18px;font-family:var(--font-mono,"Space Mono",monospace);font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
-.rw-sign svg{width:180px;height:50px;overflow:visible}
-.rw-sign path{fill:none;stroke:#1d0b4f;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
-.rw-signed{color:var(--hot);text-shadow:0 0 12px var(--neon);margin-right:8px}
 .rw-actions .kb-link{margin-left:6px}
 
 @media (max-width:899px){
@@ -80,8 +77,6 @@
   .rw-ticket .kb-tk-where{font-size:17px}
   .rw-ticket .kb-tk-stub{width:54px}
   .rw-art{width:48px;height:48px}
-  .rw-sign{height:38px}
-  .rw-sign svg{width:150px;height:42px}
   .rw-actions .kb-btn{min-height:52px}
   .kb--wheel .rw-act>.kb-foot{display:none}
 }

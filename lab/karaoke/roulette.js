@@ -1,38 +1,61 @@
 // site/lab/karaoke/roulette.js — Song roulette sign-up, as a wheel. No mic.
-// 1 The wheel is there from the start, full of everyone's songs.  2 Add yours (iTunes search): it flies in and takes a slot.
+// 1 The wheel is there from the start, full of everyone's songs.  2 Add yours (iTunes search): your slice grows into the wheel.
 // 3 Spin. Ticks, radio-dial snippets while it turns; it hangs on the peg, drops back, plays ~10 s of the preview and drops the
-//   vocal out ("Your turn."), prints a queue ticket; hold to sign.  Anyone can land on any song, your own included.
+//   vocal out ("Your turn."), prints a queue ticket with a line from copy.lines.  Anyone can land on any song, your own included.
 // LOCAL STUB: the shared pool lives in localStorage behind `pool` (list/add/remove) until a real database exists.
 // Copy: every plain string below is editable in place with ?edit (site/lab/_edit/copyedit.js). Function lines are templates.
+// `seeds` (the wheel's starting songs) and `lines` (ticket lines) are multiline strings, one row per line; ?edit shows them as blocks.
 import { EASE, BACK, clamp, esc, addCss, lifecycle, audioKit } from './kit.js';
-import { editable, bindCopy } from '../_edit/copyedit.js';
+import { editable, bindCopy, editing } from '../_edit/copyedit.js';
 
 export const copy = editable('karaoke', {
   kicker: 'Karaoke. Camping. Late.',
   intro: { title: 'Everyone’s songs.', sub: 'Put one on the wheel. Spin. Sing what it lands on.', add: 'Add your song' },
   search: { title: 'Add your song', ph: 'Song or artist', none: 'Nothing found.', error: 'Search is down. Try again.', credit: 'Search and previews: iTunes', close: 'Close' },
   added: { title: 'It’s on the wheel.', sub: 'Anyone could land on it. Including you.', change: 'Change song' },
-  yours: 'Yours',
   spin: 'Spin',
   nospin: 'No re-spins.',
   landed: { title: 'It’s yours.', own: 'Your own song.', sub: 'Listen.', turn: 'Your turn.' },
   again: 'Play again',
-  tk: { k: 'Queue ticket', where: 'Camping. Wed 9 Dec.', sign: 'Sign here' },
-  hold: 'Hold to sign',
-  signed: 'Signed.',
+  tk: { k: 'Queue ticket', where: 'Camping. Wed 9 Dec.' },
   done: 'Done',
   note: 'Kept on this device for now.',
+  // the wheel's starting songs, one per line: Title — Artist (previews come from iTunes)
+  seeds: `Dancing Queen — ABBA
+I Will Survive — Gloria Gaynor
+Africa — Toto
+Total Eclipse of the Heart — Bonnie Tyler
+Livin’ on a Prayer — Bon Jovi
+Don’t Stop Me Now — Queen
+Mr. Brightside — The Killers
+Toxic — Britney Spears
+Take On Me — a-ha
+I Wanna Dance with Somebody — Whitney Houston
+Wannabe — Spice Girls
+Dancing On My Own — Robyn`,
+  // printed on the ticket, one picked at random each time
+  lines: `You’ll definitely sing this.
+This will probably be very not good.
+There is no way out of this.
+You know more of the words than you think.
+Someone will film it.
+The chorus is the easy part.
+Nobody leaves before you sing.
+It’s in a key you don’t have.
+You’ll be fine. Mostly.
+People will remember this.
+Start quiet. It won’t help.
+Others have done worse. Not many.`,
   // templates
   count: ({ n }) => `${n} songs on the wheel`,
   tkLine: ({ n, t }) => `#${n} · approx ${t}`,
   tkStub: ({ n }) => `No. ${n}`,
 });
+const rows = (txt) => String(txt || '').split('\n').map((l) => l.trim()).filter(Boolean);
+/** "Title — Artist" rows (also accepts – or -). */
+export const parseSeeds = (txt) => rows(txt).map((l) => { const m = l.split(/\s+[—–-]\s+/); return { song: m[0].trim(), artist: m.slice(1).join(' - ').trim() }; }).filter((x) => x.song);
 
-// The wheel's starting songs. Shown straight away; iTunes fills in previews and artwork.
-const SEEDS = [['Dancing Queen', 'ABBA'], ['I Will Survive', 'Gloria Gaynor'], ['Africa', 'Toto'], ['Total Eclipse of the Heart', 'Bonnie Tyler'],
-  ['Livin’ on a Prayer', 'Bon Jovi'], ['Don’t Stop Me Now', 'Queen'], ['Mr. Brightside', 'The Killers'], ['Toxic', 'Britney Spears'], ['Take On Me', 'a-ha'],
-  ['I Wanna Dance with Somebody', 'Whitney Houston'], ['Wannabe', 'Spice Girls'], ['Dancing On My Own', 'Robyn']];
-const KEY = 'kb-roulette', POOL = 'kb-pool', DEV = 'kb-device', MAX_OTHERS = 15;
+const KEY = 'kb-roulette', POOL = 'kb-pool', DEV = 'kb-device', SEEDCACHE = 'kb-seedcache', LASTLINE = 'kb-lastline', MAX_SLOTS = 16;
 
 // ---------------------------------------------------------------- the shared pool (local stub)
 // Swap the bodies for fetch() calls to a real API (e.g. a Vercel function + small DB); the shape stays.
@@ -58,15 +81,26 @@ export async function searchSongs(term, { limit = 8, signal } = {}) {
   return (j.results || []).filter((x) => x.kind === 'song' && x.previewUrl).map(toTrack);
 }
 const norm = (s) => String(s).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-let seeding = null;
-function ensureSeed() {
-  return (seeding ||= (async () => {
-    const have = await pool.list();
-    if (have.some((t) => t.by === 'seed')) return;
-    const got = await Promise.all(SEEDS.map(([song, artist]) => searchSongs(`${song} ${artist}`, { limit: 5 })
-      .then((r) => { const hit = r.find((x) => norm(x.artist).includes(norm(artist))) || r[0]; return hit ? { ...hit, song, artist } : null; }).catch(() => null)));
-    for (const t of got.filter(Boolean)) await pool.add(t, 'seed');
-  })().catch(() => {}));
+// Seed songs keep the copy's title/artist; iTunes only adds id, artwork and preview (cached on this device).
+const seedKey = (x) => norm(x.song + ' ' + x.artist);
+function seedTrack(x) {
+  const k = seedKey(x), c = ls.get(SEEDCACHE, {})[k];
+  return { id: c?.id || 'seed:' + k, seedKey: k, song: x.song, artist: x.artist, artwork: c?.artwork || '', thumb: c?.thumb || '', previewUrl: c?.previewUrl || '' };
+}
+/** Look up seeds missing from the cache. Resolves true if anything new came in. */
+async function lookupSeeds(list) {
+  const todo = list.filter((x) => !ls.get(SEEDCACHE, {})[seedKey(x)]); if (!todo.length) return false;
+  const got = await Promise.all(todo.map((x) => searchSongs(`${x.song} ${x.artist}`, { limit: 5 })
+    .then((r) => r.find((h) => !x.artist || norm(h.artist).includes(norm(x.artist))) || r[0] || null).catch(() => null)));
+  const c = ls.get(SEEDCACHE, {}); let any = false;
+  todo.forEach((x, i) => { const h = got[i]; if (h) { c[seedKey(x)] = { id: h.id, artwork: h.artwork, thumb: h.thumb, previewUrl: h.previewUrl }; any = true; } });
+  ls.set(SEEDCACHE, c); return any;
+}
+/** A different ticket line each time (never the same twice in a row on this device). */
+function pickLine() {
+  const all = rows(copy.lines); if (!all.length) return '';
+  const last = ls.get(LASTLINE, ''); const pool2 = all.length > 1 ? all.filter((l) => l !== last) : all;
+  const l = pool2[(Math.random() * pool2.length) | 0]; ls.set(LASTLINE, l); return l;
 }
 
 // ---------------------------------------------------------------- wheel look
@@ -87,7 +121,6 @@ export default async function mount(el, opts = {}) {
   const L = lifecycle(), A = audioKit(sound);
   let dead = false;
   const me = deviceId();
-  const seeded = ensureSeed();
 
   const root = document.createElement('div');
   root.className = 'kb kb--wheel'; root.setAttribute('data-interactive', '');
@@ -126,15 +159,13 @@ export default async function mount(el, opts = {}) {
                 <div class="rw-tk-head"><img class="rw-art" data-el="art" alt="" width="64" height="64" hidden><span class="rw-tk-titles"><span class="kb-tk-song" data-el="tkSong"></span><span class="rw-tk-artist" data-el="tkArtist"></span></span></div>
                 <span class="rw-tk-line" data-el="tkLine"></span>
                 ${C('tk.where', 'span', 'kb-tk-where')}
-                <span class="rw-sign"><svg viewBox="0 0 220 60" aria-hidden="true"><path data-el="sig" pathLength="1" d="M8 42c12-20 22-30 26-24s-10 26-4 26 18-34 26-30-8 26 0 26 12-18 20-18-2 14 6 14 14-22 22-22-4 22 6 22c10 0 16-16 26-16s0 14 8 14 18-12 30-12 20 6 26 4"/></svg>${C('tk.sign')}</span>
+                <span class="rw-tk-say" data-el="tkSay"></span>
               </div>
               <div class="kb-tk-stub"><span data-el="tkStub"></span></div>
             </div>
           </div>
           <div class="kb-row rw-actions" data-when="landed" data-el="actions">
-            <button class="kb-btn kb-pri kb-hold" type="button" data-el="hold" data-signed="0"><i></i>${C('hold', 'span', 'kb-lbl')}</button>
-            ${C('signed', 'span', 'rw-signed t-kicker', 'data-signed="1"')}
-            <button class="kb-btn kb-pri" type="button" data-act="done" data-signed="1">${C('done')}</button>
+            <button class="kb-btn kb-pri rw-go" type="button" data-act="done">${C('done')}</button>
             <button class="kb-link" type="button" data-act="again" data-el="againBtn" hidden>${C('again')}</button>
           </div>
           ${C('note', 'p', 'kb-foot', 'data-when="landed"')}
@@ -142,15 +173,20 @@ export default async function mount(el, opts = {}) {
       </div>
       <div class="rw-stage" data-el="stage">
         <canvas class="rw-wheel" data-el="cv" role="img"></canvas>
-        ${C('yours', 'span', 'rw-tag', 'data-el="tag" aria-hidden="true"')}
       </div>
-    </section>`;
+    </section>
+    ${editing ? `<details class="rw-edit" data-el="edit"><summary>Songs · lines</summary>
+      <p class="rw-edit-k">Wheel songs. One per line: Title — Artist</p>
+      <div class="rw-edit-box" data-copy="karaoke:seeds" data-multiline></div>
+      <p class="rw-edit-k">Ticket lines. One per line, one is picked each time</p>
+      <div class="rw-edit-box" data-copy="karaoke:lines" data-multiline></div>
+    </details>` : ''}`;
   el.appendChild(root);
   const E = {}; root.querySelectorAll('[data-el]').forEach((n) => (E[n.dataset.el] = n));
   bindCopy(root);
   const ctx = E.cv.getContext('2d');
 
-  const S = { phase: 'intro', th: Math.random() * 360, vel: 0, flap: 0, lastIdx: -1, spin: null, drag: null, result: null, signed: false, own: false, turn: false,
+  const S = { phase: 'intro', th: Math.random() * 360, vel: 0, flap: 0, lastIdx: -1, spin: null, drag: null, result: null, own: false, turn: false,
     running: false, started: false, segs: [], target: -1, added: null, grains: [], tGrain: null, tFull: null, hiss: null, playing: null, glow: 0, t: 0 };
   let size = 300, R = 140, cx = 150, cy = 150, dpr = 1, labelCache = new Map();
 
@@ -165,7 +201,6 @@ export default async function mount(el, opts = {}) {
       if (on && n.dataset.turn) on = (n.dataset.turn === '1') === S.turn;
       n.hidden = !on;
     });
-    root.querySelectorAll('[data-signed]').forEach((n) => { n.hidden = (n.dataset.signed === '1') !== S.signed; });
     const locked = S.phase === 'landed';
     E.spin.classList.toggle('is-locked', locked);
     E.spin.disabled = S.phase === 'adding' || S.phase === 'spinning' || S.phase === 'settle';
@@ -186,13 +221,12 @@ export default async function mount(el, opts = {}) {
       { duration: reduced ? 300 : 800, delay: d0 + i * 70, easing: EASE, fill: 'backwards' }));
   }
 
-  // ---------------- the wheel's songs
-  const fallback = () => SEEDS.map(([song, artist], k) => ({ id: 'fb' + k, song, artist, artwork: '', thumb: '', previewUrl: '' }));
+  // ---------------- the wheel's songs: newest picks from other people, topped up with the starting songs (copy.seeds)
   async function others() {
-    const mine = (await pool.list()).filter((t) => t.by === me);
-    const seen = new Set(mine.map((t) => t.id));
-    const rows = (await pool.list()).filter((t) => t.by !== me).reverse().filter((t) => (seen.has(t.id) ? false : seen.add(t.id))).slice(0, MAX_OTHERS).reverse();
-    return rows.length ? rows : fallback();
+    const all = await pool.list(), mine = all.filter((t) => t.by === me), seen = new Set(mine.map((t) => t.id));
+    const people = all.filter((t) => t.by !== me && t.by !== 'seed').reverse().filter((t) => (seen.has(t.id) ? false : seen.add(t.id))).slice(0, MAX_SLOTS).reverse();
+    const seeds = parseSeeds(copy.seeds).map(seedTrack).filter((t) => (seen.has(t.id) ? false : seen.add(t.id))).slice(0, Math.max(0, MAX_SLOTS - people.length));
+    return [...seeds, ...people];
   }
   const seg = (t, mine = false, w = 1) => ({ t, mine, w, tw: w });
   async function buildWheel() {
@@ -200,19 +234,15 @@ export default async function mount(el, opts = {}) {
     S.added = mineRow;
     S.segs = list.map((t) => seg(t));
     if (mineRow) S.segs.splice(Math.floor(S.segs.length / 2), 0, seg(mineRow, true));
+    if (!S.segs.length) S.segs = [seg({ id: 'empty', song: '…', artist: '', previewUrl: '' })];
     labelCache.clear(); count();
   }
-  /** Seeds came back from iTunes: swap the placeholder rows for real ones (same titles), so they get previews. */
-  async function refreshOthers() {
-    if (!S.segs.some((s) => String(s.t.id).startsWith('fb'))) return;
-    const list = await others(); if (list[0]?.id?.startsWith?.('fb')) return;
-    const byName = new Map(list.map((t) => [norm(t.song), t]));
-    S.segs.forEach((s) => { if (String(s.t.id).startsWith('fb') && byName.has(norm(s.t.song))) s.t = byName.get(norm(s.t.song)); });
-    const used = new Set(S.segs.map((s) => s.t.id));
-    list.filter((t) => !used.has(t.id)).forEach((t) => { const i = S.segs.findIndex((s) => String(s.t.id).startsWith('fb')); if (i >= 0) S.segs[i].t = t; });
-    labelCache.clear();
+  /** Previews for the starting songs came in: fill them into the slices (titles stay as written). */
+  function refreshSeeds() {
+    S.segs.forEach((s) => { if (s.t.seedKey) s.t = seedTrack(s.t); });
     if (S.phase === 'idle' && !S.result) preload();
   }
+  function loadSeeds() { lookupSeeds(parseSeeds(copy.seeds)).then((any) => { if (any && !dead) refreshSeeds(); }); }
   function count() { const n = S.segs.filter((s) => !s.dying && !s.waiting).length; E.count.textContent = T('count', { n }); E.cv.setAttribute('aria-label', T('count', { n })); }
   // geometry: segment starts in wheel degrees
   function arcs() {
@@ -310,21 +340,7 @@ export default async function mount(el, opts = {}) {
     g.beginPath(); g.moveTo(-pw / 2, 0); g.lineTo(pw / 2, 0); g.lineTo(0, ph); g.closePath();
     g.fillStyle = '#fff1fb'; g.shadowColor = '#ff2fd0'; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0;
     g.restore();
-    placeTag(ar);
   }
-  // "Yours" tag rides on the rim with your segment
-  function placeTag(ar) {
-    const i = S.segs.findIndex((s) => s.mine);
-    const on = i >= 0 && S.segs[i].w > .5 && S.phase !== 'intro' && S.phase !== 'search' && !(S.phase === 'landed' && i === S.target);
-    E.tag.classList.toggle('on', on); if (i < 0) return;
-    // just outside the rim (clear of the peg), kept inside the stage
-    const st = E.stage.getBoundingClientRect(), a = rad(ar[i].a + ar[i].span / 2 + S.th), c = Math.cos(a), s = Math.sin(a);
-    const tw = E.tag.offsetWidth || 60, th = E.tag.offsetHeight || 20, rr = R + 8 + Math.abs(c) * tw / 2 + Math.abs(s) * th / 2;
-    const ox = (st.width - size) / 2, oy = (st.height - size) / 2;
-    const x = clamp(ox + cx + c * rr, tw / 2, st.width - tw / 2), y = clamp(oy + cy + s * rr, th / 2, st.height - th / 2);
-    E.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
-  }
-
   // ---------------- 1: add a song
   let searchAbort = null, searchTimer = 0, found = [];
   function rowHtml(t, i) {
@@ -366,39 +382,25 @@ export default async function mount(el, opts = {}) {
     S.added = await pool.add(t);
     btn.classList.add('is-picked');
     A.blip(880, { dur: .08, gain: .08 });
-    const from = (btn.querySelector('img,.rw-noart') || btn).getBoundingClientRect();
     E.q.blur();
     go('adding');
     reveal([...E.text.children], 150);
-    flyIn(t, from);
+    slotIn(t);
   }
-  /** The chip flies from the result row to the peg; the wheel opens a slot under it and your song takes it. */
-  function flyIn(t, from) {
-    // insert right after the segment under the peg, and keep the new one centred under the peg while it grows
-    let at = idxAt() + 1;
-    S.segs.forEach((s) => { if (s.mine || (!s.mine && s.t.id === t.id)) { s.tw = 0; s.mine = false; s.dying = true; } });
+  /** The wheel turns a gap under the peg and your slice grows into it. */
+  function slotIn(t) {
+    const at = idxAt() + 1;
+    S.segs.forEach((s) => { if (s.mine || s.t.id === t.id) { s.tw = 0; s.mine = false; s.dying = true; } });
     const nu = seg(t, true, 0); nu.tw = 1; nu.waiting = true;
     S.segs.splice(at, 0, nu); labelCache.clear();
-    const cr = E.cv.getBoundingClientRect(), tx = cr.left + cx, ty = cr.top + cy - R * .62;
-    const chip = document.createElement('div'); chip.className = 'rw-chip';
-    chip.innerHTML = `${t.thumb ? `<img src="${esc(t.thumb)}" alt="">` : '<span class="rw-noart"></span>'}<b>${esc(t.song)}</b>`;
-    document.body.appendChild(chip);
-    const cw = chip.offsetWidth, ch = chip.offsetHeight;
-    const x0 = from.left - 6, y0 = from.top + from.height / 2 - ch / 2;
-    const dur = reduced ? 250 : 820;
-    const anim = chip.animate([
-      { transform: `translate(${x0}px,${y0}px) scale(1)`, opacity: 1 },
-      { transform: `translate(${(x0 + tx - cw / 2) / 2}px,${Math.min(y0, ty) - 60}px) scale(.9) rotate(-4deg)`, opacity: 1, offset: .45 },
-      { transform: `translate(${tx - cw / 2}px,${ty - ch / 2}px) scale(.45) rotate(0deg)`, opacity: 0 },
-    ], { duration: dur, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
-    L.later(dur * .72, () => {
+    const wait = reduced ? 0 : 420;
+    L.later(wait, () => {
       nu.waiting = false; S.grow = { t: 0, dur: reduced ? .2 : .9 };
       A.blip(660, { dur: .1, gain: .07 }); A.blip(990, { dur: .12, gain: .07, when: .08 }); A.blip(1320, { dur: .3, gain: .06, when: .16 });
       S.glow = 1; count();
       if (!reduced) E.count.animate([{ color: '#fff1fb', textShadow: '0 0 12px #ff2fd0' }, { color: '', textShadow: 'none' }], { duration: 1200, easing: EASE });
     });
-    anim.onfinish = () => chip.remove();
-    L.later(dur * .72 + (reduced ? 250 : 1000), () => {
+    L.later(wait + (reduced ? 250 : 1000), () => {
       S.segs = S.segs.filter((s) => !s.dying); S.segs.forEach((s) => (s.w = s.tw)); labelCache.clear(); count();
       S.grow = null;
       if (!dead) { go('idle', { flip: false }); preload(); if (!reduced) E.spinRow.animate([{ transform: 'scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, easing: BACK, fill: 'backwards' }); }
@@ -593,7 +595,7 @@ export default async function mount(el, opts = {}) {
   function land() {
     const t = S.segs[S.target].t, n = 3 + Math.floor(Math.random() * 58), mins = 21 * 60 + 40 + n * 3 + Math.floor(Math.random() * 3);
     S.own = !!S.segs[S.target].mine;
-    S.result = { ...t, n, tm: `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, signed: false, own: S.own, added: S.added ? { id: S.added.id, song: S.added.song, artist: S.added.artist } : null };
+    S.result = { ...t, n, tm: `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, line: pickLine(), own: S.own, added: S.added ? { id: S.added.id, song: S.added.song, artist: S.added.artist } : null };
     ls.set(KEY, S.result);
     hissStop(); chime();
     go('landed');
@@ -605,6 +607,7 @@ export default async function mount(el, opts = {}) {
     const r = S.result;
     E.tkSong.textContent = r.song; E.tkArtist.textContent = r.artist;
     E.tkLine.textContent = T('tkLine', { n: r.n, t: r.tm });
+    E.tkSay.textContent = r.line || '';
     E.tkStub.textContent = T('tkStub', { n: String(r.n).padStart(3, '0') });
     if (r.artwork) { E.art.src = r.artwork; E.art.hidden = false; E.art.onerror = () => (E.art.hidden = true); }
   }
@@ -618,29 +621,6 @@ export default async function mount(el, opts = {}) {
     }
   }
 
-  // hold to sign
-  let holdA = null;
-  function startHold(e) {
-    if (S.signed || !S.result) return; e?.preventDefault?.();
-    holdA?.cancel();
-    holdA = E.sig.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: reduced ? 500 : 1100, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'forwards' });
-    E.hold.querySelector('i').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: reduced ? 500 : 1100, easing: 'linear', fill: 'forwards' });
-    holdA.onfinish = sign;
-  }
-  function endHold() { if (S.signed || !holdA) return; holdA.onfinish = null; holdA.reverse(); E.hold.querySelector('i').getAnimations().forEach((a) => a.reverse()); }
-  function sign() {
-    if (S.signed || dead) return; S.signed = true; S.result.signed = true; ls.set(KEY, S.result);
-    A.blip(1046, { dur: .18, gain: .08 }); A.blip(1568, { dur: .4, gain: .07, when: .09 });
-    E.ticket.classList.add('is-signed');
-    if (!reduced) E.ticket.animate([{ transform: 'none' }, { transform: 'translateY(4px) rotate(.4deg)' }, { transform: 'none' }], { duration: 320, easing: BACK });
-    show();
-    E.actions.querySelector('[data-act="done"]').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: EASE });
-  }
-  L.on(E.hold, 'pointerdown', startHold);
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => L.on(E.hold, ev, endHold));
-  L.on(E.hold, 'keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHold(e); });
-  L.on(E.hold, 'keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') endHold(); });
-
   L.on(root, 'click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || !root.contains(b)) return;
     const a = b.dataset.act;
@@ -651,7 +631,7 @@ export default async function mount(el, opts = {}) {
     else if (a === 'again') { A.want(); if (!S.tFull && S.result) S.tFull = decode(S.result); backingTrack(); }
     else if (a === 'done') {
       stopPlay(); const r = S.result;
-      onDone({ song: r.song, artist: r.artist, preview: r.previewUrl || null, artwork: r.artwork, previewUrl: r.previewUrl, queue: r.n, eta: r.tm, signed: S.signed, own: !!r.own,
+      onDone({ song: r.song, artist: r.artist, preview: r.previewUrl || null, artwork: r.artwork, previewUrl: r.previewUrl, queue: r.n, eta: r.tm, line: r.line || '', own: !!r.own,
         addedSong: r.added || (S.added && { id: S.added.id, song: S.added.song, artist: S.added.artist }) || null });
     }
   });
@@ -662,14 +642,19 @@ export default async function mount(el, opts = {}) {
   const saved = ls.get(KEY, null);
   if (saved?.song) {
     // a spin already happened on this device (no re-spins, even after a reload)
-    S.result = saved; S.signed = !!saved.signed; S.own = !!saved.own; S.turn = true;
+    S.result = saved; S.own = !!saved.own; S.turn = true; if (!saved.line) saved.line = pickLine();
     let i = S.segs.findIndex((s) => s.t.id === saved.id); if (i < 0) { S.segs[0].t = saved; i = 0; }
     S.target = i; const a = arcs()[i]; S.th = -(a.a + a.span / 2);
     S.phase = 'landed'; show(); printTicket(false); E.againBtn.hidden = false;
-    if (S.signed) { E.sig.style.strokeDashoffset = 0; E.ticket.classList.add('is-signed'); }
   } else if (S.added) { const ar = arcs(), i = S.segs.findIndex((s) => s.mine); S.th = -(ar[i].a + ar[i].span / 2); S.phase = 'idle'; show(); preload(); }
   else show();
-  seeded.then(() => { if (dead || S.result) return; if (S.phase === 'intro' && !S.segs.some((s) => !String(s.t.id).startsWith('fb'))) buildWheel(); else refreshOthers(); });
+  loadSeeds();
+  // ?edit: the starting songs were changed -> rebuild the wheel (unless a spin is under way or done; it shows next time)
+  L.on(root, 'copychange', async (e) => {
+    if (e.detail?.path !== 'seeds' || S.result || !['intro', 'search', 'idle'].includes(S.phase)) return;
+    await buildWheel(); if (S.phase === 'idle') { const ar = arcs(), i = S.segs.findIndex((x) => x.mine); if (i >= 0) S.th = -(ar[i].a + ar[i].span / 2); preload(); }
+    S.glow = 1; draw(); loadSeeds();
+  });
   document.fonts?.load?.('800 16px "Bricolage Grotesque"').then(() => { labelCache.clear(); draw(); }).catch(() => {});
 
   const ro = new ResizeObserver(() => fit()); ro.observe(E.stage);
@@ -687,9 +672,9 @@ export default async function mount(el, opts = {}) {
       }
     },
     stop() { S.running = false; cancelAnimationFrame(raf); stopPlay(); hissStop(); },
-    destroy() { this.stop(); dead = true; holdA?.cancel(); searchAbort?.abort(); clearTimeout(searchTimer); L.abort(); ro.disconnect(); document.querySelectorAll('.rw-chip').forEach((c) => c.remove()); root.remove(); rmCss(); A.close(); },
+    destroy() { this.stop(); dead = true; searchAbort?.abort(); clearTimeout(searchTimer); L.abort(); ro.disconnect(); root.remove(); rmCss(); A.close(); },
     reset: resetLocal,
-    get state() { return { phase: S.phase, result: S.result, signed: S.signed, index: S.segs.length ? idxAt() : -1, target: S.target, slots: S.segs.length, mine: S.segs.findIndex((s) => s.mine), grains: S.grains.length, tGrain: !!S.tGrain }; },
+    get state() { return { phase: S.phase, result: S.result, index: S.segs.length ? idxAt() : -1, target: S.target, slots: S.segs.length, mine: S.segs.findIndex((s) => s.mine), grains: S.grains.length, tGrain: !!S.tGrain }; },
     _advance(ms) { const ticks = []; for (let t = 0; t < ms; t += 16) { const k = S.lastIdx; step(16); if (S.lastIdx !== k) ticks.push(Math.round(t)); } return ticks; }, // test hook
   };
 }

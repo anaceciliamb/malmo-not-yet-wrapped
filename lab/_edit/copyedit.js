@@ -8,6 +8,8 @@
 // Edit mode: add ?edit to the URL (sticks until ?edit=0). Tap any text, type, tap away: saved on this device.
 // The panel can copy every change as JSON (send it over and it gets baked in) or reset.
 // Only plain strings are editable; function-valued lines (templates) are left alone.
+// Multiline blocks: add data-multiline to the element. Enter inserts a newline there; each row is trimmed, empty rows dropped.
+// After a save the element fires a bubbling 'copychange' event, detail { ns, path, value }, so a page can react (e.g. rebuild).
 
 const LS = 'malmo.copy.v1';
 const q = new URLSearchParams(location.search);
@@ -55,14 +57,21 @@ export function bindCopy(root = document) {
     el.classList.add('ce');
     // editing a label inside a button must not fire the button
     ['click', 'pointerdown', 'pointerup', 'touchstart'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), true));
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    const multi = el.hasAttribute('data-multiline');
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (multi) { if (e.metaKey || e.ctrlKey) { e.preventDefault(); el.blur(); } return; } // newline; Cmd/Ctrl+Enter finishes
+      e.preventDefault(); el.blur();
+    });
     el.addEventListener('blur', () => {
-      const txt = el.textContent.trim();
+      const txt = multi ? el.innerText.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n') : el.textContent.trim();
+      if (multi && el.textContent !== txt) el.textContent = txt;
       const all = load(); all[ns] ??= {};
       set(all[ns], p, txt); save(all);
       set(registry.get(ns), p, txt);
       root.querySelectorAll(`[data-copy="${el.dataset.copy}"]`).forEach((o) => { if (o !== el) o.textContent = txt; });
       panel?.refresh();
+      el.dispatchEvent(new CustomEvent('copychange', { bubbles: true, detail: { ns, path: p, value: txt } }));
     });
   });
   if (editing) mountPanel();
@@ -75,6 +84,7 @@ function mountPanel() {
   css.textContent = `
   .ce{outline:1px dashed rgba(255,79,216,.75);outline-offset:3px;border-radius:2px;cursor:text;-webkit-user-select:text;user-select:text}
   .ce:focus{outline:2px solid #ff4fd8;background:rgba(255,79,216,.08)}
+  .ce[data-multiline]{white-space:pre-wrap}
   #ce-panel{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;display:flex;gap:6px;align-items:center;
     padding:6px 6px 6px 14px;border-radius:999px;background:#111;color:#fff;font:700 11px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 8px 30px rgba(0,0,0,.35)}
   #ce-panel button{all:unset;cursor:pointer;padding:9px 12px;border-radius:999px;background:#2a2a2a}
