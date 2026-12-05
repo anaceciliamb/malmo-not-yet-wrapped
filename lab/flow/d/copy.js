@@ -1,0 +1,89 @@
+// Every word on the page. Short, plain, sentence case. Editable in place with ?edit (site/lab/_edit/copyedit.js).
+// Plain strings only; {placeholders} are filled with fill(). Strings rendered as-is carry data-copy="path" in the DOM.
+import { editable, bindCopy } from '../../_edit/copyedit.js';
+
+export const copy = editable('flowD', {
+  meta: { title: 'Malmö, not yet wrapped' },
+  pass: {
+    kicker: 'Malmö · Christmas party',
+    date: '09.12',
+    day: 'Wednesday.',
+    hint: 'Everything here can be tapped.',
+    progress0: 'Three stops. Make one thing at each.',
+    progress1: 'One down. Two to go.',
+    progress2: 'One to go.',
+    progress3: 'All three made.',
+    todo: 'To do',
+    done: 'This is your pass.',
+    save: 'Save my pass',
+    nameLabel: 'Your name',
+    namePh: 'Your name',
+    lineLabel: 'Your line',
+    shuffle: 'Another line',
+    add: 'Add to the wall',
+    seeWall: 'See the wall',
+    edit: 'Edit',
+    redo: 'Make it again',
+  },
+  stops: {
+    drink: { time: '16:00', title: 'Pre-drinks', venue: 'Office', info: 'Bubbles at the office. Mix the first drink.', btn: 'Create drink' },
+    dumplings: { time: '18:00', title: 'Dinner', venue: 'Såjja', info: 'Asian fusion at Såjja. Fold your dumplings.', btn: 'Fold dumplings' },
+    karaoke: { time: 'Late', title: 'Karaoke', venue: 'Camping', info: 'Karaoke at Camping. The drum picks your song.', btn: 'Spin a song' },
+  },
+  // the result, in a few words, on the closed row
+  summary: {
+    drink: '{name}, {how}',
+    shaken: 'shaken',
+    layered: 'layered',
+    dumplings: '{count} dumplings',
+    karaoke: '{song} · {artist}',
+  },
+  // the personal two-liner under the name. Dry, plain, no puns.
+  // A line is only offered when its {placeholders} exist for this person and it stays short.
+  // {drink} drink name · {n} dumplings · {more} n + 2 · {song} · {artist}
+  lines: {
+    first: {
+      a: '100% coming.',
+      b: 'Coming straight from work.',
+      c: 'There at four.',
+      d: 'Bringing a coat this time.',
+      e: 'Drinking {drink}.',
+      f: 'First round: {drink}.',
+      g: 'Mixing my own.',
+      h: '{n} dumplings, minimum.',
+      i: 'Here for the dumplings.',
+    },
+    second: {
+      a: 'Definitely singing.',
+      b: 'Staying late.',
+      c: 'Not leaving first.',
+      d: 'Last one out.',
+      e: 'Singing {song}.',
+      f: 'Doing a {artist} song.',
+      g: 'Taking the mic.',
+      h: 'Singing, whatever comes up.',
+      i: 'Ordering {more} dumplings.',
+    },
+  },
+  stub: {
+    kicker: 'Stand-in',
+    close: 'Close',
+    drink: { title: 'Mix a drink.', colors: 'Pick two or three colours.', name: 'Name it', namePh: 'Drink name', shaken: 'Shaken', layered: 'Layered', go: 'Serve', noname: 'House special' },
+    dumplings: { title: 'Fold dumplings.', sub: 'The real game drops here. For now, tap done.', go: 'Done' },
+    karaoke: { title: 'Spin a song.', sub: 'The drum lands on one. You sing it.', spin: 'Spin', again: 'Spin again', take: 'Take it' },
+  },
+  dev: { reset: 'Reset', soundOn: 'Sound on', soundOff: 'Sound off', drink: 'Drink: {style}' },
+});
+
+// '{a} and {b}' + { a, b } -> string; missing value -> null
+export const fill = (s, vars = {}) => {
+  let ok = true;
+  const out = String(s).replace(/\{(\w+)\}/g, (_, k) => { const v = vars[k]; if (v == null || v === '') { ok = false; return ''; } return String(v); });
+  return ok ? out : null;
+};
+// HTML for a bound, editable plain string
+const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const get = (path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), copy);
+export const T = (path, tag = 'span', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-copy="${path}">${escH(get(path))}</${tag}>`;
+export { bindCopy };
+export default copy;

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Result stills</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  body{margin:0;padding:16px;font:12px/1.4 ui-monospace,monospace;background:#f4f3f0;color:#111}
+  .row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  .row.dark{background:#0b0a12;padding:12px;border-radius:12px;color:#eee}
+  canvas{width:var(--s,180px);height:var(--s,180px);background:repeating-conic-gradient(#0000 0 25%,#0001 0 50%) 0 0/16px 16px;border-radius:8px}
+</style>
+</head>
+<body style="--s:180px">
+<p>Dev page: renderStill() from elements.js, on light and dark.</p>
+<div class="row" id="light"></div>
+<div class="row dark" id="dark"></div>
+<script type="module">
+import { renderStill } from './elements.js';
+const jobs = [
+  ['drink', { name: 'Pink static', colors: ['#ff3d9a', '#ffb13d'], shaken: true }, { drinkStyle: 'martini' }],
+  ['drink', { name: 'Office hours', colors: ['#8a3dff', '#2ec5ff', '#eafcff'], shaken: false }, { drinkStyle: 'martini' }],
+  ['drink', { name: 'Pink static', colors: ['#ff3d9a', '#ffb13d'], shaken: true }, { drinkStyle: 'etched' }],
+  ['drink', { name: 'Last train home', colors: ['#c8ff3d', '#eafcff'], shaken: false }, { drinkStyle: 'etched' }],
+  ['dumplings', { count: 5, coatings: ['goldleaf', 'enamel', 'titanium', 'rosegold', 'holo'] }, {}],
+  ['karaoke', { song: 'Dancing On My Own', artist: 'Robyn', preview: null }, {}],
+];
+for (const [k, p, o] of jobs) {
+  const c = await renderStill(k, p, { size: 360, ...o });
+  const d = await renderStill(k, p, { size: 360, ...o, angle: .4 });
+  document.getElementById('light').appendChild(c);
+  document.getElementById('dark').appendChild(d);
+}
+document.body.dataset.done = '1';
+</script>
+</body>
+</html>

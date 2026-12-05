@@ -1,0 +1,261 @@
+// Flow D: one page, the glass pass over the living background.
+// Accordion (one open, obvious) -> stub game -> the result lands IN the scene around the pass -> next row opens
+// -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall2/
+import mountBg from './bg.js';
+import { copy, T, fill, bindCopy } from './copy.js';
+import { sfx } from './sfx.js';
+import { GAMES, esc } from './games.js';
+import { fontsReady, DRINK_STYLES } from './elements.js';
+
+const STEPS = ['drink', 'dumplings', 'karaoke'];
+const MIX = { id: 'mix', name: 'Mix', colors: ['#c23dff', '#4a2cff', '#3df2ff', '#ffb43d'], bg: '#07060d', aurora: { mode: 1, scale: 1.6, intensity: .95, spread: .38, speed: 1 } };
+const LOOK = {
+  drink: { gradient: 'ice', objects: 'office' },
+  dumplings: { gradient: 'lantern', objects: 'sajja' },
+  karaoke: { gradient: 'afterglow', objects: 'camping' },
+  mix: { gradient: MIX, objects: 'mix' },
+};
+const KEY = 'flowD.v1', WALL_KEY = 'malmo.wall.v1', WALL_URL = '../../wall2/';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (s, el = document) => el.querySelector(s);
+
+// ------------------------------------------------------------------ state
+const fresh = () => ({ open: 'drink', look: 'drink', results: {}, exploded: false, name: '', line: null, saved: false, id: null });
+let S = fresh();
+try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* ignore */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
+const doneCount = () => STEPS.filter((k) => S.results[k]).length;
+const qs = new URLSearchParams(location.search);
+let drinkStyle = DRINK_STYLES.includes(qs.get('drink')) ? qs.get('drink') : 'martini';
+
+// ------------------------------------------------------------------ static copy
+document.title = copy.meta.title;
+const pass = $('#pass'), acc = $('#acc'), foot = $('#foot'), hint = $('#hint');
+
+// ------------------------------------------------------------------ accordion
+const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.3l2.2 2.2 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+acc.innerHTML = STEPS.map((k, i) => {
+  const c = copy.stops[k];
+  return `<section class="row" data-step="${k}">
+    <h3 class="row-hh"><button type="button" class="row-h" id="h-${k}" aria-controls="b-${k}" aria-expanded="false">
+      <span class="st" aria-hidden="true"><i>${i + 1}</i>${CHECK}</span>
+      <span class="tx"><span class="l1">${T(`stops.${k}.time`, 'b')}${T(`stops.${k}.title`)}${T(`stops.${k}.venue`, 'em')}</span><span class="l2"></span></span>
+      <span class="chev" aria-hidden="true"></span>
+    </button></h3>
+    <div class="row-b" id="b-${k}" role="region" aria-labelledby="h-${k}"><div class="row-in"><div class="row-pad">
+      ${T(`stops.${k}.info`, 'p', 'info')}
+      <button type="button" class="pill go" data-go="${k}"></button>
+    </div></div></div>
+  </section>`;
+}).join('');
+const rowOf = (k) => acc.querySelector(`[data-step="${k}"]`);
+
+const paintRows = () => {
+  STEPS.forEach((k) => {
+    const row = rowOf(k), r = S.results[k], open = S.open === k;
+    row.classList.toggle('open', open); row.classList.toggle('done', !!r);
+    row.querySelector('.row-h').setAttribute('aria-expanded', open);
+    row.querySelector('.row-b').inert = !open;
+    const l2 = row.querySelector('.l2');
+    if (r) { l2.textContent = summary(k, r); delete l2.dataset.copy; delete l2.dataset.ceBound; l2.removeAttribute('contenteditable'); l2.classList.remove('ce'); }
+    else if (l2.dataset.copy !== 'pass.todo') { l2.innerHTML = ''; l2.dataset.copy = 'pass.todo'; }
+    l2.classList.toggle('res', !!r);
+    const go = row.querySelector('.go'), want = r ? 'redo' : 'go';
+    if (go.dataset.mode !== want) { go.dataset.mode = want; go.innerHTML = r ? T('pass.redo') : `${T(`stops.${k}.btn`)}<span class="arr" aria-hidden="true">→</span>`; }
+    go.classList.toggle('ghost', !!r);
+  });
+  bindCopy(acc);
+};
+const summary = (k, r) => {
+  const S_ = copy.summary;
+  if (k === 'drink') return fill(S_.drink, { name: r.name, how: r.shaken ? S_.shaken : S_.layered }) || r.name;
+  if (k === 'dumplings') return fill(S_.dumplings, { count: r.count }) || String(r.count);
+  return fill(S_.karaoke, { song: r.song, artist: r.artist }) || r.song;
+};
+
+const setLook = (k, ms = 1200) => {
+  if (!bg) return;
+  const L = LOOK[S.exploded ? 'mix' : k];
+  const id = typeof L.gradient === 'string' ? L.gradient : L.gradient.id;
+  if (bg.gradient.id !== id) bg.setGradient(L.gradient, ms);
+  if (bg.objects !== L.objects) bg.setObjects(L.objects);
+};
+
+acc.addEventListener('click', (e) => {
+  const h = e.target.closest('.row-h'), go = e.target.closest('[data-go]');
+  if (h) {
+    const k = h.closest('.row').dataset.step;
+    S.open = S.open === k ? null : k; if (S.open) S.look = S.open; save(); paintRows(); sfx.tick();
+    if (S.open) setLook(S.open);
+  } else if (go) openGame(go.dataset.go);
+});
+
+// ------------------------------------------------------------------ the personal line
+const pool = (which) => {
+  const r = S.results, vars = { drink: r.drink?.name, n: r.dumplings?.count, more: r.dumplings ? r.dumplings.count + 2 : null, song: r.karaoke?.song, artist: r.karaoke?.artist };
+  return Object.values(copy.lines[which]).map((l) => fill(l, vars)).filter((l) => l && l.length <= 30);
+};
+const pickLine = (prev) => {
+  const A = pool('first'), B = pool('second');
+  for (let n = 0; n < 20; n++) {
+    const a = A[Math.floor(Math.random() * A.length)], b = B[Math.floor(Math.random() * B.length)];
+    if (!prev || a !== prev[0] || b !== prev[1]) return [a, b];
+  }
+  return [A[0], B[0]];
+};
+
+// ------------------------------------------------------------------ footer: progress -> save -> name + line -> on the wall
+let editing = false;
+const paintFoot = (animate = false) => {
+  const n = doneCount(), cls = animate ? 'reveal' : '';
+  foot.classList.toggle('big', S.exploded); pass.classList.toggle('fin', S.exploded);
+  if (!S.exploded) { foot.innerHTML = `<div aria-live="polite">${T(`pass.progress${n}`, 'p', 'prog')}</div>`; bindCopy(foot); return; }
+  if (editing) return askName();
+  if (S.saved) {
+    foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}<br>${esc(S.line[1])}</p>
+      <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
+  } else {
+    foot.innerHTML = `<div class="final">${T('pass.done', 'p', `mine ${cls}`)}<button type="button" class="pill ${cls}" data-act="save">${T('pass.save')}<span class="arr" aria-hidden="true">→</span></button></div>`;
+  }
+  bindCopy(foot);
+};
+foot.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
+  if (b.dataset.act === 'shuffle') { S.line = pickLine(S.line); save(); paintLine(); sfx.tick(); b.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: reduced ? 1 : 450, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
+});
+const paintLine = () => { const el = $('.ln-txt', foot); if (el) el.innerHTML = `${esc(S.line[0])}<br>${esc(S.line[1])}`; };
+const askName = () => {
+  if (!S.line) { S.line = pickLine(); save(); }
+  foot.innerHTML = `<form class="nameform final" novalidate>
+    <label class="sr" for="nm">${copy.pass.nameLabel}</label>
+    <input id="nm" name="nm" type="text" maxlength="18" autocomplete="given-name" placeholder="${copy.pass.namePh}" value="${esc(S.name)}" required>
+    <div class="ln-row"><p class="ln ln-txt" aria-live="polite" aria-label="${copy.pass.lineLabel}"></p>
+      <button type="button" class="shuf" data-act="shuffle" aria-label="${copy.pass.shuffle}" title="${copy.pass.shuffle}">↻</button></div>
+    <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.add')}<span class="arr" aria-hidden="true">→</span></button></form>`;
+  paintLine(); bindCopy(foot);
+  const f = $('form', foot), inp = $('input', f), btn = $('button[type=submit]', f);
+  inp.addEventListener('input', () => { btn.disabled = !inp.value.trim(); });
+  f.addEventListener('submit', (e) => {
+    e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+    S.name = v; S.saved = true; editing = false; save(); inp.blur();
+    storeEntry(); sfx.land(1); paintFoot(true);
+  });
+  setTimeout(() => inp.focus({ preventScroll: true }), 60);
+};
+const storeEntry = () => {
+  if (!S.id) { S.id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; save(); }
+  const d = S.results.drink;
+  const entry = {
+    id: S.id, name: S.name, line: S.line.slice(0, 2),
+    drink: d, dumplings: S.results.dumplings, karaoke: S.results.karaoke,
+    gradient: { id: 'pass', colors: [...(d?.colors || []), ...MIX.colors].slice(0, 4), bg: MIX.bg },
+    drinkStyle, at: new Date().toISOString(),
+  };
+  try {
+    const list = JSON.parse(localStorage.getItem(WALL_KEY) || '[]').filter((x) => x && x.id !== entry.id);
+    list.push(entry); localStorage.setItem(WALL_KEY, JSON.stringify(list));
+  } catch (e) { /* ignore */ }
+};
+
+// ------------------------------------------------------------------ stub game sheet
+let sheet = null;
+const openGame = (k) => {
+  if (sheet) return;
+  sfx.unlock();
+  const missing = STEPS.filter((x) => !S.results[x]);
+  if (!S.exploded && missing.length === 1 && missing[0] === k) bg?.prepareExplosion();
+  const c = copy.stops[k];
+  const el = document.createElement('div');
+  el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', c.btn); el.dataset.ui = '';
+  el.innerHTML = `<header><span class="k">${T('stub.kicker')} · ${T(`stops.${k}.time`)} ${T(`stops.${k}.title`)}</span><button type="button" class="x" aria-label="${copy.stub.close}"><i></i></button></header><div class="g"></div>`;
+  document.body.appendChild(el); bindCopy(el);
+  const prevFocus = document.activeElement;
+  let cleanup = () => {};
+  const close = (payload) => {
+    if (!sheet) return; sheet = null;
+    cleanup(); el.classList.remove('in'); removeEventListener('keydown', onKey);
+    setTimeout(() => el.remove(), 650);
+    if (payload) gotResult(k, payload);
+    else prevFocus?.focus?.({ preventScroll: true });
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', onKey);
+  $('.x', el).addEventListener('click', () => close());
+  sheet = el;
+  Promise.resolve(GAMES[k]($('.g', el), { onDone: (p) => close(p), sfx, reduced })).then((c2) => { cleanup = c2 || (() => {}); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('in'); $('.g button, .g input', el)?.focus({ preventScroll: true }); }));
+};
+
+const gotResult = (k, payload) => {
+  S.results[k] = payload;
+  // open the next unfinished step (in order, wrapping); nothing left -> all closed
+  const i = STEPS.indexOf(k), next = [...STEPS.slice(i + 1), ...STEPS.slice(0, i)].find((x) => !S.results[x]) || null;
+  S.open = next; if (next) S.look = next;
+  save(); paintRows(); paintFoot();
+  if (next) { setLook(next); rowOf(next).querySelector('.row-h').focus({ preventScroll: true }); }
+  setTimeout(() => bg?.setResult(k, payload, { arrive: true }), reduced ? 0 : 420);
+  if (!S.exploded && doneCount() === 3) setTimeout(explode, reduced ? 200 : 1900);
+};
+
+// ------------------------------------------------------------------ the explosion
+const explode = () => {
+  S.exploded = true; S.open = null; save(); paintRows();
+  const r = pass.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const fl = $('#flash'); fl.style.setProperty('--fx', cx + 'px'); fl.style.setProperty('--fy', cy + 'px');
+  fl.animate([{ opacity: 0 }, { opacity: reduced ? .35 : .9, offset: .12 }, { opacity: 0 }], { duration: reduced ? 500 : 900, easing: 'ease-out' });
+  if (!reduced) pass.animate([
+    { transform: 'translate(0,0) rotate(0)' }, { transform: 'translate(-7px,4px) rotate(-1.4deg) scale(1.03)' }, { transform: 'translate(6px,-5px) rotate(1.2deg)' },
+    { transform: 'translate(-4px,3px) rotate(-.7deg)' }, { transform: 'translate(3px,-1px) rotate(.4deg)' }, { transform: 'translate(0,0) rotate(0)' },
+  ], { duration: 650, easing: 'cubic-bezier(.2,.6,.3,1)' });
+  sfx.boom();
+  bg?.explode(cx, cy);
+  setTimeout(() => setLook(null, 1600), reduced ? 0 : 350);
+  setTimeout(() => paintFoot(true), reduced ? 0 : 900);
+};
+
+// ------------------------------------------------------------------ song snippet when the mic is tapped
+let audio = null, audioT = 0;
+const playSnippet = () => {
+  const p = S.results.karaoke?.preview; if (!p || !sfx.on) return false;
+  clearTimeout(audioT);
+  if (!audio || audio.dataset.src !== p) { audio?.pause(); audio = new Audio(p); audio.dataset.src = p; audio.volume = .55; }
+  if (!audio.paused) { audio.pause(); return true; }
+  audio.currentTime = 6; audio.play().catch(() => {});
+  audioT = setTimeout(() => audio?.pause(), 7000);
+  return true;
+};
+
+// ------------------------------------------------------------------ dev corner
+const resetBtn = $('#reset'), soundBtn = $('#sound'), drinkBtn = $('#drinkstyle');
+resetBtn.dataset.copy = 'dev.reset';
+resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } location.reload(); });
+const paintSound = () => { soundBtn.innerHTML = T(sfx.on ? 'dev.soundOn' : 'dev.soundOff'); bindCopy(soundBtn); soundBtn.setAttribute('aria-pressed', sfx.on); };
+soundBtn.addEventListener('click', () => { sfx.set(!sfx.on); if (!sfx.on) audio?.pause(); paintSound(); });
+paintSound();
+const paintDrink = () => { drinkBtn.textContent = fill(copy.dev.drink, { style: drinkStyle }) || drinkStyle; };
+drinkBtn.addEventListener('click', () => {
+  drinkStyle = DRINK_STYLES[(DRINK_STYLES.indexOf(drinkStyle) + 1) % DRINK_STYLES.length];
+  const u = new URL(location.href); u.searchParams.set('drink', drinkStyle); history.replaceState(null, '', u);
+  paintDrink(); bg?.setDrinkStyle(drinkStyle);
+  if (S.saved) storeEntry();
+});
+paintDrink();
+
+// ------------------------------------------------------------------ hint: fades after the first poke
+let hinted = false;
+const dropHint = () => { if (hinted) return; hinted = true; hint.classList.add('gone'); };
+setTimeout(dropHint, 12000);
+
+// ------------------------------------------------------------------ boot
+bindCopy(document);
+paintRows(); paintFoot();
+let bg = null;
+await fontsReady();
+const L0 = LOOK[S.exploded ? 'mix' : (S.open || S.look || 'drink')];
+bg = await mountBg($('#bg'), {
+  gradient: L0.gradient, objects: L0.objects, density: .62, reduced, focus: pass, overlay: $('#over'), sfx, drinkStyle,
+  onPoke: dropHint, onResult: (kind) => (kind === 'karaoke' ? playSnippet() : false),
+});
+window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
+STEPS.forEach((k) => S.results[k] && bg.setResult(k, S.results[k], { arrive: false }));
