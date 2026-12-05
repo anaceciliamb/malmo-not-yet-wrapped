@@ -1,0 +1,97 @@
+/* ===== Song roulette, wheel version (roulette.js) — scoped under .kb--wheel ===== */
+.kb--wheel [hidden]{display:none!important}
+.kb--wheel .rw{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:clamp(12px,2vh,20px);
+  padding:calc(env(safe-area-inset-top,0px) + 118px) var(--gutter) calc(env(safe-area-inset-bottom,0px) + 22px)}
+.kb--wheel .rw-col{display:contents}
+.kb--wheel .rw-text{order:1;flex:none;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kb--wheel .rw-sheet{order:2}
+.kb--wheel .rw-stage{order:3;flex:1 1 0;min-height:120px;position:relative;display:grid;place-items:center}
+.kb--wheel .rw-act{order:4;flex:none;display:flex;flex-direction:column;gap:12px;min-width:0}
+.kb--wheel .rw-text .kb-h{margin:0}
+.kb--wheel .kb-sub{max-width:20em}
+.rw-count{margin:2px 0 0;color:var(--mute);font-size:11px!important}
+.rw-turn{color:var(--hot)!important;text-shadow:0 0 14px rgba(255,47,208,.6)}
+
+/* the wheel */
+.rw-wheel{display:block;touch-action:none;cursor:grab;transform-origin:50% 50%}
+.rw-wheel:active{cursor:grabbing}
+.kb--wheel[data-phase="landed"] .rw-wheel,.kb--wheel[data-phase="spin"] .rw-wheel{cursor:default}
+.rw-tag{position:absolute;left:0;top:0;pointer-events:none;padding:5px 9px 4px;border-radius:999px;background:#fff1fb;color:#0b0612;
+  font-family:var(--font-mono,"Space Mono",monospace);font-weight:700;font-size:10px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
+  box-shadow:0 0 0 1.5px #ff2fd0,0 0 18px rgba(255,47,208,.8);opacity:0;transition:opacity .35s}
+.rw-tag.on{opacity:1}
+
+/* buttons */
+.rw-go{min-width:200px}
+.rw-spin.is-locked{background:transparent!important;color:var(--mute)!important;border-style:dashed!important;border-color:rgba(246,241,234,.38)!important;box-shadow:none!important;cursor:not-allowed}
+
+/* search */
+.rw-sheet{display:flex;flex-direction:column;gap:12px;min-height:0;flex:0 1 auto;max-height:62%}
+.rw-sheet-top{display:flex;justify-content:space-between;align-items:center;color:var(--mute)}
+.rw-sheet-top .kb-link{padding:6px 0}
+.rw-search{font-size:clamp(26px,3.2vw,44px)}
+.rw-search::-webkit-search-cancel-button{filter:invert(1);opacity:.5}
+.rw-results{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-width:640px;overflow-y:auto;min-height:0;scrollbar-width:none;transition:opacity .2s}
+.rw-results::-webkit-scrollbar{display:none}
+.rw-results.is-busy{opacity:.45}
+.rw-res{width:100%;display:flex;align-items:center;gap:14px;padding:8px 10px 8px 0;border-radius:10px;text-align:left;transition:background .2s}
+.rw-res:hover,.rw-res:focus-visible{background:rgba(255,255,255,.06);outline:none}
+.rw-res img,.rw-noart{width:48px;height:48px;border-radius:4px;flex:none;object-fit:cover;background:rgba(255,255,255,.08);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.rw-res-t{display:flex;flex-direction:column;min-width:0;gap:3px;flex:1}
+.rw-res-t b{font-weight:700;font-size:18px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-res-t i{font-style:normal;font-family:var(--font-mono,"Space Mono",monospace);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-plus{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(246,241,234,.3);font-size:20px;line-height:1;color:var(--ink);transition:background .2s,border-color .2s,color .2s}
+.rw-res:hover .rw-plus,.rw-res.is-picked .rw-plus{background:var(--neon);border-color:var(--neon);color:#0b0612}
+.rw-res.is-picked{background:rgba(255,47,208,.14);box-shadow:inset 0 0 0 1px var(--neon)}
+.rw-msg{font-family:var(--font-serif,"Instrument Serif",serif);font-style:italic;font-size:20px;color:var(--mute);padding:8px 0}
+.rw-sheet .kb-foot{margin:0}
+
+/* the song flying onto the wheel */
+.rw-chip{position:fixed;left:0;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(90deg,#9b5cff,#ff2fd0);color:#0b0612;box-shadow:0 0 30px rgba(255,47,208,.6);max-width:280px;transform-origin:50% 50%;
+  font-family:var(--font-display,"Bricolage Grotesque",system-ui,sans-serif)}
+.rw-chip img,.rw-chip .rw-noart{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:none}
+.rw-chip b{font-weight:800;font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ticket printing out of a slot */
+.rw-slot{position:relative;overflow:hidden;padding:0 0 18px;margin-bottom:-18px;border-top:2px solid rgba(246,241,234,.22);max-width:600px;width:100%}
+.rw-slot::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(rgba(0,0,0,.5),transparent);z-index:2;pointer-events:none}
+.rw-ticket{max-width:none}
+.rw-ticket .kb-tk-main{padding-bottom:26px}
+.rw-tk-head{display:flex;gap:12px;align-items:center;min-width:0}
+.rw-art{width:64px;height:64px;border-radius:4px;object-fit:cover;flex:none;box-shadow:0 6px 18px rgba(11,6,18,.25)}
+.rw-tk-titles{display:flex;flex-direction:column;min-width:0;gap:6px}
+.rw-tk-artist{font-family:var(--font-mono,"Space Mono",monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.rw-tk-line{font-family:var(--font-mono,"Space Mono",monospace);font-weight:700;font-size:clamp(14px,1.5vw,18px);letter-spacing:.04em}
+.rw-sign{position:relative;display:flex;align-items:flex-end;height:46px;margin-top:4px;border-bottom:1px solid rgba(11,6,18,.35)}
+.rw-sign>span{position:absolute;left:0;bottom:-18px;font-family:var(--font-mono,"Space Mono",monospace);font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+.rw-sign svg{width:180px;height:50px;overflow:visible}
+.rw-sign path{fill:none;stroke:#1d0b4f;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.rw-signed{color:var(--hot);text-shadow:0 0 12px var(--neon);margin-right:8px}
+.rw-actions .kb-link{margin-left:6px}
+
+@media (max-width:899px){
+  .kb--wheel .rw-text .kb-h{font-size:min(13.5vw,9vh)}
+  .kb--wheel .kb-sub{font-size:19px}
+  .kb--wheel[data-phase="landed"] [data-el="spinRow"]{display:none}
+  .kb--wheel[data-phase="landed"] .rw{gap:10px}
+  .rw-ticket .kb-tk-song{font-size:clamp(26px,8vw,34px)}
+  .rw-ticket .kb-tk-main{gap:6px;padding:14px 14px 24px}
+  .rw-ticket .kb-tk-where{font-size:17px}
+  .rw-ticket .kb-tk-stub{width:54px}
+  .rw-art{width:48px;height:48px}
+  .rw-sign{height:38px}
+  .rw-sign svg{width:150px;height:42px}
+  .rw-actions .kb-btn{min-height:52px}
+  .kb--wheel .rw-act>.kb-foot{display:none}
+}
+
+@media (min-width:900px){
+  .kb--wheel .rw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:clamp(32px,4vw,72px);
+    padding:calc(env(safe-area-inset-top,0px) + 118px) var(--gutter) calc(env(safe-area-inset-bottom,0px) + 48px)}
+  .kb--wheel .rw-col{display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.4vh,26px);min-height:0;min-width:0}
+  .kb--wheel .rw-stage{min-height:0;height:100%}
+  .rw-sheet{max-height:none;flex:0 1 auto}
+  .rw-results{max-height:min(46vh,420px)}
+  .kb--wheel .rw-text{gap:16px}
+}
