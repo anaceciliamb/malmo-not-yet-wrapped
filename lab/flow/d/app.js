@@ -103,21 +103,31 @@ const pickLine = (prev) => {
   return [A[0], B[0]];
 };
 
-// ------------------------------------------------------------------ footer: progress -> save -> name + line -> on the wall
+// ------------------------------------------------------------------ footer: save (locked until the finale) -> name -> the wall
 let editing = false;
 const paintFoot = (animate = false) => {
-  const n = doneCount(), cls = animate ? 'reveal' : '';
+  const cls = animate ? 'reveal' : '';
   foot.classList.toggle('big', S.exploded); pass.classList.toggle('fin', S.exploded);
-  if (!S.exploded) { foot.innerHTML = `<div aria-live="polite">${T(`pass.progress${n}`, 'p', 'prog')}</div>`; bindCopy(foot); return; }
-  if (editing) return askName();
-  if (S.saved) {
+  if (S.exploded && editing) return askName();
+  if (S.exploded && S.saved) {
     foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}<br>${esc(S.line[1])}</p>
       ${ticketHTML(cls)}
       <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
   } else {
-    foot.innerHTML = `<div class="final">${T('pass.done', 'p', `mine ${cls}`)}<button type="button" class="pill ${cls}" data-act="save">${T('pass.save')}<span class="arr" aria-hidden="true">→</span></button></div>`;
+    // the save button is always there; locked (but tappable, for the nudge) until the finale
+    const on = S.exploded;
+    foot.innerHTML = `<div class="final">${on ? ticketHTML(cls) : ''}
+      <div class="save-row ${cls}"><button type="button" class="pill${on ? '' : ' off'}" data-act="save" aria-disabled="${!on}">${T('pass.save')}<span class="arr" aria-hidden="true">→</span></button>
+      <p class="lock" aria-live="polite"></p></div></div>`;
   }
   bindCopy(foot);
+};
+let lockT = 0;
+const nudge = () => {
+  const n = doneCount(), el = $('.lock', foot); if (!el || n > 2) return;
+  el.dataset.copy = `pass.locked${n}`; delete el.dataset.ceBound; bindCopy(foot);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); sfx.tick();
+  clearTimeout(lockT); lockT = setTimeout(() => el.classList.remove('show'), 2600);
 };
 // the karaoke ticket, printed into the finished pass as its lower panel (tap = the song)
 const ticketHTML = (cls) => {
@@ -131,10 +141,11 @@ foot.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' 
 foot.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'play') { playSnippet(); return; }
+  if (b.dataset.act === 'save' && b.getAttribute('aria-disabled') === 'true') { nudge(); return; }
   if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
 });
 const askName = () => {
-  foot.innerHTML = `<form class="nameform final" novalidate>
+  foot.innerHTML = `<form class="nameform final" novalidate>${ticketHTML('')}
     <label class="sr" for="nm">${copy.pass.nameLabel}</label>
     <input id="nm" name="nm" type="text" maxlength="18" autocomplete="given-name" placeholder="${copy.pass.namePh}" value="${esc(S.name)}" required>
     <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.add')}<span class="arr" aria-hidden="true">→</span></button></form>`;
@@ -214,7 +225,8 @@ const gotResult = (k, payload) => {
   S.open = next; if (next) S.look = next;
   save(); paintRows(); paintFoot();
   if (next) { setLook(next); rowOf(next).querySelector('.row-h').focus({ preventScroll: true }); }
-  setTimeout(() => bg?.setResult(k, payload, { arrive: true }), reduced ? 0 : 420);
+  // the mic (and the ticket) belong to the finale: they arrive with the explosion
+  if (k !== 'karaoke' || S.exploded) setTimeout(() => bg?.setResult(k, payload, { arrive: true }), reduced ? 0 : 420);
   if (!S.exploded && doneCount() === 3) setTimeout(explode, reduced ? 200 : 1900);
 };
 
@@ -231,6 +243,7 @@ const explode = () => {
   sfx.boom();
   bg?.explode(cx, cy);
   setTimeout(() => setLook(null, 1600), reduced ? 0 : 350);
+  setTimeout(() => S.results.karaoke && bg?.setResult('karaoke', S.results.karaoke, { arrive: true }), reduced ? 0 : 650);
   setTimeout(() => paintFoot(true), reduced ? 0 : 900);
 };
 
@@ -282,4 +295,4 @@ bg = await mountBg($('#bg'), {
   onPoke: dropHint, onResult: (kind) => (kind === 'karaoke' ? playSnippet() : false),
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
-STEPS.forEach((k) => S.results[k] && bg.setResult(k, S.results[k], { arrive: false }));
+STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || S.exploded) && bg.setResult(k, S.results[k], { arrive: false }));

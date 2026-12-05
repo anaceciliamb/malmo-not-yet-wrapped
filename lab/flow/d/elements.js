@@ -39,15 +39,15 @@ export const chromeMat = (col = '#ffffff', o = {}) => new THREE.MeshPhysicalMate
 });
 
 // ===================================================================== fonts
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap';
-const DISPLAY = '"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap';
+const SERIF = '"Instrument Serif", Georgia, "Times New Roman", serif';   // drink names: set like a menu, not a poster
 let fontsP = null;
 export function fontsReady() {
   if (fontsP) return fontsP;
   if (![...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => /Bricolage/.test(l.href))) {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l);
   }
-  const faces = ['800 100px "Bricolage Grotesque"', '700 100px "Bricolage Grotesque"', 'italic 60px "Instrument Serif"', '700 20px "Space Mono"'];
+  const faces = ['800 100px "Bricolage Grotesque"', 'italic 60px "Instrument Serif"', '700 20px "Space Mono"'];
   fontsP = Promise.race([
     (async () => { for (let i = 0; i < 20 && ![...document.styleSheets].some((s) => /Bricolage/.test(s.href || '')); i++) await new Promise((r) => setTimeout(r, 50)); await Promise.all(faces.map((f) => document.fonts.load(f).catch(() => null))); })(),
     new Promise((r) => setTimeout(r, 3000)),
@@ -184,9 +184,9 @@ const splitName = (name, max = 11) => {
   return best;
 };
 function paperTexture(lines, colors) {
-  const fs = 150, lh = fs * .98, padX = 64, padY = 54, stripe = 26, notch = 70;
+  const fs = 168, lh = fs * .92, padX = 64, padY = 50, stripe = 18, notch = 70;
   const m = document.createElement('canvas').getContext('2d');
-  const font = `800 ${fs}px ${DISPLAY}`; m.font = font;
+  const font = `italic 400 ${fs}px ${SERIF}`; m.font = font;
   let tw = Math.max(...lines.map((l) => m.measureText(l).width));
   const W = Math.ceil(Math.min(2000, tw + padX * 2 + notch)), H = Math.ceil(lines.length * lh + padY * 2 + stripe);
   const scale = tw > W - padX * 2 - notch ? (W - padX * 2 - notch) / tw : 1;
@@ -208,7 +208,8 @@ function paperTexture(lines, colors) {
     // the name, printed: crisp, near black
     g.save(); g.translate(padX, padY + lh * .5); g.scale(scale, 1);
     g.fillStyle = '#131017'; g.font = font; g.textBaseline = 'middle'; g.textAlign = 'left';
-    lines.forEach((l, i) => g.fillText(l, 0, i * lh + fs * .04));
+    if ('letterSpacing' in g) g.letterSpacing = '1px';
+    lines.forEach((l, i) => g.fillText(l, 0, i * lh + fs * .02));
     g.restore();
     // swallowtail cut at the free end (alpha)
     g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(W, 0); g.lineTo(W - notch, H / 2); g.lineTo(W, H); g.closePath(); g.fill();
@@ -349,12 +350,12 @@ function buildEtched(r) {
   const TW = 1024, TH = 900;
   const printTex = K(canvasTex(TW, TH, (g) => {
     g.clearRect(0, 0, TW, TH);
-    let fs = lines.length > 1 ? 360 : 400; const font = (s) => `800 ${s}px ${DISPLAY}`;
+    let fs = lines.length > 1 ? 380 : 430; const font = (s) => `italic 400 ${s}px ${SERIF}`;
     g.font = font(fs); const mw = Math.max(...lines.map((l) => g.measureText(l).width));
     if (mw > TW * .8) { fs = Math.floor(fs * TW * .8 / mw); g.font = font(fs); }
-    const lh = fs * .9, top = TH / 2 - (lines.length - 1) * lh / 2;
+    const lh = fs * .86, top = TH / 2 - (lines.length - 1) * lh / 2;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if ('letterSpacing' in g) g.letterSpacing = `${-fs * .02}px`;
+    if ('letterSpacing' in g) g.letterSpacing = `${fs * .005}px`;
     // soft halo in the opposite tone keeps it legible against any liquid
     g.shadowColor = light ? 'rgba(255,255,255,.55)' : 'rgba(10,6,18,.55)'; g.shadowBlur = fs * .12;
     g.fillStyle = ink; lines.forEach((l, i) => g.fillText(l, TW / 2, top + i * lh));
