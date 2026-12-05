@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Malmö pass · B</title>
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="bg"></div>
+<div id="sweep" aria-hidden="true"><i></i></div>
+<div id="grain" aria-hidden="true"></div>
+
+<header class="bar" data-ui>
+  <button type="button" class="lnk" id="toWall" data-copy="ui.wall"></button>
+  <button type="button" class="lnk" id="snd" aria-pressed="true"></button>
+</header>
+
+<main id="stage">
+  <div id="wrap">
+    <div id="focus" aria-hidden="true"></div>
+    <div class="res r-receipt" id="rReceipt" aria-hidden="true"></div>
+    <section id="pass" data-ui aria-label="Your pass">
+      <div class="p-top"><span class="k" data-copy="pass.kicker"></span><span class="k p-no" id="pno"></span></div>
+      <div class="p-date">
+        <div class="d roll" id="date"></div>
+        <div class="s" data-copy="pass.day"></div>
+      </div>
+      <ol class="acc" id="acc"></ol>
+      <div class="final" id="final" aria-hidden="true">
+        <div class="fi">
+          <div class="f-a">
+            <p class="yp" data-copy="final.line"></p>
+            <button type="button" class="btn" id="save"><span data-copy="final.save"></span><i>&rarr;</i></button>
+          </div>
+          <form class="f-b" id="nameForm" autocomplete="off">
+            <label class="k" for="nm" data-copy="final.nameLabel"></label>
+            <input id="nm" name="nm" maxlength="16" spellcheck="false" required>
+            <button type="submit" class="btn" id="add"><span data-copy="final.add"></span><i>&rarr;</i></button>
+          </form>
+        </div>
+      </div>
+      <div class="p-foot"><span class="k" data-copy="pass.progress"></span><span class="k roll" id="prog"></span><span class="segs" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    </section>
+    <div class="res r-dump" id="rDump" aria-hidden="true"></div>
+    <div class="res r-drink" id="rDrink" aria-hidden="true"></div>
+    <p class="cap cap-1" id="cap1" aria-hidden="true"></p>
+    <p class="cap cap-2" id="cap2" aria-hidden="true"></p>
+    <p class="cap cap-3" id="cap3" aria-hidden="true"></p>
+  </div>
+</main>
+
+<div id="flash" aria-hidden="true"></div>
+
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT" hidden data-ui>
+  <div class="sh-in">
+    <div class="sh-top"><span class="k" id="sheetK"></span><button type="button" class="lnk" id="sheetX" data-copy="ui.close"></button></div>
+    <h2 id="sheetT"></h2>
+    <p class="sh-note k" data-copy="ui.standin"></p>
+    <div id="game"></div>
+  </div>
+</section>
+
+<section id="wall" hidden data-ui aria-label="Wall of passes">
+  <div class="w-in">
+    <div class="w-top"><button type="button" class="lnk" id="wallBack" data-copy="wall.back"></button><span class="k" id="wallMeta"></span></div>
+    <h2 class="w-h" data-copy="wall.title"></h2>
+    <div class="w-rule"><span class="k" data-copy="wall.sub"></span><span class="k" id="wallCount"></span></div>
+    <div class="sheet-grid" id="grid"></div>
+    <p class="w-end k" data-copy="wall.end"></p>
+  </div>
+</section>
+
+<div id="dev" data-ui><button type="button" id="skip" data-copy="ui.skip"></button><button type="button" id="reset" data-copy="ui.reset"></button></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
