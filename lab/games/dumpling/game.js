@@ -303,7 +303,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     }
     // rim bead: a tube around the last ring, tucked back over the edge
     let rr0 = 0, ry0 = 0;
-    const rb = 1 + (NR - 1) * NC, br = 0.05 * clamp(W.R / R_FULL + 0.25, 0.6, 1);
+    const rb = 1 + (NR - 1) * NC, br = 0.017 * clamp(W.R / R_FULL + 0.25, 0.6, 1);   // just a softened edge, a touch thicker than the sheet
     for (let j = 0; j <= NS; j++) {
       const jj = j % NS, A = (rb + jj) * 3, An = (rb + (jj + 1) % NS) * 3, Ap = (rb + (jj + NS - 1) % NS) * 3, In = A - NC * 6;
       const cx = pos[A], cy = pos[A + 1], cz = pos[A + 2];
@@ -317,7 +317,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       for (let k = 0; k <= BM; k++) {
         const an = (k / BM) * TAU, co = Math.cos(an), si = Math.sin(an), o = (j * (BM + 1) + k) * 3;
         const nx = co * ex + si * bx, ny = co * ey + si * by, nz = co * ez + si * bz;
-        bPos[o] = cx - ex * br * 0.6 + nx * br; bPos[o + 1] = cy - ey * br * 0.6 + ny * br; bPos[o + 2] = cz - ez * br * 0.6 + nz * br;
+        bPos[o] = cx - ex * br + nx * br; bPos[o + 1] = cy - ey * br + ny * br; bPos[o + 2] = cz - ez * br + nz * br;
         bNor[o] = nx; bNor[o + 1] = ny; bNor[o + 2] = nz;
       }
     }
@@ -560,7 +560,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     Object.assign(F, { state: 'spoon', amt: 0, y: 1.6, x: 0, z: 0 }); fill.visible = true; fill.material = fillMat;
     Object.assign(SP, { y: 4.5, tilt: 0, tiltV: 0 }); spoon.visible = true; meter.classList.remove('off'); whoosh();
   };
-  const toPleat = () => { W.cT = 0.62; go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
+  const toPleat = () => { W.cT = 0.46; go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
   const toPour = () => {
     go('pour'); setStep(3); setHint('pick'); countEl.classList.add('off');
     cur = null; PO.held = null; PO.drag = false;
@@ -620,7 +620,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     phi += sl * rand(-0.3, 0.3);   // and they land where they land, on top of each other
     W.pleats.push({ phi, sl, a: rand(0.9, 1.1) * (1 + sl * rand(-0.5, 0.9)), w: 1 + rand(-0.12, 0.12) + sl * rand(-0.5, 1.3), lean: rand(-0.05, 0.05) + sl * rand(-0.95, 0.95), cr: sl * rand(0.5, 1), ph: rand(0, TAU), k: 0 });
     const n = k + 1;
-    W.cT = 0.62 + 0.3 * (1 - Math.exp(-n / 2.2));
+    W.cT = 0.46 + 0.44 * (1 - Math.exp(-n / 2.6));
     W.sqV -= 2.2; W.hopV += 1.2;
     const lp = phi - wrapper.rotation.y; W.tvx += Math.cos(-lp) * 1.4; W.tvz += Math.sin(-lp) * 1.4;
     squish(Math.min(k, 12)); buzz(8);
