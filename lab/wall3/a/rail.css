@@ -1,0 +1,128 @@
+/* The rail: passes hang side by side on a chrome bar, like a coat check. Live MIX scene behind (flow D's bg engine). */
+:root{
+  --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --faint:rgba(246,241,234,.16); --dark:#0b0a10;
+  --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-text:"Instrument Sans",system-ui,sans-serif; --font-serif:"Instrument Serif",Georgia,serif; --font-mono:"Space Mono",ui-monospace,monospace;
+  --ease-out:cubic-bezier(.16,1,.3,1); --ease-back:cubic-bezier(.34,1.56,.64,1);
+  --cw:164px; --ch:236px; --hook:26px; --nfs:36px;
+  color-scheme:dark;
+}
+@media (min-width:900px){ :root{ --cw:228px; --ch:324px; --hook:34px; --nfs:50px } }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07060d;overflow:hidden;overscroll-behavior:none}
+body{color:var(--ink);font-family:var(--font-text);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
+
+#bg{position:fixed;inset:0;z-index:0}
+#grain{position:fixed;inset:-50%;pointer-events:none;z-index:5;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.page{position:fixed;inset:0;z-index:2;display:grid;grid-template-rows:auto 1fr auto;
+  padding:calc(env(safe-area-inset-top,0px) + 40px) 0 calc(env(safe-area-inset-bottom,0px) + 18px);pointer-events:none}
+.page>*{pointer-events:auto}
+
+/* ---------------------------------------------------------------- heading */
+.top{padding:0 22px;max-width:1280px;width:100%;margin:0 auto;pointer-events:none!important}
+.kicker{font:700 10px/1.4 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1{margin-top:12px;font-family:var(--font-display);font-weight:800;font-size:clamp(52px,15vw,112px);line-height:.86;letter-spacing:-.05em;font-variation-settings:"wdth" 80;white-space:nowrap;width:max-content}
+.hint{margin-top:14px;max-width:25ch;font:400 14px/1.35 var(--font-text);color:var(--ink);transition:opacity .8s}
+.hint.gone{opacity:0}
+@media (min-width:900px){ .top{padding:0 48px} .hint{font-size:15px;max-width:none} }
+
+/* ---------------------------------------------------------------- the rail */
+.rail{position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;--top:calc(50% - var(--ch) / 2 - 6px)}
+.rail.dragging{cursor:grabbing}
+@media (min-width:900px){ .rail{--top:calc(50% - var(--ch) / 2 - 18px)} }
+/* the bar: a thin chrome tube across the room */
+.bar{position:absolute;left:0;right:0;top:calc(var(--top) - var(--hook) - 2px);height:4px;border-radius:2px;
+  background:linear-gradient(180deg,rgba(255,255,255,.85) 0,rgba(255,255,255,.35) 35%,rgba(120,110,160,.25) 70%,rgba(0,0,0,.35) 100%);
+  box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.bar::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.0) 30%,rgba(255,255,255,.9) 50%,rgba(255,255,255,0) 70%,transparent 100%);
+  background-size:60% 100%;background-repeat:no-repeat;background-position:var(--shine,50%) 0;mix-blend-mode:screen;opacity:.7}
+.zone{position:absolute;left:0;right:0;top:calc(var(--top) - var(--hook) - 10px);height:calc(var(--ch) + var(--hook) + var(--cw) * .5);pointer-events:none}
+.track{position:absolute;left:0;top:var(--top);width:0;height:var(--ch)}
+
+/* ---------------------------------------------------------------- a pass on its hook */
+.pass{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);transform-origin:50% calc(var(--hook) * -1);will-change:transform;
+  outline:none;cursor:pointer}
+/* the hanger: a ring on the bar, a stem down to the punched slot */
+.hook{position:absolute;left:50%;top:calc(var(--hook) * -1 - 6px);width:14px;height:calc(var(--hook) + 14px);transform:translateX(-50%);pointer-events:none}
+.hook::before{content:"";position:absolute;left:0;top:0;width:14px;height:14px;border-radius:50%;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.82),0 2px 6px rgba(0,0,0,.4)}
+.hook::after{content:"";position:absolute;left:6px;top:12px;width:2px;bottom:4px;border-radius:1px;
+  background:linear-gradient(90deg,rgba(255,255,255,.95),rgba(170,160,200,.6))}
+
+.glass{position:relative;height:100%;display:flex;flex-direction:column;padding:26px 14px 16px;border-radius:16px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 24px 60px rgba(0,0,0,.42);
+  transition:transform .7s var(--ease-back),border-color .4s,box-shadow .6s,background .4s}
+@media (min-width:900px){ .glass{padding:34px 20px 22px;border-radius:20px} }
+/* punched slot the hook goes through */
+.glass::before{content:"";position:absolute;left:50%;top:9px;width:30px;height:7px;margin-left:-15px;border-radius:4px;
+  background:rgba(4,3,10,.55);box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.18)}
+@media (min-width:900px){ .glass::before{top:12px;width:38px;height:8px;margin-left:-19px} }
+.k{display:flex;justify-content:space-between;align-items:center;gap:8px;font:700 9px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.k .tag{font:700 8px/1 var(--font-mono);letter-spacing:.12em;padding:4px 6px 3px;border-radius:99px;background:var(--ink);color:var(--dark)}
+.name{margin-top:auto;font-family:var(--font-display);font-weight:800;font-size:var(--fs,var(--nfs));line-height:.88;letter-spacing:-.045em;font-variation-settings:"wdth" 80;white-space:nowrap}
+.ln{margin-top:8px;font:500 12.5px/1.25 var(--font-text);letter-spacing:-.005em;color:rgba(246,241,234,.86)}
+@media (min-width:900px){ .ln{font-size:15px;margin-top:10px} }
+.song{position:relative;margin-top:14px;padding-top:10px;min-width:0}
+.song::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--faint)}
+/* progress: the rule fills while their song plays */
+.song::after{content:"";position:absolute;left:0;top:0;height:1px;width:100%;background:var(--ink);transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.song .t{display:flex;align-items:baseline;gap:8px;font:italic 17px/1.05 var(--font-serif);min-width:0}
+.song .t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.song .a{margin-top:5px;font:700 8.5px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .a .msg{display:none;color:var(--ink)}
+.pass.show-msg .song .a .who{display:none}
+.pass.show-msg .song .a .msg{display:inline}
+@media (min-width:900px){ .song .t{font-size:22px} .song .a{font-size:9.5px} .song{margin-top:18px;padding-top:12px} }
+/* equaliser: only while their song plays */
+.eq{flex:none;display:none;gap:2px;height:10px;align-items:flex-end}
+.eq i{width:2px;height:100%;background:var(--ink);border-radius:1px;transform-origin:50% 100%;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.pass.is-playing .eq{display:flex}
+.pass.is-loading .eq i{animation-duration:2.4s;opacity:.5}
+/* the drink's colours, as a thin colour code along the foot */
+.chip{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--g);opacity:.9;transition:height .6s var(--ease-out)}
+
+/* hover (fine pointers) and open */
+@media (hover:hover) and (pointer:fine){ .pass:hover .glass{border-color:rgba(255,255,255,.4);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.06))} }
+.pass.is-open .glass{transform:translateY(10px) scale(1.035);border-color:rgba(255,255,255,.5);
+  background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
+  box-shadow:0 0 0 1px rgba(255,255,255,.12),0 30px 70px rgba(0,0,0,.5),0 0 70px var(--c1,rgba(194,61,255,.4))}
+.pass.is-open .chip{height:5px}
+/* just arrived from the pass */
+.pass.is-new .glass{border-color:rgba(255,255,255,.65);box-shadow:0 0 0 1px rgba(255,255,255,.3),0 0 60px rgba(194,61,255,.55),0 24px 60px rgba(0,0,0,.42)}
+
+/* their dumplings as drawn in the game (when the entry carries art) */
+.art{position:absolute;left:50%;top:100%;width:86%;margin-left:-43%;margin-top:-6px;pointer-events:none;opacity:0;transform:translateY(40px) scale(.8);
+  transition:opacity .4s,transform .9s var(--ease-back);filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}
+.pass.is-open .art{opacity:1;transform:none;transition-delay:.15s}
+
+/* ---------------------------------------------------------------- scrubber */
+.scrub{padding:0 22px;max-width:1280px;width:100%;margin:0 auto}
+@media (min-width:900px){ .scrub{padding:0 48px} }
+.now{display:flex;align-items:baseline;gap:12px;font:700 10px/1.4 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.now b{color:var(--ink);font-variant-numeric:tabular-nums}
+.now #nowName{color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.now .count{margin-left:auto}
+.ticks{position:relative;display:flex;align-items:flex-end;gap:0;height:34px;margin-top:6px;cursor:pointer;touch-action:none}
+.ticks i{flex:1;max-width:18px;height:100%;position:relative}
+.ticks i::before{content:"";position:absolute;left:50%;bottom:0;width:1px;height:9px;background:rgba(246,241,234,.35);transition:height .35s var(--ease-out),background .3s}
+.ticks i.near::before{height:14px;background:rgba(246,241,234,.6)}
+.ticks i.on::before{height:24px;width:2px;margin-left:-.5px;background:var(--ink)}
+.ticks i.you::after{content:"";position:absolute;left:50%;bottom:-7px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--ink)}
+
+/* ---------------------------------------------------------------- dev */
+.dev{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:40}
+.dev button{font:400 10px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:8px}
+.ce{outline:1px dashed rgba(246,241,234,.4);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  .glass,.art,.chip{transition-duration:.01s!important}
+  .eq i{animation:none!important}
+}
