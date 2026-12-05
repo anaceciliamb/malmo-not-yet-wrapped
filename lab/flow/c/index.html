@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Malmö, not yet wrapped</title>
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+} }
+</script>
+<link rel="stylesheet" href="./flow.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<div id="grain" aria-hidden="true"></div>
+
+<main class="stage" id="stage">
+  <p class="hint" id="hint" aria-hidden="true"></p>
+  <article id="pass" class="pass" aria-label="Your pass">
+    <div class="k" data-k="kicker"></div>
+    <div class="head">
+      <div class="d" data-k="date"></div>
+      <div class="s" data-k="day"></div>
+    </div>
+    <div class="acc" id="acc"></div>
+    <footer class="foot" id="foot"></footer>
+    <i class="slot" aria-hidden="true"></i>
+  </article>
+</main>
+
+<div id="over" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<section id="wall" class="wall" data-ui hidden aria-labelledby="wall-title"></section>
+
+<div class="dev" data-ui>
+  <button type="button" id="reset"></button>
+  <button type="button" id="sound" aria-pressed="true"></button>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
