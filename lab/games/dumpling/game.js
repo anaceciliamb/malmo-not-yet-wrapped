@@ -3,7 +3,7 @@
 //   1 roll    drag the pin; the dough ball spreads into a wrapper
 //   2 fill    hold to scoop (pitch rises as it fills), let go to drop. Too much and it bulges, then leaks.
 //   3 pleat   tap the edge: each tap pinches a pleat where you tapped and it stays in the final shape. Seal at 5+ (or 14).
-//   4 coat    pick a finish, then hold to pour liquid metal over it.
+//   4 coat    six vessels of liquid metal: tap (or drag) one to pick it up over the dumpling, then hold to tip it and pour.
 // Then: make another (up to 3) or done. onDone({ count, coatings[], art, dumplings[] }).
 import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { editable, bindCopy } from '../../_edit/copyedit.js';
@@ -79,12 +79,10 @@ const STYLE = `
 .dp-acts .a{background:rgba(246,241,234,.12);color:#f6f1ea;box-shadow:inset 0 0 0 1px rgba(246,241,234,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .dp-acts .d{background:#f6f1ea;color:#07060d}
 .dp-acts button[hidden]{display:none}
-.dp-sw{position:absolute;left:0;right:0;bottom:calc(max(18px,7cqh) + 34px);display:flex;flex-direction:column;align-items:center;gap:12px;transition:opacity .4s,transform .5s cubic-bezier(.16,1,.3,1)}
-.dp-sw.off{opacity:0;pointer-events:none;transform:translateY(10px)}
-.dp-sw .nm{min-height:1em;font:400 clamp(10px,2.8cqmin,12px)/1 "Space Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#f6f1ea}
-.dp-sw .row{display:flex;gap:clamp(8px,2.6cqmin,14px)}
-.dp-sw button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.4);transition:transform .35s cubic-bezier(.2,1.6,.4,1),box-shadow .3s}
-.dp-sw button[aria-pressed=true]{transform:translateY(-6px) scale(1.1);box-shadow:0 0 0 2px #07060d,0 0 0 3.5px #f6f1ea,0 10px 22px rgba(0,0,0,.45)}
+.dp-vname{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);
+  font:400 clamp(10px,2.8cqmin,12px)/1 "Space Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#f6f1ea;text-shadow:0 2px 12px rgba(7,6,13,.7);
+  opacity:0;transition:opacity .35s}
+.dp-vname.on{opacity:1}
 .mg .mg-hint .ce{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){.dp-res .l>span{transition-duration:.01s}.dp-count b.bump{animation:none}}
 `;
@@ -110,14 +108,6 @@ function studioEnv(S) {
 }
 
 const crownOf = (n) => clamp((n - 4) / 9);   // 0 fat pouch .. 1 tight crown
-const SWATCH = {
-  titanium: 'linear-gradient(135deg,#9fb0ff,#6d5cff 35%,#5fd1ff 62%,#b58cff)',
-  oilslick: 'conic-gradient(from 40deg,#34343e,#7b2cff,#19d29a,#ffb13d,#ff3d9a,#34343e)',
-  rosegold: 'linear-gradient(135deg,#ffe6dc,#e7a08a 42%,#fff1ea 58%,#c47e6d)',
-  goldleaf: 'linear-gradient(135deg,#fff4c6,#d6a038 42%,#fff0b0 58%,#9c6c18)',
-  holo: 'conic-gradient(from 10deg,#eef2ff,#ffc2ef,#c2fff1,#fff7c2,#c8d4ff,#eef2ff)',
-  enamel: 'radial-gradient(circle at 35% 30%,#ffa0b6,#e3103f 48%,#760820)',
-};
 
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
   css('mg-dumpling-css-v2', STYLE);
@@ -280,7 +270,35 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
   // ---------- pour: a liquid metal stream
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1, 20, 1, true).translate(0, 0.5, 0), wMat); stream.visible = false; world.add(stream);
-  const PO = { front: 10, top: 1, on: 0, holding: false, done: false };
+
+  // ---------- six vessels of liquid metal in an arc in front of the dumpling. Tap or drag one to pick it up; hold to tip it.
+  const IDS = Object.keys(COATINGS);
+  const cupGeo = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.2, 0.02], [0.215, 0.1], [0.222, 0.31], [0.236, 0.345], [0.222, 0.356], [0.198, 0.33], [0.19, 0.07], [0, 0.06]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
+  const cupMat = new THREE.MeshPhysicalMaterial({ color: '#1c1418', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2, side: THREE.DoubleSide });
+  const cupRimGeo = new THREE.TorusGeometry(0.229, 0.011, 8, 48), cupRimMat = chrome('#ffe9d0', { roughness: 0.1 });
+  const liqGeo = new THREE.CylinderGeometry(0.19, 0.19, 1, 40, 1, true).translate(0, 0.5, 0);
+  const capGeo = new THREE.SphereGeometry(0.19, 40, 10, 0, TAU, 0, Math.PI / 2); capGeo.scale(1, 0.22, 1);   // domed meniscus
+  const hitGeo = new THREE.SphereGeometry(0.36, 12, 8), hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const vessels = IDS.map((id, i) => {
+    const g = new THREE.Group(), pivot = new THREE.Group(), body = new THREE.Group();
+    pivot.position.y = 0.17; body.position.y = -0.17; g.add(pivot); pivot.add(body);
+    body.add(new THREE.Mesh(cupGeo, cupMat));
+    const rim = new THREE.Mesh(cupRimGeo, cupRimMat); rim.rotation.x = Math.PI / 2; rim.position.y = 0.345; body.add(rim);
+    const lmat = COATINGS[id](); const liq = new THREE.Mesh(liqGeo, lmat); liq.position.y = 0.065; body.add(liq);
+    const cap = new THREE.Mesh(capGeo, lmat); body.add(cap);
+    const lip = new THREE.Object3D(); lip.position.set(-0.23, 0.35, 0); body.add(lip);
+    const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = 0.2; g.add(hit);
+    const x = lerp(-1.45, 1.45, i / (IDS.length - 1));
+    const home = new THREE.Vector3(x, 0, 1.3 - 0.35 * (x / 1.45) ** 2);
+    g.position.copy(home); g.scale.setScalar(0.001); g.visible = false; world.add(g);
+    const v = { id, i, g, pivot, liq, cap, lmat, lip, hit, home, tilt: 0, lvl: 1, show: 0, hop: 0, hopV: 0 };
+    hit.userData.v = v;
+    return v;
+  });
+  const vHits = vessels.map((v) => v.hit);
+  const lipW = new THREE.Vector3(), dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1), pourPos = new THREE.Vector3();
+  const hitVessel = (p) => { ndc.set(p.nx, p.ny); ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(vHits, false)[0]; return h ? h.object.userData.v : null; };
+  const PO = { front: 10, top: 1, on: 0, holding: false, done: false, held: null, drag: false, moved: false, dragPt: new THREE.Vector3(), sx: 0, sy: 0 };
 
   // reveal ring
   const flash = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 64), new THREE.MeshBasicMaterial({ color: P.b, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
@@ -374,13 +392,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   acts.innerHTML = `<button type="button" class="a"><span data-copy="${C('result.another')}"></span></button><button type="button" class="d"><span data-copy="${C('result.done')}"></span></button>`;
   root.appendChild(acts); shield(acts);
   const [btnAnother, btnDone] = acts.querySelectorAll('button');
-  const sw = document.createElement('div'); sw.className = 'dp-sw off';
-  sw.innerHTML = `<div class="nm" aria-live="polite"></div><div class="row"></div>`; root.appendChild(sw); shield(sw);
-  const swName = sw.querySelector('.nm');
-  const swBtns = Object.keys(COATINGS).map((id) => {
-    const b = document.createElement('button'); b.type = 'button'; b.style.background = SWATCH[id]; b.setAttribute('aria-pressed', 'false');
-    b.setAttribute('aria-label', copy.coatings[id]); b.dataset.id = id; b.onclick = () => pickFinish(id); sw.querySelector('.row').appendChild(b); return b;
-  });
+  const vName = document.createElement('div'); vName.className = 'dp-vname'; vName.setAttribute('aria-live', 'polite'); root.appendChild(vName);
+  const vProj = new THREE.Vector3();
   bindCopy(root);
 
   // ---------- state machine
@@ -402,7 +415,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const toPleat = () => { go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
   const toPour = () => {
     go('pour'); setStep(3); setHint('pick'); countEl.classList.add('off');
-    cur = null; swName.innerHTML = ''; swBtns.forEach((b) => b.setAttribute('aria-pressed', 'false')); sw.classList.remove('off');
+    cur = null; PO.held = null; PO.drag = false; vName.innerHTML = ''; vName.classList.remove('on');
+    vessels.forEach((v) => { v.g.position.copy(v.home); v.tilt = 0; v.lvl = 1; v.show = 0; v.g.visible = true; });
     wGeo.computeBoundingBox();
     PO.top = Math.max(wGeo.boundingBox.max.y, fill.visible ? fill.position.y - W.hop + 0.36 * fill.scale.y : 0) + 0.08;
     PO.front = PO.top + 0.25; PO.done = false; PO.on = 0;
@@ -411,14 +425,15 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const pickFinish = (id) => {
     if (step !== 'pour' || PO.holding || PO.front < PO.top) return;
     const first = !cur; cur = id;
-    swBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-    slot(swName, `coatings.${id}`); bindCopy(root);
+    const v = vessels.find((w) => w.id === id);
+    PO.held = v; v.hopV = 3; PO.dragPt.copy(v.g.position);
+    slot(vName, `coatings.${id}`); bindCopy(root); vName.classList.add('on');
     const old = coatMesh.material !== wMat ? coatMesh.material : null;
     const cm = liquid(COATINGS[id](), U, 1); cm.side = THREE.DoubleSide;
     coatMesh.material = cm; fillCoat.material = cm; stream.material = cm;
     coatMesh.visible = true; fillCoat.visible = true;
     if (old) later(() => old.dispose(), 600);   // after the next frames have switched over
-    A.tone(660 * Math.pow(2, swBtns.findIndex((b) => b.dataset.id === id) / 6), { dur: 0.25, type: 'triangle', gain: 0.06 }); W.sqV -= 1.2; buzz(6);
+    A.tone(660 * Math.pow(2, v.i / 6), { dur: 0.25, type: 'triangle', gain: 0.06 }); A.tone(1900 + v.i * 90, { dur: 0.05, type: 'triangle', gain: 0.04 }); buzz(6);
     if (first) setHint('pour', 120);
   };
   const stats = () => {
@@ -527,11 +542,11 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     coatMesh.visible = false; stream.visible = false; spoon.visible = false;
     drips.forEach((d) => { d.live = false; d.m.visible = false; });
     rollDist = 0; lastTap = 0; cur = null;
-    sealBtn.classList.add('off'); countEl.classList.add('off'); meter.classList.add('off'); sw.classList.add('off');
+    sealBtn.classList.add('off'); countEl.classList.add('off'); meter.classList.add('off'); vName.classList.remove('on'); PO.held = null; PO.drag = false;
     setHint('roll');
   };
 
-  const startPour = () => { PO.holding = true; H.hide(); sw.classList.add('off'); if (!pourL) pourL = loopNoise(1300, 0.7); };
+  const startPour = () => { PO.holding = true; H.hide(); if (!pourL) pourL = loopNoise(1300, 0.7); };
   const endPour = () => { PO.holding = false; loopStop(pourL); pourL = null; if (step === 'pour' && !PO.done) setHint('keep', 400); };
   const endScoop = () => {
     if (!F.holding) return; F.holding = false;
@@ -568,11 +583,21 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
         }
         pinch(phi, gap);
       } else if (step === 'pour' && !PO.done) {
-        if (!cur) { setHint('pick', 0); W.sqV -= 1; return; }
+        if (kb) { if (!PO.held) pickFinish(IDS[0]); else startPour(); return; }
+        const v = hitVessel(p);
+        if (v && v !== PO.held) { pickFinish(v.id); PO.drag = true; PO.moved = false; PO.sx = p.x; PO.sy = p.y; return; }
+        // nothing in hand yet: the vessels hop, left to right
+        if (!PO.held) { vessels.forEach((w) => later(() => { w.hopV = 2.6; }, w.i * 60)); return; }
         startPour(); buzz(6);
       }
     },
     move(p, isDown) {
+      if (isDown && step === 'pour' && PO.drag) {
+        if (Math.hypot(p.x - PO.sx, p.y - PO.sy) > 10) PO.moved = true;
+        ndc.set(p.nx, p.ny); ray.setFromCamera(ndc, camera); dragPlane.constant = -(PO.top + 0.5);
+        if (PO.moved && ray.ray.intersectPlane(dragPlane, hitP)) PO.dragPt.set(clamp(hitP.x, -2, 2), hitP.y, clamp(hitP.z, -1.5, 2));
+        return;
+      }
       if (!isDown || !dragging || step !== 'roll' || kbRoll > 0) return;
       const h = toBoard(p); if (!h) return;
       PIN.zT = clamp(h.z, -1.9, 1.9); PIN.x = damp(PIN.x, clamp(h.x * 0.3, -0.4, 0.4), 8, 0.016);
@@ -582,6 +607,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       loopStop(rumble); rumble = null;
       if (step === 'fill') endScoop();
       if (step === 'pour' && PO.holding) endPour();
+      PO.drag = false;
     },
   });
 
@@ -683,7 +709,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
     // ---- pour
     if (step === 'pour') {
-      if (PO.holding && !PO.done) {
+      if (PO.holding && !PO.done && PO.held && PO.held.tilt > 1.2) {
         PO.front -= dt * (PO.top + 0.4) / 2.1;
         loopSet(pourL, 0.11, 1100 + (PO.top - PO.front) * 500);
         if (Math.random() < dt * 4) W.sqV -= 0.4;
@@ -691,19 +717,48 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           PO.done = true; PO.holding = false; loopStop(pourL); pourL = null;
           chime(); W.hopV = 3.2; W.sqV -= 4; flash.material.opacity = 1; flash.scale.setScalar(0.4); buzz(14);
           emit(16, new THREE.Vector3(0, 0.4, 0), 0.8, 1.2, 1.1);
-          go('reveal');
+          go('reveal'); PO.held = null; vName.classList.remove('on');
           later(showResult, 1300);
         }
       }
     }
-    PO.on = damp(PO.on, PO.holding ? 1 : 0, PO.holding ? 14 : 8, dt);
+    // ---- vessels
+    const pouring = PO.holding && PO.held && PO.held.tilt > 1.2;
+    pourPos.set(0.15, PO.top + 0.55 + Math.sin(t * 2.1) * 0.03 * wob, 0.05);
+    vessels.forEach((v) => {
+      if (!v.g.visible) return;
+      const held = v === PO.held;
+      v.show = damp(v.show, step === 'pour' && stepT > 0.15 + v.i * 0.07 ? 1 : 0, 7, dt);
+      const tgt = held ? (PO.drag && PO.moved ? PO.dragPt : pourPos) : v.home;
+      v.g.position.x = damp(v.g.position.x, tgt.x, held ? 6 : 5, dt); v.g.position.z = damp(v.g.position.z, tgt.z, held ? 6 : 5, dt);
+      v.g.position.y = damp(v.g.position.y, tgt.y, held ? 12 : 4, dt);
+      v.hopV -= dt * 30; v.hop = Math.max(0, v.hop + v.hopV * dt * 0.1); if (v.hop === 0 && v.hopV < 0) v.hopV = 0;
+      // in hand: it keeps dipping toward the dumpling, asking to be poured
+      const tease = held && !PO.drag && !PO.done ? 0.3 * Math.pow(Math.max(0, Math.sin(t * 2.4)), 10) * wob : 0;
+      v.tilt = damp(v.tilt, held && PO.holding ? 1.75 : tease, held && PO.holding ? 5 : 7, dt);
+      v.pivot.rotation.z = v.tilt; v.pivot.position.y = 0.17 + v.hop;
+      v.g.rotation.y = held ? 0 : Math.sin(t * 0.8 + v.i) * 0.15;
+      v.g.scale.setScalar(Math.max(0.001, v.show * (held ? 1.25 : 1.12)));
+      if (held) v.lvl = clamp((PO.front + 0.12) / (PO.top + 0.37));
+      v.liq.scale.y = 0.06 + 0.22 * v.lvl; v.cap.position.y = 0.065 + v.liq.scale.y;
+      if (v.show < 0.01 && step !== 'pour') v.g.visible = false;
+    });
+    // vessels hop in a ripple every few seconds until one is picked
+    if (step === 'pour' && !PO.held && stepT > 1 && Math.floor(stepT / 2.4) !== Math.floor((stepT - dt) / 2.4)) vessels.forEach((w) => later(() => { w.hopV = 2; }, w.i * 70));
+    if (PO.held && step === 'pour') {
+      vProj.copy(PO.held.g.position).add(world.position); vProj.y += 0.62 * PO.held.g.scale.y; vProj.project(camera);
+      vName.style.transform = `translate(${((vProj.x + 1) / 2) * S.w}px,${((1 - vProj.y) / 2) * S.h}px) translate(-50%,-100%)`;
+    }
+    PO.on = damp(PO.on, pouring ? 1 : 0, pouring ? 14 : 8, dt);
     if (step === 'pour' || step === 'reveal') {
       U.front.value = world.position.y + PO.front;
       U.center.value.copy(world.position);
       const topY = PO.top + W.hop;
-      stream.visible = PO.on > 0.02;
-      stream.position.set(0, topY - 0.05, 0);
-      stream.scale.set(PO.on * (1 + Math.sin(t * 40) * 0.08), 6, PO.on * (1 + Math.cos(t * 37) * 0.08));
+      const src = PO.held || vessels.find((v) => v.id === cur);
+      if (src) { src.g.updateWorldMatrix(true, true); src.lip.getWorldPosition(lipW); world.worldToLocal(lipW); }
+      stream.visible = PO.on > 0.02 && !!src;
+      stream.position.set(lipW.x, topY - 0.05, lipW.z);
+      stream.scale.set(PO.on * (1 + Math.sin(t * 40) * 0.08), Math.max(0.05, lipW.y - topY + 0.05), PO.on * (1 + Math.cos(t * 37) * 0.08));
     }
     const gOp = step === 'pleat' && W.pleats.length < 2 ? 0.3 + 0.25 * Math.sin(t * 4) : 0;
     guide.material.opacity = damp(guide.material.opacity, gOp, 6, dt); guide.visible = guide.material.opacity > 0.01;
@@ -737,13 +792,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
     // ---- camera: a touch closer each step; low and centred under the result text at the end
     endY = damp(endY, step === 'result' ? 1 : 0, 2.2, dt);
-    const stepZoom = (portrait ? { fill: 0.9, pleat: 0.64, sealing: 0.5, pour: 0.44, reveal: 0.38, result: 0.36 } : { fill: 0.95, pleat: 0.82, sealing: 0.68, pour: 0.6, reveal: 0.56, result: 0.6 })[step] ?? 1;
+    const stepZoom = (portrait ? { fill: 0.9, pleat: 0.64, sealing: 0.5, pour: PO.held ? 0.68 : 0.82, reveal: 0.38, result: 0.36 } : { fill: 0.95, pleat: 0.82, sealing: 0.68, pour: PO.held ? 0.74 : 0.8, reveal: 0.56, result: 0.6 })[step] ?? 1;
     const dz = damp(camera.userData.z ?? dist, dist * stepZoom, 2.5, dt); camera.userData.z = dz;
     world.position.set(0, 0, 0);
-    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, rolled: 0.8, fill: 0.7, pleat: 0.62, sealing: 0.56, pour: 0.52, reveal: 0.56, result: 0.6 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
+    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, rolled: 0.8, fill: 0.7, pleat: 0.62, sealing: 0.56, pour: PO.held ? 0.5 : 0.66, reveal: 0.56, result: 0.6 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
     camDir.set(0, elev, Math.sqrt(1 - elev * elev));
     camera.position.copy(camDir).multiplyScalar(dz);
-    const look = { fill: 0.55, sealing: 0.35, pour: 0.42, reveal: 0.4 }[step] ?? 0.3;
+    const look = { fill: 0.55, sealing: 0.35, pour: PO.held ? 0.6 : 0.35, reveal: 0.4 }[step] ?? 0.3;
     camera.userData.ly = damp(camera.userData.ly ?? 0.3, look + endY * (portrait ? 0.32 : 0.5), 3, dt);
     camera.lookAt(0, camera.userData.ly, 0);
     S.render();
