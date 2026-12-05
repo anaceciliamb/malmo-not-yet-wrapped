@@ -1,0 +1,129 @@
+/* Wall 3 · C: the guest file. Every pass is a card on one ring (a rolodex): the front one reads, the next ones peek
+   over it by their tabs, pulling down flips the front card toward you. Open one: it lifts out and their drink and
+   dumplings are served below it, live in the scene. Positions come from app.js as CSS vars (--cw, --ch, --hx, --hy). */
+:root{
+  --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --faint:rgba(246,241,234,.16); --dark:#0b0a10;
+  --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-text:"Instrument Sans",system-ui,sans-serif; --font-serif:"Instrument Serif",Georgia,serif; --font-mono:"Space Mono",ui-monospace,monospace;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --cw:330px; --ch:218px; --hx:22px; --hy:360px; --po:200px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07060d;overflow:hidden;overscroll-behavior:none}
+body{color:var(--ink);font-family:var(--font-text);-webkit-font-smoothing:antialiased;touch-action:none;-webkit-tap-highlight-color:transparent;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
+
+#bg{position:fixed;inset:0;z-index:0}
+#grain{position:fixed;inset:-50%;pointer-events:none;z-index:6;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.page{position:fixed;inset:0;z-index:2;pointer-events:none}
+
+/* ---------------------------------------------------------------- heading */
+.top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 22px) 22px 0;transition:opacity .5s var(--ease-out),transform .7s var(--ease-out)}
+.kicker,.count{font:700 10px/1.4 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1{display:inline-block;margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:clamp(46px,14.6vw,132px);line-height:.86;letter-spacing:-.05em;font-variation-settings:"wdth" 80}
+.count{margin-top:12px}
+@media (min-width:900px){
+  .top{padding:44px 6vw 0}
+  h1{margin-top:14px}
+}
+
+/* ---------------------------------------------------------------- the file */
+.file{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:none}
+.file.is-drag{cursor:grabbing}
+.ring{position:absolute;inset:0;perspective:1000px;perspective-origin:50% var(--po)}
+.card{position:absolute;left:var(--hx);top:var(--hy);width:var(--cw);height:var(--ch);transform-origin:50% 100%;will-change:transform,opacity;
+  display:flex;flex-direction:column;padding:16px 18px 15px;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:linear-gradient(168deg,rgba(255,255,255,.15),rgba(255,255,255,.035) 46%,rgba(255,255,255,.07)),#120e1c;
+  border:1px solid rgba(255,255,255,.2);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 24px 60px rgba(0,0,0,.5);
+  visibility:hidden;cursor:pointer}
+/* behind cards dim with depth (--b 0 front .. 1 back) */
+.card::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;background:#07060d;opacity:calc(var(--b,0) * .42)}
+/* the index tab: their drink's colours, staggered across the ring so every peeking card shows its own */
+.tab{position:absolute;bottom:100%;left:var(--tx,18px);height:19px;min-width:58px;padding:0 10px;margin-bottom:-1px;border-radius:7px 7px 0 0;
+  display:flex;align-items:center;gap:7px;background:var(--dg);color:var(--dark);font:700 9.5px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.tab .tn{max-width:0;overflow:hidden;opacity:0;transition:max-width .35s var(--ease-out),opacity .25s}
+.card.is-behind .tab .tn{max-width:140px;opacity:1}
+.card .hair{position:absolute;left:14px;right:14px;top:-1px;height:1px;background:var(--dg);opacity:.9}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 9.5px/1.3 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.row .you{font:700 9px/1 var(--font-mono);letter-spacing:.12em;padding:4px 7px 3px;border-radius:99px;background:var(--ink);color:var(--dark)}
+.name{margin-top:12px;font-family:var(--font-display);font-weight:800;font-size:var(--nfs,44px);line-height:.9;letter-spacing:-.045em;font-variation-settings:"wdth" 80;white-space:nowrap}
+.ln{margin-top:9px;font:500 14.5px/1.25 var(--font-text);letter-spacing:-.005em;color:rgba(246,241,234,.88)}
+.song{margin-top:auto;display:flex;align-items:center;gap:12px;padding-top:10px;border-top:1px solid rgba(246,241,234,.16)}
+.song .tx{min-width:0;display:flex;flex-direction:column;gap:3px}
+.song .s{font:italic 20px/1.02 var(--font-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .a{font:700 9.5px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .msg{display:none;color:var(--ink)}
+.card.show-msg .song .a .ar{display:none}
+.card.show-msg .song .msg{display:inline}
+.play{position:relative;flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.play::before{content:"";border-left:9px solid var(--dark);border-top:5.5px solid transparent;border-bottom:5.5px solid transparent;margin-left:3px}
+.play i{display:none;width:2px;height:12px;background:var(--dark);border-radius:1px;transform-origin:50% 100%;animation:eq .9s ease-in-out infinite}
+.play i:nth-child(2){animation-delay:-.3s}.play i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.card.is-playing .play::before{display:none}
+.card.is-playing .play i{display:block}
+.card.is-loading .play i{animation-duration:2.4s;opacity:.5}
+.card.is-open .play{pointer-events:auto}
+.card.is-open.is-mute .play{animation:nudge 1.6s var(--ease-out) infinite}
+@keyframes nudge{0%,60%,100%{box-shadow:0 0 0 0 rgba(246,241,234,.5)}30%{box-shadow:0 0 0 9px rgba(246,241,234,0)}}
+/* progress: the card's foot fills while the song plays */
+.prog{position:absolute;left:16px;right:16px;bottom:0;height:2px;border-radius:2px;overflow:hidden;opacity:0;transition:opacity .3s}
+.prog::before{content:"";position:absolute;inset:0;background:var(--dg);transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.card.is-playing .prog{opacity:1}
+.card.is-open{cursor:default}
+.card.is-open .close{opacity:1;pointer-events:auto}
+.close{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .3s;
+  display:flex;align-items:center;justify-content:center;background:rgba(246,241,234,.1)}
+.close::before,.close::after{content:"";position:absolute;width:12px;height:1.5px;background:var(--ink);transform:rotate(45deg)}
+.close::after{transform:rotate(-45deg)}
+.card.is-open .row .k{opacity:0}
+.card.is-open .row .you{margin-right:34px}
+.row .you{transition:margin .3s}
+.card .row,.card .ln,.card .song{opacity:calc(1 - var(--b,0) * 1.6)}
+/* the one who just arrived from the pass */
+.card.is-new{border-color:rgba(255,255,255,.6);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 0 0 1px rgba(255,255,255,.25),0 0 70px rgba(194,61,255,.5),0 24px 60px rgba(0,0,0,.5)}
+.card.is-new.was-new{transition:box-shadow 1.6s,border-color 1.6s;border-color:rgba(255,255,255,.3);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 0 40px rgba(194,61,255,.25),0 24px 60px rgba(0,0,0,.5)}
+
+/* ---------------------------------------------------------------- served */
+.serve{position:absolute;left:0;top:0;width:10px;height:10px;pointer-events:none}
+.cap{position:absolute;left:6px;top:4px;display:flex;flex-direction:column;gap:6px;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease-out),transform .7s var(--ease-out)}
+.cap .d{font:italic 26px/1 var(--font-serif)}
+.cap .n{font:700 9.5px/1.3 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.has-open .cap{opacity:1;transform:none;transition-delay:.35s}
+
+/* ---------------------------------------------------------------- foot: hint + the ring's edge (one tick per pass) */
+.foot{position:absolute;left:0;right:0;bottom:0;padding:0 22px calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;flex-direction:column;align-items:center;gap:14px;
+  pointer-events:none;transition:opacity .45s var(--ease-out),transform .6s var(--ease-out)}
+.hint{font:400 14px/1.35 var(--font-text);color:var(--mute);text-align:center}
+.edge{pointer-events:auto;display:flex;align-items:flex-end;justify-content:center;gap:var(--g,3px);height:30px;width:min(100%,560px);cursor:pointer;touch-action:none}
+.edge i{flex:1 1 0;max-width:4px;height:9px;border-radius:1px;background:var(--c,#fff);opacity:.55;transition:height .35s var(--ease-out),opacity .3s}
+.edge i.on{height:24px;opacity:1;background:var(--ink)}
+.has-open .foot{opacity:0;transform:translateY(16px)}
+.has-open .foot .edge{pointer-events:none}
+@media (min-width:900px){ .has-open .foot{opacity:1;transform:none} .has-open .foot .hint{opacity:0} .has-open .foot .edge{pointer-events:auto} }
+
+/* ---------------------------------------------------------------- dev */
+.dev{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);z-index:40}
+.dev button{font:400 9px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:rgba(246,241,234,.35);padding:8px}
+.ce{outline:1px dashed rgba(246,241,234,.4);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  .play i,.card.is-open.is-mute .play{animation:none!important}
+  .cap,.foot,.top{transition-duration:.01s!important}
+}
+@media (min-width:900px){
+  .card{padding:20px 22px 18px;border-radius:18px}
+  .name{font-size:var(--nfs,56px);margin-top:16px}
+  .ln{font-size:16px;margin-top:12px}
+  .song .s{font-size:23px}
+  .tab{height:21px;font-size:10px}
+}
+@media (min-width:900px){
+  .cap{top:auto;left:62%;bottom:0;align-items:center;text-align:center;transform:translate(-50%,8px)}
+  .has-open .cap{transform:translate(-50%,0)}
+}
