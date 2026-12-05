@@ -2,8 +2,8 @@
 // One action at a time, ~30 s per dumpling:
 //   1 roll    drag the pin; the dough ball spreads into a wrapper
 //   2 fill    hold to scoop (pitch rises as it fills), let go to drop. Too much and it bulges, then leaks.
-//   3 pleat   tap the edge: each tap pinches a pleat where you tapped. Seal when you like (5+), or at 14.
-//   4 coat    hold to pour liquid metal over it. The coating is picked from how you filled and folded.
+//   3 pleat   tap the edge: each tap pinches a pleat where you tapped and it stays in the final shape. Seal at 5+ (or 14).
+//   4 coat    pick a finish, then hold to pour liquid metal over it.
 // Then: make another (up to 3) or done. onDone({ count, coatings[], art, dumplings[] }).
 import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { editable, bindCopy } from '../../_edit/copyedit.js';
@@ -16,7 +16,8 @@ export const copy = editable('dumpling', {
     more: 'A bit more.',
     pleat: 'Tap the edge to pinch.',
     seal: 'Pinch more, or seal it.',
-    pour: 'Hold to coat it.',
+    pick: 'Pick a finish.',
+    pour: 'Hold to pour.',
     keep: 'Keep pouring.',
   },
   steps: { roll: 'Roll', fill: 'Fill', pleat: 'Pleat', coat: 'Coat' },
@@ -30,7 +31,7 @@ export const copy = editable('dumpling', {
 const C = (p) => `dumpling:${p}`;
 
 const P = PAL.sajja;
-const NR = 44, NS = 120;               // wrapper rings x segments (+1 seam column for clean UVs)
+const NR = 48, NS = 192;               // wrapper rings x segments (+1 seam column for clean UVs)
 const MAXP = 14, MINP = 5, MAXN = 3;   // pleats, pleats before sealing, dumplings
 const R_START = 0.42, R_FULL = 1.15;
 const FILL_MAX = 1.45;
@@ -78,6 +79,12 @@ const STYLE = `
 .dp-acts .a{background:rgba(246,241,234,.12);color:#f6f1ea;box-shadow:inset 0 0 0 1px rgba(246,241,234,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .dp-acts .d{background:#f6f1ea;color:#07060d}
 .dp-acts button[hidden]{display:none}
+.dp-sw{position:absolute;left:0;right:0;bottom:calc(max(18px,7cqh) + 34px);display:flex;flex-direction:column;align-items:center;gap:12px;transition:opacity .4s,transform .5s cubic-bezier(.16,1,.3,1)}
+.dp-sw.off{opacity:0;pointer-events:none;transform:translateY(10px)}
+.dp-sw .nm{min-height:1em;font:400 clamp(10px,2.8cqmin,12px)/1 "Space Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#f6f1ea}
+.dp-sw .row{display:flex;gap:clamp(8px,2.6cqmin,14px)}
+.dp-sw button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.4);transition:transform .35s cubic-bezier(.2,1.6,.4,1),box-shadow .3s}
+.dp-sw button[aria-pressed=true]{transform:translateY(-6px) scale(1.1);box-shadow:0 0 0 2px #07060d,0 0 0 3.5px #f6f1ea,0 10px 22px rgba(0,0,0,.45)}
 .mg .mg-hint .ce{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){.dp-res .l>span{transition-duration:.01s}.dp-count b.bump{animation:none}}
 `;
@@ -102,20 +109,20 @@ function studioEnv(S) {
   pmrem.dispose();
 }
 
-// the coating you get, from how you made it
-function pickCoating({ pleats, tidy, fill, leaked }) {
-  if (leaked) return 'oilslick';
-  if (pleats >= 12) return 'holo';
-  if (!tidy) return 'enamel';
-  if (pleats <= 6) return 'titanium';
-  if (fill < BAND[0]) return 'rosegold';
-  return 'goldleaf';
-}
+const crownOf = (n) => clamp((n - 4) / 9);   // 0 fat pouch .. 1 tight crown
+const SWATCH = {
+  titanium: 'linear-gradient(135deg,#9fb0ff,#6d5cff 35%,#5fd1ff 62%,#b58cff)',
+  oilslick: 'conic-gradient(from 40deg,#34343e,#7b2cff,#19d29a,#ffb13d,#ff3d9a,#34343e)',
+  rosegold: 'linear-gradient(135deg,#ffe6dc,#e7a08a 42%,#fff1ea 58%,#c47e6d)',
+  goldleaf: 'linear-gradient(135deg,#fff4c6,#d6a038 42%,#fff0b0 58%,#9c6c18)',
+  holo: 'conic-gradient(from 10deg,#eef2ff,#ffc2ef,#c2fff1,#fff7c2,#c8d4ff,#eef2ff)',
+  enamel: 'radial-gradient(circle at 35% 30%,#ffa0b6,#e3103f 48%,#760820)',
+};
 
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
   css('mg-dumpling-css-v2', STYLE);
   const S = stage(el, { fov: 30 });
-  const { scene, camera, root, renderer } = S;
+  const { scene, camera, root } = S;
   const A = sfx(sound);
   studioEnv(S);
   scene.add(new THREE.HemisphereLight('#ffe2cc', '#2a0508', 0.8));
@@ -165,27 +172,34 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const coatMesh = new THREE.Mesh(wGeo, wMat); coatMesh.visible = false; wrapper.add(coatMesh); // material set at pour time
 
   const W = { R: R_START, dome: 0.5, c: 0, cV: 0, cT: 0, twist: 0, twistT: 0, pleats: [], sq: 0, sqV: 0, hop: 0, hopV: 0, ovalX: 1, bulge: 0, tx: 0, tz: 0, tvx: 0, tvz: 0 };
-  const ridgeCol = new Float32Array(NC);
+  // Pleats are real geometry: each pinch is a fold ridge at the angle you tapped (wrapper frame), running from the
+  // shoulder up into the knot. Few pleats: wide soft folds on a fat, squat pouch. Many: narrow ridges, a tight tall crown.
+  // Sloppy (fast) pinches are fatter or thinner, lean sideways and stand up unevenly.
+  let sig = '', maxY = 0;
   const shape = () => {
+    const key = [W.R, W.c, W.twist, W.dome, W.bulge, W.ovalX, ...W.pleats.map((p) => p.k)].map((x) => x.toFixed(4)).join();
+    if (key === sig) return maxY;
+    sig = key;
     const ec = W.c * W.c * (3 - 2 * W.c);
     const thMax = lerp(1e-4, 2.72, ec);
     const rho = W.R / thMax;
-    const pw = 0.1 + 0.04 * Math.max(0, 8 - W.pleats.length) / 8;
-    for (let j = 0; j < NC; j++) {
-      const phi = (j / NS) * TAU; let r = 0;
-      for (const p of W.pleats) { const d = wrapA(phi - p.phi); r += p.a * p.k * Math.exp(-(d * d) / (2 * pw * pw)); }
-      ridgeCol[j] = Math.min(r, 1.8);
-    }
+    const n = W.pleats.length, crown = crownOf(n);
+    const sig0 = clamp((TAU / Math.max(n, 3)) * 0.2, 0.085, 0.3);
+    const pl = W.pleats.map((p) => { const sg = sig0 * p.w; return { phi: p.phi, a: p.a * p.k, lean: p.lean, inv: 1 / (2 * sg * sg) }; });
+    const pinchK = 0.5 + 0.3 * crown, squat = 0.32 - 0.14 * crown, lift = 0.07 + 0.1 * crown;
     const bul = W.bulge;
-    let v = 0;
+    let v = 0; maxY = 0;
     for (let i = 0; i <= NR; i++) {
       const t = i / NR, ring = i === 0 ? 1 : NC;
-      const rimW = ss(0.42, 1, t), twistT = W.twist * ss(0.55, 1, t), pinch = ss(0.8, 1, t) * ec;
+      const rimW = ss(0.42, 1, t), topW = ss(0.6, 1, t), twistT = W.twist * ss(0.55, 1, t), pinch = ss(0.8, 1, t) * ec;
       const domeY = W.dome * Math.pow(Math.max(0, 1 - t * t), 0.7);
       for (let j = 0; j < ring; j++) {
-        const phi = (j / NS) * TAU, ridge = ridgeCol[j];
+        const phi = (j / NS) * TAU;
+        let ridge = 0;
+        if (t > 0.3) for (const p of pl) { const d = wrapA(phi - p.phi - p.lean * (t - 0.75)); ridge += p.a * Math.exp(-d * d * p.inv); }
+        ridge = Math.min(ridge, 1.6);
         const ph = phi + twistT;
-        const s = t * W.R * (1 + ridge * 0.015 * rimW);
+        const s = t * W.R * (1 + ridge * 0.02 * rimW);
         let x, y, z;
         if (thMax < 2e-3) { x = Math.cos(ph) * s * W.ovalX; z = Math.sin(ph) * s; y = 0; }
         else {
@@ -193,26 +207,28 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           x = Math.cos(ph) * rr; z = Math.sin(ph) * rr; y = rho * (1 - Math.cos(th));
           x *= lerp(W.ovalX, 1, ec);
         }
-        const fold = ridge * rimW * (0.05 + 0.17 * ec);
-        const out = (1 + fold * (0.25 + ec * 0.6)) * (1 + bul * 0.16 * Math.sin(Math.PI * t) * ec);
-        x *= out; z *= out; y += fold * 0.25;
-        x *= 1 - 0.7 * pinch; z *= 1 - 0.7 * pinch; y += 0.12 * pinch * W.R;
+        // fold: stands up at the rim while open; a raised ridge (and a slight valley between) once closed
+        const out = (1 + ridge * rimW * (0.03 + 0.2 * ec) - (n ? 0.05 : 0) * ec * rimW) * (1 + bul * 0.2 * Math.sin(Math.PI * t) * ec);
+        x *= out; z *= out;
+        y += ridge * rimW * 0.05 * (1 - ec) + ridge * topW * ec * lift;
+        x *= 1 - pinchK * pinch; z *= 1 - pinchK * pinch; y += (0.08 + 0.12 * crown) * pinch * W.R;
         y += domeY;
-        y *= (1 - 0.22 * ec) * (1 + bul * 0.3 * ec);
+        y *= (1 - squat * ec) * (1 + bul * 0.35 * ec);
         if (ec > 0) y = Math.max(y, 0.01 * t);
+        if (y > maxY) maxY = y;
         pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; v++;
       }
     }
     wGeo.attributes.position.needsUpdate = true;
     wGeo.computeVertexNormals();
     // weld the seam normals
-    const n = wGeo.attributes.normal.array;
+    const nm = wGeo.attributes.normal.array;
     for (let i = 1; i <= NR; i++) {
       const a = (1 + (i - 1) * NC) * 3, b = (1 + (i - 1) * NC + NS) * 3;
-      for (let k = 0; k < 3; k++) { const m = (n[a + k] + n[b + k]) * 0.5; n[a + k] = m; n[b + k] = m; }
-      const l = Math.hypot(n[a], n[a + 1], n[a + 2]) || 1; for (let k = 0; k < 3; k++) { n[a + k] /= l; n[b + k] = n[a + k]; }
+      for (let k = 0; k < 3; k++) { const m = (nm[a + k] + nm[b + k]) * 0.5; nm[a + k] = m; nm[b + k] = m; }
+      const l = Math.hypot(nm[a], nm[a + 1], nm[a + 2]) || 1; for (let k = 0; k < 3; k++) { nm[a + k] /= l; nm[b + k] = nm[a + k]; }
     }
-    return rho * (1 - Math.cos(thMax)) * (1 - 0.22 * ec) * (1 + bul * 0.3 * ec);
+    return maxY;
   };
 
   // ---------- filling (lumpy, glossy pink) + its coated twin
@@ -358,6 +374,13 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   acts.innerHTML = `<button type="button" class="a"><span data-copy="${C('result.another')}"></span></button><button type="button" class="d"><span data-copy="${C('result.done')}"></span></button>`;
   root.appendChild(acts); shield(acts);
   const [btnAnother, btnDone] = acts.querySelectorAll('button');
+  const sw = document.createElement('div'); sw.className = 'dp-sw off';
+  sw.innerHTML = `<div class="nm" aria-live="polite"></div><div class="row"></div>`; root.appendChild(sw); shield(sw);
+  const swName = sw.querySelector('.nm');
+  const swBtns = Object.keys(COATINGS).map((id) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.background = SWATCH[id]; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', copy.coatings[id]); b.dataset.id = id; b.onclick = () => pickFinish(id); sw.querySelector('.row').appendChild(b); return b;
+  });
   bindCopy(root);
 
   // ---------- state machine
@@ -378,30 +401,46 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   };
   const toPleat = () => { go('pleat'); setStep(2); setHint('pleat'); countEl.classList.remove('off'); countB.textContent = '0'; meter.classList.add('off'); };
   const toPour = () => {
-    go('pour'); setStep(3); setHint('pour'); countEl.classList.add('off');
-    // the coating is decided now, from what you made
-    const st = stats();
-    cur = pickCoating(st);
-    const cm = liquid(COATINGS[cur](), U, 1); cm.side = THREE.DoubleSide;
-    coatMesh.material = cm; fillCoat.material = cm; stream.material = cm;
-    coatMesh.visible = true; fillCoat.visible = true;
+    go('pour'); setStep(3); setHint('pick'); countEl.classList.add('off');
+    cur = null; swName.innerHTML = ''; swBtns.forEach((b) => b.setAttribute('aria-pressed', 'false')); sw.classList.remove('off');
     wGeo.computeBoundingBox();
     PO.top = Math.max(wGeo.boundingBox.max.y, fill.visible ? fill.position.y - W.hop + 0.36 * fill.scale.y : 0) + 0.08;
     PO.front = PO.top + 0.25; PO.done = false; PO.on = 0;
-    renderer.compileAsync?.(scene, camera).catch(() => {});
+  };
+  // choose the metal: swaps the pour material (the dough stays until you pour)
+  const pickFinish = (id) => {
+    if (step !== 'pour' || PO.holding || PO.front < PO.top) return;
+    const first = !cur; cur = id;
+    swBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    slot(swName, `coatings.${id}`); bindCopy(root);
+    const old = coatMesh.material !== wMat ? coatMesh.material : null;
+    const cm = liquid(COATINGS[id](), U, 1); cm.side = THREE.DoubleSide;
+    coatMesh.material = cm; fillCoat.material = cm; stream.material = cm;
+    coatMesh.visible = true; fillCoat.visible = true;
+    if (old) later(() => old.dispose(), 600);   // after the next frames have switched over
+    A.tone(660 * Math.pow(2, swBtns.findIndex((b) => b.dataset.id === id) / 6), { dur: 0.25, type: 'triangle', gain: 0.06 }); W.sqV -= 1.2; buzz(6);
+    if (first) setHint('pour', 120);
   };
   const stats = () => {
     const sorted = W.pleats.map((p) => ((p.phi % TAU) + TAU) % TAU).sort((a, b) => a - b);
     const gaps = sorted.map((a, i) => { let g = sorted[(i + 1) % sorted.length] - a; if (g <= 0) g += TAU; return g; });
     const mean = TAU / Math.max(1, gaps.length);
     const dev = Math.sqrt(gaps.reduce((acc, g) => acc + (g - mean) ** 2, 0) / Math.max(1, gaps.length)) / mean;
-    const evenness = clamp(1 - dev * 1.4);
-    return { pleats: W.pleats.length, evenness: +evenness.toFixed(2), tidy: evenness >= 0.55, fill: +F.amt.toFixed(2), leaked: F.amt > 1.05 };
+    const sloppy = W.pleats.filter((p) => p.sl > 0.4).length / Math.max(1, W.pleats.length);
+    const evenness = clamp(1 - dev * 1.4 - sloppy * 0.35);
+    const deg = (a) => +((((a % TAU) + TAU) % TAU) * 180 / Math.PI).toFixed(1);
+    return {
+      pleats: W.pleats.length, evenness: +evenness.toFixed(2), tidy: evenness >= 0.55, fill: +F.amt.toFixed(2), leaked: F.amt > 1.05,
+      // enough to rebuild the same shape: pleat angles (degrees, dumpling frame, in pinch order), fold size, width, lean
+      shape: { pleats: W.pleats.map((p) => ({ deg: deg(p.phi), amp: +p.a.toFixed(2), width: +p.w.toFixed(2), lean: +p.lean.toFixed(2) })), twist: +W.twistT.toFixed(2), crown: +crownOf(W.pleats.length).toFixed(2), bulge: +W.bulge.toFixed(2) },
+    };
   };
 
-  const pinch = (phi, strong) => {
+  const pinch = (phi, gap) => {
     const k = W.pleats.length;
-    W.pleats.push({ phi, a: rand(0.8, 1.2) * (strong ? 1.25 : 1), k: 0 });
+    // quick taps are sloppy: uneven fold size and width, leaning to one side
+    const sl = clamp((0.45 - gap) / 0.3);
+    W.pleats.push({ phi, sl, a: rand(0.9, 1.1) * (1 + 0.3 * sl) + rand(-0.25, 0.25) * sl, w: 1 + rand(-0.12, 0.12) + sl * rand(-0.35, 0.7), lean: rand(-0.05, 0.05) + sl * rand(-0.55, 0.55), k: 0 });
     const n = k + 1;
     W.cT = 0.86 * (1 - Math.exp(-n / 3.6));
     W.sqV -= 2.2; W.hopV += 1.2;
@@ -423,7 +462,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   const seal = () => {
     if (step !== 'pleat') return;
     go('sealing'); sealBtn.classList.add('off'); H.hide();
-    W.cT = 1; W.twistT = rand(0.7, 1.0) * (Math.random() < 0.5 ? -1 : 1); twistSnd(); squish(6); W.sqV -= 3.5; W.hopV += 2;
+    W.cT = 1; W.twistT = rand(0.18, 0.3) * (Math.random() < 0.5 ? -1 : 1); twistSnd(); squish(6); W.sqV -= 3.5; W.hopV += 2;
     if (F.amt > 1.05) later(() => { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); drip(new THREE.Vector3(0, wrapH + 0.1, 0), new THREE.Vector3(Math.cos(a) * 1.2, 1.8, Math.sin(a) * 1.2), rand(0.9, 1.4)); } dripSnd(); splat(0.6); }, 320);
     later(toPour, 900);
   };
@@ -462,7 +501,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   btnDone.onclick = () => {
     if (doneFired || step !== 'result') return;
     doneFired = true; buzz(10); chime();
-    onDone({ count: made.length, coatings: made.map((m) => m.coating), art: art(), dumplings: made.map(({ coating, pleats, evenness, fill: f, leaked }) => ({ coating, pleats, evenness, fill: f, leaked })) });
+    onDone({ count: made.length, coatings: made.map((m) => m.coating), art: art(), dumplings: made.map(({ coating, pleats, evenness, tidy, fill: f, leaked, shape: sh }) => ({ coating, pleats, evenness, tidy, fill: f, leaked, shape: sh })) });
   };
   btnAnother.onclick = () => {
     if (step !== 'result' || made.length >= MAXN) return;
@@ -488,11 +527,11 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     coatMesh.visible = false; stream.visible = false; spoon.visible = false;
     drips.forEach((d) => { d.live = false; d.m.visible = false; });
     rollDist = 0; lastTap = 0; cur = null;
-    sealBtn.classList.add('off'); countEl.classList.add('off'); meter.classList.add('off');
+    sealBtn.classList.add('off'); countEl.classList.add('off'); meter.classList.add('off'); sw.classList.add('off');
     setHint('roll');
   };
 
-  const startPour = () => { PO.holding = true; H.hide(); if (!pourL) pourL = loopNoise(1300, 0.7); };
+  const startPour = () => { PO.holding = true; H.hide(); sw.classList.add('off'); if (!pourL) pourL = loopNoise(1300, 0.7); };
   const endPour = () => { PO.holding = false; loopStop(pourL); pourL = null; if (step === 'pour' && !PO.done) setHint('keep', 400); };
   const endScoop = () => {
     if (!F.holding) return; F.holding = false;
@@ -527,8 +566,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
           if (sorted.length) sorted.forEach((a, i) => { let g = (sorted[(i + 1) % sorted.length] - a); if (g <= 0) g += TAU; if (g > bg) { bg = g; best = a + g / 2; } });
           phi = best + (0.6 - Math.min(0.6, gap)) * rand(-0.9, 0.9) + rand(-0.06, 0.06);
         }
-        pinch(phi, gap < 0.22);
+        pinch(phi, gap);
       } else if (step === 'pour' && !PO.done) {
+        if (!cur) { setHint('pick', 0); W.sqV -= 1; return; }
         startPour(); buzz(6);
       }
     },
@@ -604,8 +644,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     }
     if (F.state === 'rest') { F.x = damp(F.x, 0, 3 * W.c + 0.5, dt); F.z = damp(F.z, 0, 3 * W.c + 0.5, dt); }
     F.sqV += (-F.sq * 260 - F.sqV * 12) * dt; F.sq += F.sqV * dt;
-    const fs = fillScale() * (1 - 0.18 * ss(0.5, 1, W.c));
-    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.5 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
+    const fs = fillScale() * (1 - (F.amt > 1.05 ? 0.15 : 0.42) * ss(0.4, 1, W.c));   // tucked inside; overfill still pokes out
+    fill.position.set(F.x, F.y + (F.state === 'rest' ? Math.max(0, wrapH * 0.42 - 0.3 * fs) * ss(0.3, 1, W.c) : 0) + W.hop, F.z);
     fill.scale.set((1 - F.sq * 0.5) * fs, (1 + F.sq) * fs * (F.state === 'rest' ? 0.85 : 1), (1 - F.sq * 0.5) * fs);
     if (F.state === 'spoon') fill.rotation.y += dt * 0.8;
 
@@ -682,7 +722,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     const sq = W.sq * wob;
     wrapper.scale.set(1 - sq * 0.4, 1 + sq, 1 - sq * 0.4);
     wrapper.position.y = W.hop;
-    wrapper.rotation.set(W.tz * wob, W.c * 0.3 + Math.sin(t * 0.4) * 0.05 * wob, -W.tx * wob);
+    // result: one slow turn so the pleats show under the metal
+    const turn = step === 'result' ? ss(0.4, reduced ? 0.5 : 3.4, stepT) * TAU : 0;
+    wrapper.rotation.set(W.tz * wob, W.c * 0.3 + Math.sin(t * 0.4) * 0.05 * wob + turn, -W.tx * wob);
 
     // ---- puffs
     for (let i = 0; i < NP; i++) {
@@ -695,14 +737,14 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
     // ---- camera: a touch closer each step; low and centred under the result text at the end
     endY = damp(endY, step === 'result' ? 1 : 0, 2.2, dt);
-    const stepZoom = (portrait ? { fill: 0.9, pleat: 0.64, sealing: 0.5, pour: 0.44, reveal: 0.38, result: 0.36 } : { fill: 0.95, pleat: 0.82, sealing: 0.68, pour: 0.6, reveal: 0.54, result: 0.52 })[step] ?? 1;
+    const stepZoom = (portrait ? { fill: 0.9, pleat: 0.64, sealing: 0.5, pour: 0.44, reveal: 0.38, result: 0.36 } : { fill: 0.95, pleat: 0.82, sealing: 0.68, pour: 0.6, reveal: 0.56, result: 0.6 })[step] ?? 1;
     const dz = damp(camera.userData.z ?? dist, dist * stepZoom, 2.5, dt); camera.userData.z = dz;
     world.position.set(0, 0, 0);
-    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, rolled: 0.8, fill: 0.7, pleat: 0.62, sealing: 0.56, pour: 0.5, reveal: 0.44, result: 0.42 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
+    const elev = damp(camera.userData.e ?? 0.78, { roll: 0.8, rolled: 0.8, fill: 0.7, pleat: 0.62, sealing: 0.56, pour: 0.52, reveal: 0.56, result: 0.6 }[step] ?? 0.78, 2.5, dt); camera.userData.e = elev;
     camDir.set(0, elev, Math.sqrt(1 - elev * elev));
     camera.position.copy(camDir).multiplyScalar(dz);
     const look = { fill: 0.55, sealing: 0.35, pour: 0.42, reveal: 0.4 }[step] ?? 0.3;
-    camera.userData.ly = damp(camera.userData.ly ?? 0.3, look + endY * (portrait ? 0.32 : 0.36), 3, dt);
+    camera.userData.ly = damp(camera.userData.ly ?? 0.3, look + endY * (portrait ? 0.32 : 0.5), 3, dt);
     camera.lookAt(0, camera.userData.ly, 0);
     S.render();
   });
