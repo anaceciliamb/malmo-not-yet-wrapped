@@ -482,6 +482,7 @@ function makeLibrary() {
 // resting orientation + motion personality per kind
 const POSE = {
   drink: () => ({ e: [.08, 0, R(-.06, .06)], spin: 0, sway: .07 }),
+  ticket: () => ({ e: [-.12, R(-.12, .12), R(.06, .14)], spin: 0, sway: .06 }),
   bauble: () => ({ e: [R(-.2, .2), R(0, 6), R(-.25, .25)], spin: R(.1, .18), sway: .12 }),
   bubble: () => ({ e: [0, 0, 0], spin: .05, sway: 0 }),
   disco: () => ({ e: [.08, R(0, 6), .04], spin: .22, sway: .04 }),
@@ -896,7 +897,7 @@ export default async function mountBg(container, opts = {}) {
     const m = mobile(), Pb = P.y + P.h, k = clamp(P.h / 640, .8, 1.15);
     if (kind === 'drink') {
       if (m) { const free = H - Pb - 46, sz = clamp(free - 6, 120, 250); return { x: P.x + P.w - sz * .36, y: H - 46 - sz / 2, s: sz, rx: .12, ry: 0, rz: 0, dz: .4 }; }
-      const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched'; return { x: P.x + P.w + sz * (et ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et ? 0 : Math.PI, rz: 0, dz: .4 };
+      const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched', gm = !!payloads.drink?.model; return { x: P.x + P.w + sz * (et || gm ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et || gm ? 0 : Math.PI, rz: 0, dz: .4 };
     }
     if (kind === 'karaoke') {   // the mic: peeks over the pass's top-right corner on phones, top-left on desktop
       if (m) { const sz = 156; return { x: P.x + P.w - 46, y: P.y + 34, s: sz, rx: 0, ry: 0, rz: -.2, dz: -.5 }; }
@@ -936,7 +937,7 @@ export default async function mountBg(container, opts = {}) {
       });
       const disp = pile.userData.dispose; made[0].dispose = disp;
     } else {
-      const el = buildResult(kind, payload, { drinkStyle }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
+      const el = buildResult(kind, payload, { drinkStyle }); el.userData.prepare?.(renderer); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
     }
     const g = new THREE.Group(); made.forEach((p) => g.add(p.outer));
     try { await renderer.compileAsync(g, camera, scene); } catch (e) { /* optimisation only */ }
@@ -1187,7 +1188,10 @@ export default async function mountBg(container, opts = {}) {
     const made = specs.map((sp) => {
       let b;
       if (sp.kind === 'drink') {
-        const d = buildResult('drink', sp.payload, { drinkStyle: sp.drinkStyle });
+        const d = buildResult('drink', sp.payload, { drinkStyle: sp.drinkStyle }); d.userData.prepare?.(renderer);
+        b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
+      } else if (sp.kind === 'ticket') {   // the karaoke ticket: floating paper (flow/d/ticket3d.js)
+        const d = buildResult('karaoke', sp.payload, { ticket: sp.ticket });
         b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
       } else if (sp.kind === 'dumpling' && COATINGS[sp.coating]) {
         b = lib.B.dumpling({}); const m = COATINGS[sp.coating]();

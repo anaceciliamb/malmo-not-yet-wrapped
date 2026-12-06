@@ -81,7 +81,13 @@ export function backdrop(S, { colors = SET.colors, bg = SET.bg, reduced = false 
 
 // ---------------------------------------------------------------- environment
 export function barEnv(S, { colors = SET.colors } = {}) {
-  const pmrem = new THREE.PMREMGenerator(S.renderer);
+  const rt = barEnvMap(S.renderer, { colors });
+  S.scene.environment = rt.texture;
+  S.keep(rt);
+}
+// the same env as a render target, for any renderer (the drink model on the pass/wall reflects the bar it was made at)
+export function barEnvMap(renderer, { colors = SET.colors } = {}) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new THREE.Scene();
   room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#1a1018').lerp(new THREE.Color(colors[3]), 0.08), side: THREE.BackSide })));
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -100,12 +106,11 @@ export function barEnv(S, { colors = SET.colors } = {}) {
     const d = new THREE.Mesh(dot, warm); d.position.set(x, y, 9 - Math.abs(k - 0.5) * 6); room.add(d);
   }
   const rt = pmrem.fromScene(room, 0.02);
-  S.scene.environment = rt.texture;
-  S.keep(rt);
   const geos = new Set(), mats = new Set();
   room.traverse((o) => { if (o.isMesh) { geos.add(o.geometry); mats.add(o.material); } });
   geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose());
   pmrem.dispose();
+  return rt;
 }
 
 // ---------------------------------------------------------------- bar top

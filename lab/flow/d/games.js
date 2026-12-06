@@ -43,7 +43,9 @@ export const adapt = {
   drink: (p = {}) => {
     const cols = (p.colors || []).map(hex).filter(Boolean), lay = (p.layers || []).map((l) => hex(l?.color)).filter(Boolean);
     return { name: String(p.name || '').trim() || C.drink.noname, colors: (cols.length ? cols : [...new Set(lay)]).slice(0, 4), shaken: !!p.shaken,
-      pattern: p.pattern || null, garnish: Array.isArray(p.garnish) ? p.garnish.slice(0, 2) : [] };
+      pattern: p.pattern || null, garnish: Array.isArray(p.garnish) ? p.garnish.slice(0, 2) : [],
+      // the game's own drink (glass, liquid, toppings), rebuilt on the pass + wall: games/drink/model.js (~1 KB)
+      ...(p.model && typeof p.model === 'object' && JSON.stringify(p.model).length < 8000 ? { model: p.model } : {}) };
   },
   dumplings: (p = {}) => {
     const ds = (p.dumplings || []).filter((d) => d && COATINGS[d.coating]).slice(0, 3)

@@ -6,7 +6,7 @@
 //   4 coat    six cups of liquid metal, each named on the table: tap (or drag) one to lift it over the dumpling
 //             (the rest go away), then hold to tip it and pour.
 // Then: make another (up to 3) or done. onDone({ count, coatings[], art, dumplings[] }).
-import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
+import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { editable, bindCopy } from '../../_edit/copyedit.js';
 import { COATINGS, liquid, liquidUniforms } from './coatings.js';
 
@@ -28,6 +28,8 @@ export const copy = editable('dumpling', {
   fill: { lean: 'Lean.', right: 'Just right.', full: 'Generous.', over: 'Overfilled. It leaked.' },
   coatings: { titanium: 'Anodised titanium', oilslick: 'Oil slick', rosegold: 'Rose gold', goldleaf: 'Gold leaf', holo: 'Holo foil', enamel: 'Candy enamel' },
   result: { kicker: 'Dumpling', of: 'of', another: 'Make another', done: 'Done' },
+  // the outro after Done (like the drink's): how many, then the stop
+  end: { one: 'One dumpling.', many: '{n} dumplings.', stop: '18:00. Dinner.' },
 });
 const C = (p) => `dumpling:${p}`;
 
@@ -719,6 +721,10 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   btnDone.onclick = () => {
     if (doneFired || step !== 'result') return;
     doneFired = true; buzz(10); chime();
+    // outro: the result card goes, the count and the stop come up big (the pass holds it a moment before closing)
+    res.classList.remove('on'); acts.classList.add('off');
+    const n = made.length, E = endCard(root, n === 1 ? copy.end.one : copy.end.many.replace('{n}', String(n)), copy.end.stop, '');
+    later(() => E.show(), 250);
     onDone({ count: made.length, coatings: made.map((m) => m.coating), art: art(), dumplings: made.map(({ coating, pleats, evenness, tidy, fill: f, leaked, shape: sh }) => ({ coating, pleats, evenness, tidy, fill: f, leaked, shape: sh })) });
   };
   btnAnother.onclick = () => {

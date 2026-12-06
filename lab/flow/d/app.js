@@ -68,20 +68,12 @@ const paintRows = () => {
   });
   bindCopy(acc);
 };
-// the result on the closed row: a small pill, the made thing in the accent serif, the detail in mono
-const COAT_SW = { titanium: 'linear-gradient(135deg,#eef0ff,#9aa3c7 55%,#d9c7ff)', oilslick: 'conic-gradient(#2a2a35,#7b5cff,#3df2ff,#c8ff3d,#ff4fd8,#2a2a35)',
-  rosegold: 'linear-gradient(135deg,#ffe0d2,#e7a089)', goldleaf: 'linear-gradient(135deg,#fff1b8,#c99a2e)', holo: 'linear-gradient(135deg,#bff7ff,#f3b8ff,#fff7b0)', enamel: 'linear-gradient(135deg,#ff5577,#b00a2e)' };
+// the result on the closed row, in the same mono as "To do"
 const summary = (k, r) => {
-  const S_ = copy.summary, sw = (bg) => `<i class="sw" style="background:${esc(bg)}"></i>`;
-  if (k === 'drink') {
-    const cs = (r.colors || []).slice(0, 4);
-    return `<span class="res-pill">${cs.length ? sw(cs.length > 1 ? `linear-gradient(135deg,${cs.join(',')})` : cs[0]) : ''}<em>${esc(r.name)}</em><small>${esc(r.shaken ? S_.shaken : S_.layered)}</small></span>`;
-  }
-  if (k === 'dumplings') {
-    const n = r.count | 0, coats = [...new Set(r.coatings || [])].filter((c) => COAT_SW[c]).slice(0, 3);
-    return `<span class="res-pill"><span class="sws">${coats.map((c) => sw(COAT_SW[c])).join('')}</span><small>${esc(fill(n === 1 ? (S_.dumpling || S_.dumplings) : S_.dumplings, { count: n }))}</small></span>`;
-  }
-  return `<span class="res-pill"><em>${esc(r.song)}</em><small>${esc(r.artist || '')}</small></span>`;
+  const S_ = copy.summary;
+  if (k === 'drink') return esc(fill(S_.drink, { name: r.name, how: r.shaken ? S_.shaken : S_.layered }) || r.name);
+  if (k === 'dumplings') { const n = r.count | 0; return esc(fill(n === 1 ? (S_.dumpling || S_.dumplings) : S_.dumplings, { count: n }) || String(n)); }
+  return esc(fill(S_.karaoke, { song: r.song, artist: r.artist }) || r.song);
 };
 
 const setLook = (k, ms = 1200) => {
@@ -124,12 +116,11 @@ const paintFoot = (animate = false) => {
   if (S.exploded && editing) return askName();
   if (S.exploded && S.saved) {
     foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}<br>${esc(S.line[1])}</p>
-      ${ticketHTML(cls)}
       <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
   } else {
     // the save button is always there; locked (but tappable, for the nudge) until the finale
     const on = S.exploded;
-    foot.innerHTML = `<div class="final">${on ? ticketHTML(cls) : ''}
+    foot.innerHTML = `<div class="final">
       <div class="save-row ${cls}"><button type="button" class="pill${on ? '' : ' off'}" data-act="save" aria-disabled="${!on}">${T('pass.save')}<span class="arr" aria-hidden="true">→</span></button>
       <p class="lock" aria-live="polite"></p></div></div>`;
   }
@@ -142,7 +133,7 @@ const nudge = () => {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); sfx.tick();
   clearTimeout(lockT); lockT = setTimeout(() => el.classList.remove('show'), 2600);
 };
-// the karaoke ticket, printed into the finished pass as its lower panel (tap = the song)
+// (unused: the karaoke ticket now floats in the scene, see ticket3d.js; kept for reference)
 const ticketHTML = (cls) => {
   const k = S.results.karaoke; if (!k) return '';
   return `<div class="tk ${cls}" role="button" tabindex="0" data-act="play" aria-label="${esc(`${k.song}, ${k.artist}`)}">
@@ -158,7 +149,7 @@ foot.addEventListener('click', (e) => {
   if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
 });
 const askName = () => {
-  foot.innerHTML = `<form class="nameform final" novalidate>${ticketHTML('')}
+  foot.innerHTML = `<form class="nameform final" novalidate>
     <label class="sr" for="nm">${copy.pass.nameLabel}</label>
     <input id="nm" name="nm" type="text" maxlength="18" autocomplete="given-name" placeholder="${copy.pass.namePh}" value="${esc(S.name)}" required>
     <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.add')}<span class="arr" aria-hidden="true">→</span></button></form>`;
@@ -231,12 +222,22 @@ const openGame = (k) => {
     if (payload) gotResult(k, payload);
     else prevFocus?.focus?.({ preventScroll: true });
   };
-  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
+  let held = null;   // a finished result waiting out its outro: closing early still keeps it
+  const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) close(held); };
   addEventListener('keydown', onKey);
-  $('.x', el).addEventListener('click', () => close());
+  $('.x', el).addEventListener('click', () => close(held));
   sheet = el;
   const host = $('.g', el);
-  Promise.resolve(GAMES[k](host, { onDone: (p) => close(p), sfx, reduced, closed: () => sheet !== el }))
+  // the game's outro (drink name / dumpling count + the stop) stays up long enough to read; a tap moves on
+  const HOLD = { drink: 2800, dumplings: 3200 };
+  const onDone = (p) => {
+    const h = reduced ? 0 : HOLD[k] || 0; held = p;
+    if (!h) { close(p); return; }
+    const go = () => { clearTimeout(t); el.removeEventListener('pointerdown', go, true); close(p); };
+    const t = setTimeout(go, h);
+    setTimeout(() => el.addEventListener('pointerdown', go, true), 600);
+  };
+  Promise.resolve(GAMES[k](host, { onDone, sfx, reduced, closed: () => sheet !== el }))
     .then((fn) => { if (done) fn?.(); else cleanup = fn || null; })
     .catch((e) => { console.warn('[flowD] game failed', e); close(); })
     .finally(() => { if (host.classList.contains('stub')) { el.classList.remove('sheet--game'); el.style.background = ''; } });
@@ -326,6 +327,7 @@ const L0 = LOOK[S.exploded ? 'mix' : (S.open || S.look || 'drink')];
 bg = await mountBg($('#bg'), {
   gradient: L0.gradient, objects: L0.objects, density: .62, reduced, focus: pass, overlay: $('#over'), sfx, drinkStyle,
   onPoke: dropHint, onResult: (kind) => (kind === 'karaoke' ? playSnippet() : false),
+  ticket: () => ({ head: copy.ticket.head, date: copy.ticket.date, line: copy.ticket.line }),
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
 STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || S.exploded) && bg.setResult(k, S.results[k], { arrive: false }));

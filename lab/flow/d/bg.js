@@ -875,18 +875,18 @@ export default async function mountBg(container, opts = {}) {
   };
   // slots in viewport px around the pass rect P. s = px size of the element's larger side.
   // dumplings: few and big (the bg's mid dumpling size), peeking from behind the pass edges. [x, y, size] from P.
-  const DUMP_M = [(P, H) => [P.x + P.w * .5, P.y + P.h + clamp((H - P.y - P.h) * .36, 50, 90), 116], (P) => [P.x - 4, P.y + P.h * .42, 124], (P) => [P.x + P.w * .1, P.y + 2, 112]];
+  const DUMP_M = [(P, H) => [P.x + P.w * .8, P.y + P.h + clamp((H - P.y - P.h) * .36, 50, 90), 116], (P) => [P.x - 4, P.y + P.h * .42, 124], (P) => [P.x + P.w * .1, P.y + 2, 112]];
   const DUMP_D = [(P, H, k) => [P.x + P.w * .16, P.y + P.h + 34 * k, 210 * k], (P, H, k) => [P.x + P.w + 70 * k, P.y + 26 * k, 190 * k], (P, H, k) => [P.x - 120 * k, P.y + P.h * .56, 180 * k]];
   const slotFor = (kind, i = 0) => (P) => {
     const m = mobile(), Pb = P.y + P.h, k = clamp(P.h / 640, .8, 1.15);
     if (kind === 'drink') {
       // phones: big, tilted, floating over the pass's empty top-right corner (drawn above the frosted card)
       if (m) { const sz = clamp(P.w * .66, 200, 300); return { x: P.x + P.w - sz * .2, y: Math.max(P.y + sz * .3, sz * .46 + 6), s: sz, rx: .1, ry: 0, rz: .36, dz: 0 }; }
-      const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched'; return { x: P.x + P.w + sz * (et ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et ? 0 : Math.PI, rz: 0, dz: .4 };
+      const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched', gm = !!payloads.drink?.model; return { x: P.x + P.w + sz * (et || gm ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et || gm ? 0 : Math.PI, rz: 0, dz: .4 };
     }
-    if (kind === 'karaoke') {   // the mic: peeks over the pass's top-right corner on phones, top-left on desktop
-      if (m) { const sz = 150; return { x: P.x + P.w - 8, y: P.y + P.h * .74, s: sz, rx: 0, ry: 0, rz: .3, dz: -.5 }; }
-      const sz = clamp(P.h * .62, 260, 420); return { x: P.x - sz * .16, y: P.y + sz * .32, s: sz, rx: 0, ry: 0, rz: 0, dz: -.6 };
+    if (kind === 'karaoke') {   // the ticket: tucked under the pass's bottom-left edge on phones, off its top-left on desktop
+      if (m) { const sz = clamp(P.w * .64, 190, 270); return { x: P.x + sz * .4, y: Pb + sz * .3 - 16, s: sz, rx: -.15, ry: 0, rz: .1, dz: 0 }; }
+      const sz = clamp(P.h * .58, 260, 400); return { x: P.x - sz * .52, y: P.y + P.h * .6, s: sz, rx: -.1, ry: .25, rz: .12, dz: -.3 };
     }
     const [x, y, sz] = (m ? DUMP_M : DUMP_D)[i % 3](P, H, k);
     return { x, y, s: sz, rx: 0, ry: 0, rz: 0, dz: (i % 3) * .2 };
@@ -922,7 +922,8 @@ export default async function mountBg(container, opts = {}) {
       });
       const disp = pile.userData.dispose; made[0].dispose = disp;
     } else {
-      const el = buildResult(kind, payload, { drinkStyle }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
+      const el = buildResult(kind, payload, { drinkStyle, ticket: opts.ticket?.() }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
+      el.userData.prepare?.(renderer);   // the game's drink: its bar reflections, before compiling
       if (kind === 'drink' && octx && mobile()) { p.over = true; setLayer(p.outer, CH); }   // phones: in front of the pass
     }
     const g = new THREE.Group(); made.forEach((p) => g.add(p.outer));
@@ -1149,7 +1150,7 @@ export default async function mountBg(container, opts = {}) {
     const made = specs.map((sp) => {
       let b;
       if (sp.kind === 'drink') {
-        const d = buildResult('drink', sp.payload, { drinkStyle: sp.drinkStyle });
+        const d = buildResult('drink', sp.payload, { drinkStyle: sp.drinkStyle }); d.userData.prepare?.(renderer);
         b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
       } else if (sp.kind === 'dumpling' && COATINGS[sp.coating]) {
         b = lib.B.dumpling({}); const m = COATINGS[sp.coating]();

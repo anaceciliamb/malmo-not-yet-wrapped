@@ -5,12 +5,13 @@
 //   3 serve    hold to tip the shaker into the glass.
 //   4 garnish  one or two Christmas toppings, lined up on the bar in front of the glass: tap one, or drag it onto the glass.
 //              Then name it and serve.
-// onDone({ name, colors, layers, garnish, shaken, pattern, snapshot, art }) — snapshot: 256px PNG of the glass (transparent);
+// onDone({ name, colors, layers, garnish, shaken, pattern, model, snapshot, art }) — model: ./model.js captureModel; — snapshot: 256px PNG of the glass (transparent);
 // art: 512px square PNG of just the liquid composition.
 // The set (backdrop, reflections, bar top, contact shadows) lives in ./set.js. Every plain-string line is editable (?edit).
 import { THREE, PAL, stage, chrome, loop, pointer, sfx, hint, endCard, css, clamp, lerp, damp, rand, ss, snapshot } from '../_kit/kit.js';
 import { makeArt, gradientFor } from './art.js';
 import { backdrop, barEnv, bar, blob, disposeBlob } from './set.js';
+import { N, COUPE, makeVessel, glassMaterial, rimMaterial, captureModel, buildCane, buildBauble, buildOrange, buildRosemary, buildStar, buildJar } from './model.js';
 import { editable, bindCopy } from '../../_edit/copyedit.js';
 
 export const copy = editable('drink', {
@@ -32,7 +33,6 @@ export const copy = editable('drink', {
 const NS = 'drink:';
 
 const P = PAL.office;
-const N = 64;          // cells per liquid column
 const MAX = 0.9;       // shaker fill limit
 const SHAKES = 8;      // good shakes to mix
 const MAXG = 2;        // garnish limit
@@ -93,7 +93,6 @@ const STYLE = `
 
 // ---------- colour: mix in absorbance space (Beer-Lambert), so it blends like dye in water
 const toA = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map((v) => -Math.log(Math.max(0.03, v))); };
-const toSB = (v) => 255 * clamp(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 
 function addLiquid(col, A3, d, stir) {
   if (d <= 0) return;
@@ -128,207 +127,6 @@ function diffuse(col, D, iters = 1, lo = 0, hi = Math.ceil(col.level * N) - 1) {
   }
 }
 
-// ---------- liquid: a lathe of the vessel's inside, cut by a world-space surface plane.
-// Back faces seen through the cut read as the surface, so it works tilted too.
-const LIQ_VS = `varying vec3 vW; varying vec3 vN; varying float vY; varying float vX;
-void main(){ vY=position.y; vX=position.x; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
-const LIQ_FS = `uniform sampler2D uCol, uArt; uniform float uY0, uH, uGlit, uT, uUseArt, uRimR, uVTop; uniform vec3 uP, uN, uTop;
-varying vec3 vW; varying vec3 vN; varying float vY; varying float vX;
-float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
-void main(){
-  float s = dot(vW - uP, uN);
-  if (s > 0.0) discard;
-  vec3 V = normalize(cameraPosition - vW);
-  vec3 col;
-  float f = 1. - abs(dot(normalize(vN), V));
-  if (uUseArt > .5) {
-    // the poster, projected flat from the front so it reads as a picture inside the glass
-    vec3 c = texture2D(uArt, vec2(vX / (2. * uRimR) + .5, clamp((vY - uY0) / (uVTop - uY0), 0., 1.))).rgb;
-    col = gl_FrontFacing ? c * (.9 + .3 * f * f) + vec3(1.) * pow(f, 8.) * .2 : c * 1.08;
-  } else if (gl_FrontFacing) {
-    vec3 c = texture2D(uCol, vec2(.5, clamp((vY - uY0) / (uH - uY0), 0., 1.))).rgb;
-    col = c * (.6 + .6 * f * f) + vec3(1.) * pow(f, 7.) * .3;
-  } else {
-    col = uTop * 1.25 + .03;
-  }
-  col += uTop * smoothstep(-.03, 0., s) * .8;             // bright meniscus line
-  if (uGlit > 0.) { float g = h3(floor(vW * 70.) + floor(uT * 7.)); col += step(1. - .012 * uGlit, g) * uGlit * vec3(1.8, 1.5, 2.); }
-  float lum = dot(col, vec3(.2126, .7152, .0722));
-  col = max(mix(vec3(lum), col, uUseArt > .5 ? 1.08 : 1.4), 0.);   // keep it loud
-  gl_FragColor = vec4(col, 1.);
-  #include <colorspace_fragment>
-}`;
-const BUB_VS = `attribute float kind; attribute float seed; uniform float uPx; varying float vK; varying float vS; varying vec3 vW;
-void main(){ vK=kind; vS=seed; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv;
-  gl_PointSize = (kind > 1.5 ? 0. : (kind > .5 ? .05 : .035 + seed * .03)) * uPx / (-mv.z); }`;
-const BUB_FS = `uniform vec3 uP, uN; uniform float uT; varying float vK; varying float vS; varying vec3 vW;
-void main(){
-  if (vK > 1.5 || dot(vW - uP, uN) > -.01) discard;
-  float d = length(gl_PointCoord - .5); if (d > .5) discard;
-  if (vK < .5) { float a = smoothstep(.5, .38, d) * (.3 + .7 * smoothstep(.2, .42, d)); gl_FragColor = vec4(vec3(1.), a * .8); }
-  else { float tw = .5 + .5 * sin(uT * 18. + vS * 60.); vec3 c = .6 + .4 * cos(6.2831 * (vS + vec3(0., .33, .67))); gl_FragColor = vec4(c * (1. + tw * 2.), smoothstep(.5, .1, d)); }
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
-function makeVessel({ outer, inner, rimR, rimY, glassMat, rimMat, segs = 56, NB = 60 }) {
-  const g = new THREE.Group();
-  const y0 = inner[0][1], H = inner[inner.length - 1][1];
-  const col = { A: new Float32Array(N * 3), level: 0, fizz: 0, glit: 0 };
-  const data = new Uint8Array(N * 4).fill(255);
-  const tex = new THREE.DataTexture(data, 1, N); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  const U = { uCol: { value: tex }, uY0: { value: y0 }, uH: { value: H }, uP: { value: new THREE.Vector3(0, -99, 0) }, uN: { value: new THREE.Vector3(0, 1, 0) },
-    uTop: { value: new THREE.Color() }, uGlit: { value: 0 }, uT: { value: 0 }, uArt: { value: tex }, uUseArt: { value: 0 }, uRimR: { value: rimR }, uVTop: { value: H } };
-  const liq = new THREE.Mesh(new THREE.LatheGeometry(inner.map(([r, y]) => new THREE.Vector2(r * 0.985, y)), segs),
-    new THREE.ShaderMaterial({ uniforms: U, vertexShader: LIQ_VS, fragmentShader: LIQ_FS, side: THREE.DoubleSide }));
-  liq.visible = false; g.add(liq);
-  const glass = new THREE.Mesh(new THREE.LatheGeometry(outer.map(([r, y]) => new THREE.Vector2(r, y)), segs), glassMat);
-  glass.renderOrder = 3; g.add(glass);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.012, 8, 72), rimMat); rim.rotation.x = Math.PI / 2; rim.position.y = rimY; g.add(rim);
-  // bubbles + glitter, in vessel space, cut by the same plane
-  const bPos = new Float32Array(NB * 3), bKind = new Float32Array(NB).fill(2), bSeed = new Float32Array(NB).map(() => Math.random());
-  const bA = new Float32Array(NB).map(() => rand(0, 6.283)), bR = new Float32Array(NB).map(() => Math.sqrt(Math.random()) * 0.8), bY = new Float32Array(NB);
-  const bGeo = new THREE.BufferGeometry();
-  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute('kind', new THREE.BufferAttribute(bKind, 1)); bGeo.setAttribute('seed', new THREE.BufferAttribute(bSeed, 1));
-  const BU = { uP: U.uP, uN: U.uN, uT: U.uT, uPx: { value: 800 } };
-  const bub = new THREE.Points(bGeo, new THREE.ShaderMaterial({ uniforms: BU, vertexShader: BUB_VS, fragmentShader: BUB_FS, transparent: true, depthWrite: false }));
-  bub.frustumCulled = false; bub.renderOrder = 2; g.add(bub);
-
-  const rAt = (y) => { for (let i = 1; i < inner.length; i++) { const [r1, y1] = inner[i], [r0, yy0] = inner[i - 1]; if (y <= y1 || i === inner.length - 1) return lerp(r0, r1, clamp((y - yy0) / Math.max(1e-4, y1 - yy0))); } return 0; };
-  const sl = { x: 0, z: 0, vx: 0, vz: 0 }, prevP = new THREE.Vector3(), prevV = new THREE.Vector3(), wp = new THREE.Vector3(), vel = new THREE.Vector3();
-  let first = true;
-  const V = {
-    g, col, U, BU, liq, y0, H, rimR, rimY, rAt, sl,
-    surfLocal: () => y0 + col.level * (H - y0),
-    kick(x, z = 0) { sl.vx += x; sl.vz += z; },
-    update(dt, t, lipY = null, wob = 1) {
-      g.updateWorldMatrix(true, false);
-      U.uT.value = t;
-      const ly = V.surfLocal();
-      U.uP.value.set(0, ly, 0).applyMatrix4(g.matrixWorld);
-      if (lipY !== null) U.uP.value.y = Math.min(U.uP.value.y, lipY);
-      // slosh: a damped spring pushed by how the glass moves
-      g.getWorldPosition(wp);
-      if (first) { prevP.copy(wp); first = false; }
-      vel.copy(wp).sub(prevP).divideScalar(Math.max(dt, 1e-3)); prevP.copy(wp);
-      sl.vx += (vel.x - prevV.x) * 0.5 * wob; sl.vz += (vel.z - prevV.z) * 0.5 * wob; prevV.copy(vel);
-      sl.vx += (-sl.x * 70 - sl.vx * 4) * dt; sl.vz += (-sl.z * 70 - sl.vz * 4) * dt;
-      sl.x = clamp(sl.x + sl.vx * dt, -0.45, 0.45); sl.z = clamp(sl.z + sl.vz * dt, -0.45, 0.45);
-      U.uN.value.set(sl.x, 1, sl.z).normalize();
-      // texture from the column
-      const top = Math.max(0, Math.ceil(col.level * N) - 1);
-      for (let i = 0; i < N; i++) {
-        const j = Math.min(i, top);
-        data[i * 4] = toSB(Math.exp(-col.A[j * 3])); data[i * 4 + 1] = toSB(Math.exp(-col.A[j * 3 + 1])); data[i * 4 + 2] = toSB(Math.exp(-col.A[j * 3 + 2]));
-      }
-      tex.needsUpdate = true;
-      U.uTop.value.setRGB(Math.exp(-col.A[top * 3]), Math.exp(-col.A[top * 3 + 1]), Math.exp(-col.A[top * 3 + 2]), THREE.LinearSRGBColorSpace);
-      U.uGlit.value = col.glit;
-      liq.visible = col.level > 0.004;
-      // bubbles rise, glitter swirls
-      const nB = col.level > 0.02 ? Math.round(col.fizz * NB * 0.65) : 0, nG = col.level > 0.02 ? Math.round(col.glit * NB * 0.45) : 0;
-      const hTop = ly - 0.02;
-      for (let i = 0; i < NB; i++) {
-        const k = i < nB ? 0 : i < nB + nG ? 1 : 2;
-        if (k !== bKind[i]) { bKind[i] = k; bY[i] = rand(y0 + 0.02, Math.max(y0 + 0.03, hTop)); }
-        if (k === 0) { bY[i] += dt * (0.2 + bSeed[i] * 0.4); bA[i] += dt * 0.3; if (bY[i] > hTop) { bY[i] = y0 + 0.02; bA[i] = rand(0, 6.283); } }
-        else if (k === 1) { bA[i] += dt * (0.5 + bSeed[i] * 0.6 + Math.abs(sl.vx) * 2); bY[i] = clamp(bY[i] + Math.sin(t * 0.7 + bSeed[i] * 9) * dt * 0.05, y0 + 0.02, hTop); }
-        const r = bR[i] * V.rAt(bY[i]);
-        bPos[i * 3] = Math.cos(bA[i]) * r; bPos[i * 3 + 1] = bY[i]; bPos[i * 3 + 2] = Math.sin(bA[i]) * r;
-      }
-      bGeo.attributes.position.needsUpdate = true; bGeo.attributes.kind.needsUpdate = true;
-    },
-    reset() { col.level = 0; col.fizz = 0; col.glit = 0; col.A.fill(0); Object.assign(sl, { x: 0, z: 0, vx: 0, vz: 0 }); first = true; },
-    dispose() { tex.dispose(); },
-  };
-  return V;
-}
-
-// ---------- garnish builders (origin = the point that touches the glass)
-function canvasTex(draw, w = 256, h = 256) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function buildCane(keep) {
-  // a candy cane hooked over the rim: hook at the origin, straight part hanging outside
-  const tex = keep(canvasTex((x, w, h) => { x.fillStyle = '#fff6ee'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff2a3a'; for (let i = -h; i < w; i += 22) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 11, 0); x.lineTo(i + 11 + h, h); x.lineTo(i + h, h); x.fill(); } }, 256, 32));
-  tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1);
-  const pts = [];
-  for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0)); }
-  pts.push(new THREE.Vector3(0.09, -0.2, 0), new THREE.Vector3(0.09, -0.55, 0));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.03, 12, false),
-    new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.2, clearcoat: 1, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 })));
-  return g;
-}
-function buildBauble() {
-  // a chrome bauble on a gold thread; hooks over the rim
-  const g = new THREE.Group();
-  const gold = new THREE.MeshPhysicalMaterial({ color: '#e9c27a', metalness: 1, roughness: 0.25, envMapIntensity: 1.6 });
-  const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), gold); thread.position.set(0.04, -0.1, 0); g.add(thread);
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16, Math.PI), gold); hook.position.set(0.01, 0, 0); g.add(hook);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 40, 28), new THREE.MeshPhysicalMaterial({ color: '#d8102a', metalness: 0.55, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.35, iridescenceIOR: 1.5, envMapIntensity: 1.8, emissive: '#4a0008', emissiveIntensity: 0.4 })); ball.position.set(0.04, -0.37, 0); g.add(ball);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.05, 20), chrome('#ffd9a0', { iridescence: 0.2 })); cap.position.set(0.04, -0.215, 0); g.add(cap);
-  return g;
-}
-function buildOrange(keep) {
-  // an orange wheel: peel, pith ring, segments
-  const tex = keep(canvasTex((x, w) => {
-    const c = w / 2; x.fillStyle = '#ff7a12'; x.beginPath(); x.arc(c, c, c, 0, 7); x.fill();
-    x.fillStyle = '#fff1d8'; x.beginPath(); x.arc(c, c, c * 0.9, 0, 7); x.fill();
-    for (let i = 0; i < 10; i++) {
-      const a0 = (i / 10) * Math.PI * 2 + 0.045, a1 = ((i + 1) / 10) * Math.PI * 2 - 0.045;
-      const gr = x.createRadialGradient(c, c, c * 0.1, c, c, c * 0.84); gr.addColorStop(0, '#ffc25a'); gr.addColorStop(1, i % 2 ? '#ff8f1f' : '#ff9a2a');
-      x.fillStyle = gr; x.beginPath(); x.moveTo(c, c); x.arc(c, c, c * 0.84, a0, a1); x.closePath(); x.fill();
-    }
-    x.globalAlpha = 0.35; x.strokeStyle = '#fff6e0'; x.lineWidth = 1.2;
-    for (let i = 0; i < 160; i++) { const a = Math.random() * 6.283, r0 = c * (0.15 + Math.random() * 0.55); x.beginPath(); x.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0); x.lineTo(c + Math.cos(a) * (r0 + 10), c + Math.sin(a) * (r0 + 10)); x.stroke(); }
-    x.globalAlpha = 1; x.fillStyle = '#fff1d8'; x.beginPath(); x.arc(c, c, c * 0.07, 0, 7); x.fill();
-  }, 512, 512));
-  const face = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15, emissive: '#ff8a1a', emissiveIntensity: 0.18, emissiveMap: tex });
-  const peel = new THREE.MeshPhysicalMaterial({ color: '#ff7a12', roughness: 0.42, clearcoat: 0.6, emissive: '#c84a00', emissiveIntensity: 0.15 });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 56), [peel, face, face]); m.rotation.x = Math.PI / 2;
-  const g = new THREE.Group(); g.add(m); return g;
-}
-function buildRosemary() {
-  // a rosemary sprig: a woody stem, needles in a loose spiral (one instanced mesh)
-  const g = new THREE.Group();
-  const stemM = new THREE.MeshStandardMaterial({ color: '#6b5a3a', roughness: 0.7 });
-  const crv = new THREE.CatmullRomCurve3([[0, 0, 0], [0.01, 0.2, 0.005], [-0.01, 0.42, 0], [0.012, 0.62, -0.005]].map((p) => new THREE.Vector3(...p)));
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 24, 0.009, 6, false), stemM));
-  const ndl = new THREE.CylinderGeometry(0.004, 0.009, 0.13, 5).translate(0, 0.065, 0);
-  const NN = 64;
-  const im = new THREE.InstancedMesh(ndl, new THREE.MeshPhysicalMaterial({ color: '#2f6e4c', roughness: 0.5, sheen: 1, sheenColor: new THREE.Color('#bfe8cf'), emissive: '#0c3a22', emissiveIntensity: 0.3 }), NN);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (let i = 0; i < NN; i++) {
-    const k = i / (NN - 1), y = 0.08 + k * 0.54, a = i * 2.4;
-    crv.getPointAt(Math.min(1, y / 0.62), p);
-    e.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05); q.setFromEuler(e);
-    const s = 0.75 + 0.45 * Math.sin(k * Math.PI) - k * 0.25; sc.set(1, s, 1);
-    im.setMatrixAt(i, m4.compose(p, q, sc));
-  }
-  g.add(im);
-  return g;
-}
-function buildStar() {
-  // a gold tree-top star; origin between its two lower points, so it can stand on the rim (or the bar)
-  const R = 0.17, r = 0.072, sh = new THREE.Shape();
-  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r : R; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
-  sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.018, bevelSegments: 3 });
-  geo.translate(0, R * Math.cos(Math.PI / 5) + 0.012, -0.015);
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#ffcf70', metalness: 1, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 2.6, emissive: '#a8700f', emissiveIntensity: 0.55 })));
-  return g;
-}
-function buildJar(glassMat, capMat) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 24), glassMat); body.renderOrder = 3; g.add(body);
-  const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.15, 24), chrome('#ffffff', { roughness: 0.35, iridescence: 1, envMapIntensity: 2 })); fill.position.y = -0.02; g.add(fill);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.06, 24), capMat); cap.position.y = 0.12; g.add(cap);
-  return g;
-}
-
 export default async function mount(el, { onDone = () => {}, sound, reduced = false } = {}) {
   css('mg-drink-css', STYLE);
   const S = stage(el, { fov: 30, exposure: 1.1 });
@@ -348,9 +146,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
 
   const world = new THREE.Group(); scene.add(world);
   const chromeMat = chrome('#ffffff', { roughness: 0.1 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#eef4ff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.13, clearcoat: 1, clearcoatRoughness: 0.02,
-    envMapIntensity: 2.2, iridescence: 0.5, iridescenceIOR: 1.4, iridescenceThicknessRange: [200, 600], depthWrite: false, side: THREE.DoubleSide });
-  const rimMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.6, roughness: 0.08, clearcoat: 1, envMapIntensity: 2.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
+  const glassMat = glassMaterial();
+  const rimMat = rimMaterial();
 
   // ---------- layout. BH: bottle homes on the bar [x, z], flanking the shaker. GS: topping slots [x, z], in front of the glass.
   const L = { wide: true, sc: 0.85, mixX: -0.85, coupeX: 0.8, dist: 8, ty: 1.4, BH: [], GS: [], gsc: 1, cell: 1 };
@@ -371,10 +168,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   tin.visible = false; mixRig.add(tin);
   const TIN_Y = 1.15 + 0.55;
 
-  const coupe = makeVessel({
-    outer: [[0, 0], [0.42, 0], [0.43, 0.015], [0.4, 0.035], [0.06, 0.06], [0.035, 0.2], [0.035, 0.84], [0.07, 0.92], [0.8, 1.67]],
-    inner: [[0, 0.95], [0.03, 0.95], [0.765, 1.655]], rimR: 0.8, rimY: 1.67, glassMat, rimMat,
-  });
+  const coupe = makeVessel({ ...COUPE, glassMat, rimMat });
   const coupeRig = new THREE.Group(); coupeRig.add(coupe.g); world.add(coupeRig); coupeRig.visible = false;
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.025, 64), chrome('#ffffff', { roughness: 0.2 })); coaster.position.y = 0.0125; coaster.scale.setScalar(0.001); coupeRig.add(coaster);
   const C = { x: 6, sq: 0, sqV: 0, hop: 0, hopV: 0, spin: 0 };
@@ -582,6 +376,8 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
       name, colors: sampleColors(), shaken, pattern: art?.style || null,
       layers: pours.map((p) => ({ color: p.hex, amount: +p.amt.toFixed(3) })),
       garnish: GARN.filter((G) => G.state !== 'shelf' && G.state !== 'drag').map((G) => G.id),
+      // everything the pass and the wall need to rebuild this exact drink (./model.js buildDrinkModel)
+      model: captureModel({ vessel: coupe, pours, shaken, vTop: coupe.U.uVTop.value, garnish: GARN.filter((G) => G.state !== 'shelf' && G.state !== 'drag') }),
       snapshot: shot,
       art: art ? art.canvas.toDataURL('image/png') : '',
     };

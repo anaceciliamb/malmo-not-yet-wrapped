@@ -9,7 +9,8 @@
 //   Normalised: the larger of width/height is 1, origin at the bounding-box centre.
 //   userData: { kind, dispose(), tick(t, dt), poke(strength), box:{w,h,d}, items? (dumplings: one Object3D per dumpling) }
 //   kinds: 'drink' | 'dumplings' | 'karaoke' (chrome mic). The karaoke ticket is typography in the pass, not 3D.
-//   opts: { drinkStyle: 'martini'|'etched' }
+//   opts: { drinkStyle: 'martini'|'etched' } (only for old drink payloads: with payload.model it is the game's own drink,
+//   games/drink/model.js; its userData also has prepare(renderer), call it before compiling)
 // renderStill(kind, payload, { size = 512, drinkStyle = 'martini', angle = 0, palette }) -> Promise<HTMLCanvasElement>
 //   Transparent background, lit like the bg engine, object centred and filling the frame. `angle` = yaw in radians.
 //   `palette` (optional, 4 hex) tints the studio reflections and rim lights; defaults to the engine's 'ice' gradient.
@@ -17,6 +18,8 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildDrinkModel, isDrinkModel } from '../../games/drink/model.js';
+import { buildTicket } from './ticket3d.js';
 
 export const DRINK_STYLES = ['martini', 'etched'];
 export const DEFAULT_PALETTE = ['#3df2ff', '#7b5cff', '#3d7bff', '#b45cff'];
@@ -544,10 +547,18 @@ function buildMic(r) {
   });
 }
 
+// the game's own drink, from payload.model (games/drink/model.js): same coupe, liquid shader + picture, toppings where
+// they were put. No name on it (the game never prints one on the glass); the pass text carries the name.
+function buildGameDrink(r) {
+  const m = buildDrinkModel(r.model), U = m.userData;
+  return wrap('drink', m, { style: 'game', name: String(r.name || '').trim().slice(0, 28), tick: U.tick, poke: U.poke, prepare: U.prepare, dispose: U.dispose });
+}
+
 export function buildResult(kind, payload = {}, opts = {}) {
+  if (kind === 'drink' && isDrinkModel(payload?.model)) return buildGameDrink(payload);   // the drink they made (drinkStyle n/a)
   if (kind === 'drink') return (opts.drinkStyle || opts.style) === 'etched' ? buildEtched(payload) : buildMartini(payload, opts);
   if (kind === 'dumplings') return buildDumplings(payload);
-  if (kind === 'karaoke') return buildMic(payload);
+  if (kind === 'karaoke') return buildTicket(payload, opts.ticket);   // the floating paper ticket (no mic: the bg has mics)
   throw new Error(`buildResult: unknown kind ${kind}`);
 }
 
@@ -602,6 +613,7 @@ export async function renderStill(kind, payload, { size = 512, drinkStyle = 'mar
     scene.environment = envCache.get(key).texture;
     if (C.lightsKey !== key) { if (C.lights) { scene.remove(C.lights); C.lights.traverse((l) => l.dispose?.()); } C.lights = studioLights(palette); scene.add(C.lights); C.lightsKey = key; }
     const obj = buildResult(kind, payload, { drinkStyle });
+    obj.userData.prepare?.(renderer);   // game drink: the bar's reflections
     obj.rotation.y = angle; obj.userData.tick(1.3, 0);
     const holder = new THREE.Group(); holder.add(obj); scene.add(holder);
     // fit: camera slightly above (we look a little into the glass), framing the projected bounds

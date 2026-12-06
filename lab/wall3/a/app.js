@@ -73,11 +73,8 @@ function cardHTML(e, i) {
       <h2 class="name">${esc(e.name)}</h2>
       <p class="ln">${esc(l1)}</p>
       ${k.song ? `<div class="tk">
-        <p class="tk-k"><span data-copy="ticket.head"></span><span data-copy="ticket.date"></span></p>
-        <p class="tk-s">${esc(k.song)}</p>
-        <p class="tk-a"><span class="a">${esc(k.artist || '')}</span><span class="msg"></span></p>
-        <div class="tk-f">${k.line ? `<p class="tk-l">${esc(k.line)}</p>` : '<p class="tk-l" data-copy="ticket.line"></p>'}
-          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <p class="tk-a"><span class="a">${esc(k.song)}${k.artist ? ` · ${esc(k.artist)}` : ''}</span><span class="msg"></span></p>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>` : ''}
       <i class="chip" style="--g:linear-gradient(90deg,${cs.map(esc).join(',')})" aria-hidden="true"></i>
     </div>`;
@@ -422,32 +419,37 @@ function close() {
 // engine's own idle motion (drift, sway, spin, pointer parallax). On close they recede the same way.
 // The drink is the hero: big, drawn in front of the pass (front: the overlay layer), in the pass's empty upper half.
 const SPECS = {
+  // phones: the drink and the ticket in the pass's empty upper half (both in front, above the name), dumplings at the sides
   phone: [
     { kind: 'drink', soft: true, front: true, x: .62, y: .07, s: .86, z: 2.4, delay: 0 },
-    { kind: 'dumpling', soft: true, i: 0, x: .1, y: 1.06, s: .26, z: 1.6, delay: .12 },
-    { kind: 'dumpling', soft: true, i: 1, x: .5, y: 1.09, s: .24, z: 2.0, delay: .22 },
-    { kind: 'dumpling', soft: true, i: 2, x: .9, y: 1.05, s: .25, z: 1.2, delay: .3 },
+    { kind: 'ticket', soft: true, front: true, x: .26, y: .42, s: .62, z: 2.2, delay: .16 },
+    { kind: 'dumpling', soft: true, i: 0, x: -.04, y: .56, s: .24, z: 1.6, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: 1.04, y: .62, s: .22, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: .9, y: 1.1, s: .24, z: 1.2, delay: .3 },
   ],
-  // short phones: no room below the pass, so the dumplings peek from its sides; a slightly smaller drink
+  // short phones: a slightly smaller drink and ticket
   short: [
     { kind: 'drink', soft: true, front: true, x: .64, y: .17, s: .8, z: 2.4, delay: 0 },
+    { kind: 'ticket', soft: true, front: true, x: .26, y: .45, s: .56, z: 2.2, delay: .16 },
     { kind: 'dumpling', soft: true, i: 0, x: -.03, y: .64, s: .22, z: 1.6, delay: .12 },
     { kind: 'dumpling', soft: true, i: 1, x: 1.03, y: .5, s: .2, z: 2.0, delay: .22 },
     { kind: 'dumpling', soft: true, i: 2, x: .02, y: .1, s: .18, z: 1.2, delay: .3 },
   ],
   wide: [
     { kind: 'drink', soft: true, front: true, x: 1.26, y: .36, s: 1.62, z: 2.4, delay: 0 },
-    { kind: 'dumpling', soft: true, i: 0, x: -.42, y: .78, s: .5, z: 1.4, delay: .12 },
+    { kind: 'ticket', soft: true, front: true, x: -.5, y: .62, s: 1.05, z: 2.2, delay: .16 },
+    { kind: 'dumpling', soft: true, i: 0, x: -.36, y: 1.06, s: .42, z: 1.4, delay: .12 },
     { kind: 'dumpling', soft: true, i: 1, x: 1.55, y: 1.0, s: .42, z: 2.0, delay: .22 },
-    { kind: 'dumpling', soft: true, i: 2, x: -.48, y: .2, s: .36, z: .8, delay: .3 },
+    { kind: 'dumpling', soft: true, i: 2, x: -.42, y: .1, s: .36, z: .8, delay: .3 },
   ],
 };
 async function spawn(c) {
   if (!bg || c.items || c.spawning) return;
   const e = c.e, ds = dumplingsFor(e), style = drinkOverride || (DRINK_STYLES.includes(e.drinkStyle) ? e.drinkStyle : 'martini');
   const specs = SPECS[wide() ? 'wide' : innerHeight < 760 ? 'short' : 'phone']
-    .filter((p) => p.kind !== 'drink' || !!e.drink)
-    .map((p) => ({ ...p, payload: e.drink, drinkStyle: style, coating: ds[p.i ?? 0].coating, shape: ds[p.i ?? 0].shape, lag: 9 }));
+    .filter((p) => (p.kind !== 'drink' || !!e.drink) && (p.kind !== 'ticket' || !!e.karaoke?.song))
+    .map((p) => ({ ...p, payload: e.drink, drinkStyle: style, coating: ds[p.i ?? 0].coating, shape: ds[p.i ?? 0].shape, lag: 9,
+      ...(p.kind === 'ticket' ? { payload: e.karaoke, ticket: { head: copy.ticket.head, date: copy.ticket.date, line: copy.ticket.line } } : {}) }));
   c.spawning = true;
   const h = await bg.anchor(c.glass, specs);   // the glass: they follow it as it grows
   c.spawning = false;

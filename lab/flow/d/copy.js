@@ -31,7 +31,7 @@ export const copy = editable('flowD', {
   },
   // the result, in a few words, on the closed row
   summary: {
-    drink: '{name}, {how}',
+    drink: '{name} · {how}',
     shaken: 'shaken',
     layered: 'layered',
     dumplings: '{count} dumplings',
