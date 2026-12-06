@@ -880,11 +880,12 @@ export default async function mountBg(container, opts = {}) {
   const slotFor = (kind, i = 0) => (P) => {
     const m = mobile(), Pb = P.y + P.h, k = clamp(P.h / 640, .8, 1.15);
     if (kind === 'drink') {
-      if (m) { const free = H - Pb - 46, sz = clamp(free - 6, 120, 250); return { x: P.x + P.w - sz * .36, y: H - 46 - sz / 2, s: sz, rx: .12, ry: 0, rz: 0, dz: .4 }; }
+      // phones: big, tilted, floating over the pass's empty top-right corner (drawn above the frosted card)
+      if (m) { const sz = clamp(P.w * .66, 200, 300); return { x: P.x + P.w - sz * .2, y: Math.max(P.y + sz * .3, sz * .46 + 6), s: sz, rx: .1, ry: 0, rz: .36, dz: 0 }; }
       const sz = clamp(P.h * .62, 250, 440), et = drinkStyle === 'etched'; return { x: P.x + P.w + sz * (et ? .42 : .2), y: Pb + sz * .08 - sz / 2 + 60, s: sz * (et ? .9 : 1), rx: .1, ry: et ? 0 : Math.PI, rz: 0, dz: .4 };
     }
     if (kind === 'karaoke') {   // the mic: peeks over the pass's top-right corner on phones, top-left on desktop
-      if (m) { const sz = 156; return { x: P.x + P.w - 46, y: P.y + 34, s: sz, rx: 0, ry: 0, rz: -.2, dz: -.5 }; }
+      if (m) { const sz = 150; return { x: P.x + P.w - 8, y: P.y + P.h * .74, s: sz, rx: 0, ry: 0, rz: .3, dz: -.5 }; }
       const sz = clamp(P.h * .62, 260, 420); return { x: P.x - sz * .16, y: P.y + sz * .32, s: sz, rx: 0, ry: 0, rz: 0, dz: -.6 };
     }
     const [x, y, sz] = (m ? DUMP_M : DUMP_D)[i % 3](P, H, k);
@@ -922,6 +923,7 @@ export default async function mountBg(container, opts = {}) {
       const disp = pile.userData.dispose; made[0].dispose = disp;
     } else {
       const el = buildResult(kind, payload, { drinkStyle }); const p = mkPiece(kind, el, slotFor(kind)); p.dispose = () => el.userData.dispose(); made.push(p);
+      if (kind === 'drink' && octx && mobile()) { p.over = true; setLayer(p.outer, CH); }   // phones: in front of the pass
     }
     const g = new THREE.Group(); made.forEach((p) => g.add(p.outer));
     try { await renderer.compileAsync(g, camera, scene); } catch (e) { /* optimisation only */ }
@@ -1189,7 +1191,7 @@ export default async function mountBg(container, opts = {}) {
   const render = () => {
     // 1) charms + confetti with the fixed camera, copied to the overlay canvas above the pass
     if (octx) {
-      const has = charmRoot.children.some((g) => g.visible);
+      const has = charmRoot.children.some((g) => g.visible) || pieces.some((p) => p.over && p.outer.visible);
       if (has) {
         renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, charmCam);
         octx.clearRect(0, 0, oCan.width, oCan.height); octx.drawImage(tCan, 0, 0); oDirty = true;

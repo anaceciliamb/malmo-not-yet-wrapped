@@ -35,6 +35,7 @@ export const copy = editable('flowD', {
     shaken: 'shaken',
     layered: 'layered',
     dumplings: '{count} dumplings',
+    dumpling: '{count} dumpling',
     karaoke: '{song} · {artist}',
   },
   // the personal two-liner under the name. Dry, plain, no puns.

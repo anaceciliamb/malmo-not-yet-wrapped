@@ -616,8 +616,21 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     return {
       pleats: W.pleats.length, evenness: +evenness.toFixed(2), tidy: evenness >= 0.55, fill: +F.amt.toFixed(2), leaked: F.amt > 1.05,
       // enough to rebuild the same shape: pleat angles (degrees, dumpling frame, in pinch order), fold size, width, lean
-      shape: shapeData(deg),
+      shape: { ...shapeData(deg), mesh: meshData() },
     };
+  };
+  // the wrapper exactly as folded: every 2nd ring, every 3rd segment, int16, base64 (~12 KB). The pass and the wall
+  // rebuild this mesh (elements.js dumplingGeo) instead of approximating it from the numbers above.
+  const meshData = () => {
+    const RS = 2, SS = 3, nr = NR / RS, ns = NS / SS, n = 1 + nr * ns;
+    let m = 0; for (let k = 0; k < pos.length; k++) m = Math.max(m, Math.abs(pos[k]));
+    const q = new Int16Array(n * 3), k = 32767 / (m || 1);
+    const put = (o, v) => { for (let c = 0; c < 3; c++) q[o * 3 + c] = Math.round(pos[v * 3 + c] * k); };
+    put(0, 0); let o = 1;
+    for (let i = RS; i <= NR; i += RS) for (let j = 0; j < NS; j += SS) put(o++, 1 + (i - 1) * NC + j);
+    const b = new Uint8Array(q.buffer); let bin = '';
+    for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return { v: 1, nr, ns, s: +m.toFixed(5), d: btoa(bin) };
   };
 
   // everything shape() needs to rebuild this one (angles in degrees, dumpling frame; seed re-derives the quirks)

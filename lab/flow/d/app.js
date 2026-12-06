@@ -59,7 +59,7 @@ const paintRows = () => {
     row.querySelector('.row-h').setAttribute('aria-expanded', open);
     row.querySelector('.row-b').inert = !open;
     const l2 = row.querySelector('.l2');
-    if (r) { l2.textContent = summary(k, r); delete l2.dataset.copy; delete l2.dataset.ceBound; l2.removeAttribute('contenteditable'); l2.classList.remove('ce'); }
+    if (r) { l2.innerHTML = summary(k, r); delete l2.dataset.copy; delete l2.dataset.ceBound; l2.removeAttribute('contenteditable'); l2.classList.remove('ce'); }
     else if (l2.dataset.copy !== 'pass.todo') { l2.innerHTML = ''; l2.dataset.copy = 'pass.todo'; }
     l2.classList.toggle('res', !!r);
     const go = row.querySelector('.go'), want = r ? 'redo' : 'go';
@@ -68,11 +68,20 @@ const paintRows = () => {
   });
   bindCopy(acc);
 };
+// the result on the closed row: a small pill, the made thing in the accent serif, the detail in mono
+const COAT_SW = { titanium: 'linear-gradient(135deg,#eef0ff,#9aa3c7 55%,#d9c7ff)', oilslick: 'conic-gradient(#2a2a35,#7b5cff,#3df2ff,#c8ff3d,#ff4fd8,#2a2a35)',
+  rosegold: 'linear-gradient(135deg,#ffe0d2,#e7a089)', goldleaf: 'linear-gradient(135deg,#fff1b8,#c99a2e)', holo: 'linear-gradient(135deg,#bff7ff,#f3b8ff,#fff7b0)', enamel: 'linear-gradient(135deg,#ff5577,#b00a2e)' };
 const summary = (k, r) => {
-  const S_ = copy.summary;
-  if (k === 'drink') return fill(S_.drink, { name: r.name, how: r.shaken ? S_.shaken : S_.layered }) || r.name;
-  if (k === 'dumplings') return fill(S_.dumplings, { count: r.count }) || String(r.count);
-  return fill(S_.karaoke, { song: r.song, artist: r.artist }) || r.song;
+  const S_ = copy.summary, sw = (bg) => `<i class="sw" style="background:${esc(bg)}"></i>`;
+  if (k === 'drink') {
+    const cs = (r.colors || []).slice(0, 4);
+    return `<span class="res-pill">${cs.length ? sw(cs.length > 1 ? `linear-gradient(135deg,${cs.join(',')})` : cs[0]) : ''}<em>${esc(r.name)}</em><small>${esc(r.shaken ? S_.shaken : S_.layered)}</small></span>`;
+  }
+  if (k === 'dumplings') {
+    const n = r.count | 0, coats = [...new Set(r.coatings || [])].filter((c) => COAT_SW[c]).slice(0, 3);
+    return `<span class="res-pill"><span class="sws">${coats.map((c) => sw(COAT_SW[c])).join('')}</span><small>${esc(fill(n === 1 ? (S_.dumpling || S_.dumplings) : S_.dumplings, { count: n }))}</small></span>`;
+  }
+  return `<span class="res-pill"><em>${esc(r.song)}</em><small>${esc(r.artist || '')}</small></span>`;
 };
 
 const setLook = (k, ms = 1200) => {

@@ -134,12 +134,49 @@ function readShape(sh) {
     sq, sxz: 1 / Math.sqrt(sq), seedA: r() * TAU, seedB: r() * TAU,
   };
 }
+// the player's own wrapper, as the game exported it (shape.mesh: apex + nr rings x ns segments, int16 base64).
+// A thin sheet (draw it double-sided). Scaled and placed like dumplingGeometry: widest radius 1, sitting on y ~ -.62.
+function meshGeometry(M) {
+  const bin = atob(M.d), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  const q = new Int16Array(b.buffer), nr = M.nr | 0, ns = M.ns | 0, k = (+M.s || 1) / 32767;
+  if (q.length !== (1 + nr * ns) * 3) throw new Error('mesh size');
+  const nc = ns + 1, nV = 1 + nr * nc, pos = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = [];
+  const src = (i, j) => (i === 0 ? 0 : 1 + (i - 1) * ns + (j % ns));
+  for (let c = 0; c < 3; c++) pos[c] = q[c] * k;
+  uv[0] = .5; uv[1] = 0;
+  for (let i = 1; i <= nr; i++) for (let j = 0; j <= ns; j++) {
+    const v = 1 + (i - 1) * nc + j, s0 = src(i, j);
+    for (let c = 0; c < 3; c++) pos[v * 3 + c] = q[s0 * 3 + c] * k;
+    uv[v * 2] = j / ns; uv[v * 2 + 1] = i / nr;
+    if (j === ns) continue;
+    if (i === 1) idx.push(0, v + 1, v); else { const a = v, bb = v + 1, c = a - nc, d = bb - nc; idx.push(c, d, a, d, bb, a); }
+  }
+  // centre, widest radius 1, bottom at the usual place
+  let cx = 0, cz = 0, y0 = Infinity; for (let v = 0; v < nV; v++) { cx += pos[v * 3]; cz += pos[v * 3 + 2]; y0 = Math.min(y0, pos[v * 3 + 1]); }
+  cx /= nV; cz /= nV;
+  let rmax = 0; for (let v = 0; v < nV; v++) rmax = Math.max(rmax, Math.hypot(pos[v * 3] - cx, pos[v * 3 + 2] - cz));
+  const sc = 1 / (rmax || 1);
+  for (let v = 0; v < nV; v++) { pos[v * 3] = (pos[v * 3] - cx) * sc; pos[v * 3 + 1] = (pos[v * 3 + 1] - y0) * sc - .62; pos[v * 3 + 2] = (pos[v * 3 + 2] - cz) * sc; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  const nm = g.attributes.normal.array;   // weld the seam
+  for (let i = 1; i <= nr; i++) {
+    const a = (1 + (i - 1) * nc) * 3, e = (1 + (i - 1) * nc + ns) * 3;
+    let x = nm[a] + nm[e], y = nm[a + 1] + nm[e + 1], z = nm[a + 2] + nm[e + 2]; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+    nm[a] = nm[e] = x; nm[a + 1] = nm[e + 1] = y; nm[a + 2] = nm[e + 2] = z;
+  }
+  g.userData.sheet = true; g.computeBoundingSphere();
+  return g;
+}
+
 // one geometry per distinct shape (cached: the wall rebuilds the same few again and again)
 const shapeGeos = new Map();
 export function dumplingGeo(sh) {
   if (!sh || typeof sh !== 'object') return once('dumplingGeo', dumplingGeometry);
   const k = hash(JSON.stringify(sh));
-  if (!shapeGeos.has(k)) { if (shapeGeos.size > 48) { const [k0, g0] = shapeGeos.entries().next().value; g0.dispose(); shapeGeos.delete(k0); } shapeGeos.set(k, dumplingGeometry(sh)); }
+  const make = () => { if (sh.mesh?.d) { try { return meshGeometry(sh.mesh); } catch (e) { /* fall back to the approximation */ } } return dumplingGeometry(sh); };
+  if (!shapeGeos.has(k)) { if (shapeGeos.size > 48) { const [k0, g0] = shapeGeos.entries().next().value; g0.dispose(); shapeGeos.delete(k0); } shapeGeos.set(k, make()); }
   return shapeGeos.get(k);
 }
 function crackleMaps() {
@@ -450,7 +487,8 @@ function buildDumplings(r) {
   SLOTS[n].forEach(([sx, sy], i) => {
     const d = shapes[i], coating = COATINGS[d?.coating] ? d.coating : coats[i % coats.length];
     const m = COATINGS[coating](); mats.push(m);
-    const mesh = new THREE.Mesh(dumplingGeo(d?.shape), m); mesh.rotation.set((rand() - .4) * .25, rand() * Math.PI * 2, 0);
+    const geo = dumplingGeo(d?.shape); if (geo.userData.sheet) m.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geo, m); mesh.rotation.set((rand() - .4) * .25, rand() * Math.PI * 2, 0);
     const item = new THREE.Group(); item.add(mesh); item.userData.coating = coating;
     item.position.set(sx * 2 + (rand() - .5) * .1, sy * 1.25, -sy * .4); item.rotation.z = sy ? (rand() - .5) * .5 : (rand() - .5) * .2;
     root.add(item); items.push(item);

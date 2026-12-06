@@ -1191,7 +1191,7 @@ export default async function mountBg(container, opts = {}) {
         b = { node: d, mats: [], dispose: () => d.userData.dispose(), tick: (t) => d.userData.tick?.(t, 1 / 60) };
       } else if (sp.kind === 'dumpling' && COATINGS[sp.coating]) {
         b = lib.B.dumpling({}); const m = COATINGS[sp.coating]();
-        b.node.traverse((x) => { if (x.isMesh) { x.material = m; if (sp.shape) x.geometry = dumplingGeo(sp.shape); } }); b.mats.forEach((q) => q.dispose()); b.mats = [m]; b.tint = null;
+        b.node.traverse((x) => { if (x.isMesh) { x.material = m; if (sp.shape) { x.geometry = dumplingGeo(sp.shape); if (x.geometry.userData.sheet) m.side = THREE.DoubleSide; } } }); b.mats.forEach((q) => q.dispose()); b.mats = [m]; b.tint = null;
       }
       const o = makeObj(sp.kind, 'mid', 0, { ...(sp.o || {}), b });
       o.anchor = { el, ...sp }; o.appear = reduced ? 1 : 0; o.delay = reduced ? 0 : sp.delay ?? R(0, .25);
