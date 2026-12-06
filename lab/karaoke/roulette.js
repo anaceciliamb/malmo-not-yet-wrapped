@@ -68,7 +68,12 @@ const shared = () => { if (!sharedP || Date.now() - sharedT > 8000) { sharedT = 
 // This device's pick is marked sent once the server confirms it. Unsent (the send failed or was cut off): sent
 // again the next time the wheel loads. Sent but no longer on the shared list: taken off in the admin, so it goes here too.
 const mark = (id, by) => ls.set(POOL, ls.get(POOL, []).map((t) => (t.id === id && t.by === by ? { ...t, sent: true } : t)));
-const sendMine = (row) => putSong(row, row.by).then((r) => { if (r?.ok) { mark(row.id, row.by); sharedP = null; } });
+// a failed send tries again a few times right away (4 s, 15 s, 45 s), not only on the next visit
+const sendMine = (row, n = 0) => putSong(row, row.by).then((r) => {
+  if (r?.ok) { mark(row.id, row.by); sharedP = null; return; }
+  const still = ls.get(POOL, []).some((t) => t.id === row.id && t.by === row.by && !t.sent);   // not replaced by another pick
+  if (still && n < 3) setTimeout(() => sendMine(row, n + 1), [4000, 15000, 45000][n]);
+});
 let resent = false;
 export const pool = {
   async list() {
