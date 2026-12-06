@@ -2,7 +2,7 @@
 // Accordion (one open, obvious) -> stub game -> the result lands IN the scene around the pass -> next row opens
 // -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall3/a/
 import mountBg from './bg.js';
-import { addPass, deck, deal } from '../../_shared/api.js';
+import { addPass, deck, deal, state } from '../../_shared/api.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
 import { GAMES, SHEET_BG, esc } from './games.js';
@@ -239,7 +239,7 @@ const storeEntry = () => {
   // everyone's wall (keepalive: it lands even as the page moves on); remembered once it lands
   addPass(entry).then((ok) => {
     if (!ok) return;
-    S.sent = true; save();
+    S.sent = true; S.at = entry.at; save();
     try { const l = JSON.parse(localStorage.getItem(WALL_KEY) || '[]'); l.forEach((x) => { if (x && x.id === entry.id) x.sent = true; }); localStorage.setItem(WALL_KEY, JSON.stringify(l)); } catch (e) { /* ignore */ }
   });
 };
@@ -354,7 +354,16 @@ resetBtn.dataset.copy = 'dev.reset';
 // testing only: the live site (clean addresses) has no reset
 if (!location.pathname.startsWith('/lab/')) resetBtn.hidden = true;
 // dev reset: this pass, plus the wheel's own memory of this device's spin (it keeps it so a reload can't re-spin)
-resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } import('../../karaoke/roulette.js').then((m) => m.resetLocal?.()).catch(() => {}).finally(() => location.reload()); });
+// start over: this pass, its copy in the wall's memory, and the wheel's memory of this device's spin
+// (the pass id stays: one pass per device)
+const startOver = () => {
+  try {
+    localStorage.removeItem(KEY);
+    if (S.id) { const l = JSON.parse(localStorage.getItem(WALL_KEY) || '[]').filter((x) => x && x.id !== S.id); localStorage.setItem(WALL_KEY, JSON.stringify(l)); }
+  } catch (e) { /* ignore */ }
+  import('../../karaoke/roulette.js').then((m) => m.resetLocal?.()).catch(() => {}).finally(() => location.reload());
+};
+resetBtn.addEventListener('click', startOver);
 const paintSound = () => { soundBtn.innerHTML = T(sfx.on ? 'dev.soundOn' : 'dev.soundOff'); bindCopy(soundBtn); soundBtn.setAttribute('aria-pressed', sfx.on); };
 soundBtn.addEventListener('click', () => { sfx.set(!sfx.on); if (!sfx.on) audio?.pause(); paintSound(); });
 paintSound();
@@ -368,6 +377,11 @@ setTimeout(dropHint, 12000);
 bindCopy(document);
 paintRows(); paintFoot();
 // a pass saved while passes were paused (or whose send didn't land): send it now
+// taken off the wall in the admin: this device starts over. Checked against the uncached wall, and never
+// in the first minutes after a save (a fresh pass may not be listed yet).
+if (S.saved && S.sent && Date.now() - Date.parse(S.at || 0) > 3 * 60e3) {
+  state({ fresh: true }).then((st) => { if (Array.isArray(st?.wall) && !st.wall.some((e) => e.id === S.id)) startOver(); });
+}
 if (S.saved && !S.sent && S.name && S.line) storeEntry();
 // back on a finished pass without a name: ask again
 if (S.exploded && !S.saved) setTimeout(openHang, reduced ? 0 : 1400);
