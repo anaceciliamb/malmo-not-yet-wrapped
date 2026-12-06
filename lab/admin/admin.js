@@ -294,3 +294,6 @@ countChanges();
 paintPosters();
 paintPasses();
 checkSongs();
+
+// section links: scroll here (the page's <base> would otherwise send #links to the long address)
+document.querySelectorAll('.jump a[href^="#"]').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); document.querySelector(l.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); }));

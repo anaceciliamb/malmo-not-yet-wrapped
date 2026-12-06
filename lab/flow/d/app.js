@@ -16,7 +16,7 @@ const LOOK = {
   karaoke: { gradient: 'afterglow', objects: 'camping' },
   mix: { gradient: MIX, objects: 'mix' },
 };
-const KEY = 'flowD.v1', WALL_KEY = 'malmo.wall.v1', WALL_URL = '../../wall3/a/';
+const KEY = 'flowD.v1', WALL_KEY = 'malmo.wall.v1', WALL_URL = location.pathname.startsWith('/lab/') ? '../../wall3/a/' : '/wall';   // clean address on the site
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
 

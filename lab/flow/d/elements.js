@@ -343,6 +343,43 @@ const wrap = (kind, content, extra = {}) => {
 };
 const disposer = (list) => () => list.forEach((x) => x?.dispose?.());
 
+// the wooden pick through an olive, with the drink's name on a paper flag (martini units: bowl 60..122, rim radius 56)
+function oliveFlag(r, colors, K) {
+  // pick: wooden, through an olive (red pimento at the top end), resting against the rim
+  const a = new THREE.Vector3(7, 78, 3), b = new THREE.Vector3(-5, 170, 7), dir = b.clone().sub(a).normalize();
+  const pickG = K(new THREE.CylinderGeometry(.95, .95, a.distanceTo(b), 12)); const woodM = K(new THREE.MeshPhysicalMaterial({ color: '#d8b07a', roughness: .55, metalness: 0, sheen: .3, sheenColor: new THREE.Color('#fff1d6'), envMapIntensity: .9 }));
+  const pick = new THREE.Mesh(pickG, woodM); pick.position.copy(a).add(b).multiplyScalar(.5); pick.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const tipG = K(new THREE.ConeGeometry(.95, 4, 12)); const tip = new THREE.Mesh(tipG, woodM); tip.position.copy(a).addScaledVector(dir, -2); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  const oliveG = K(new THREE.SphereGeometry(8.2, 48, 32)); const oliveM = K(new THREE.MeshPhysicalMaterial({ color: '#a3b544', emissive: '#2a3308', roughness: .3, metalness: 0, clearcoat: 1, clearcoatRoughness: .1, sheen: .8, sheenColor: new THREE.Color('#e8ff8a'), envMapIntensity: 2.2 }));
+  const olive = new THREE.Group(); olive.position.copy(a).lerp(b, .41); olive.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const oliveMesh = new THREE.Mesh(oliveG, oliveM); oliveMesh.scale.set(1, 1.32, 1);
+  const pimG = K(new THREE.SphereGeometry(3.7, 24, 16)); const pimM = K(new THREE.MeshPhysicalMaterial({ color: '#ff2a1a', emissive: '#5a0804', roughness: .35, clearcoat: .8, clearcoatRoughness: .2, sheen: .4, sheenColor: new THREE.Color('#ff8a6a'), envMapIntensity: 2 }));
+  const pim = new THREE.Mesh(pimG, pimM); pim.position.y = 9.9; pim.scale.set(1.05, .75, 1.05);
+  olive.add(oliveMesh, pim); olive.rotateY(.6);
+  // paper flag folded round the top of the pick
+  const name = String(r.name || 'House special').trim().slice(0, 28);
+  const lines = splitName(name);
+  const pt = paperTexture(lines, colors); K(pt.tex);
+  const fh = lines.length > 1 ? 40 : 25, fw = Math.min(118, fh * pt.aspect);
+  const flagG = K(new THREE.PlaneGeometry(fw, fh, 32, 4)); flagG.translate(fw / 2, 0, 0);
+  const mkFlag = (side) => new THREE.ShaderMaterial({ vertexShader: FLAG_V, fragmentShader: FLAG_F, side: side > 0 ? THREE.FrontSide : THREE.BackSide, uniforms: { map: { value: pt.tex }, uT: { value: 0 }, uAmp: { value: .1 }, uSide: { value: side } } });
+  const fFront = K(mkFlag(1)), fBack = K(mkFlag(-1));
+  const flag = new THREE.Group();
+  const flagA = new THREE.Mesh(flagG, fFront), flagB = new THREE.Mesh(flagG, fBack); flagA.renderOrder = flagB.renderOrder = 7;
+  const sleeveG = K(new THREE.CylinderGeometry(1.7, 1.7, fh, 14, 1, true)); const sleeveM = K(new THREE.MeshStandardMaterial({ color: '#efe8da', roughness: .85, side: THREE.DoubleSide }));
+  const sleeve = new THREE.Mesh(sleeveG, sleeveM);
+  // small soft shadow the flag casts behind it
+  const shTex = K(canvasTex(128, 64, (g, w, h) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(18, 16, w - 36, h - 32); }));
+  const shM = K(new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: .32, depthWrite: false, color: '#0a0612' }));
+  const shG = K(new THREE.PlaneGeometry(fw * 1.25, fh * 1.5)); const shadow = new THREE.Mesh(shG, shM); shadow.position.set(fw * .55, -3.5, -5); shadow.renderOrder = 2;
+  flag.add(shadow, flagB, flagA);
+  // flag hangs off the pick on the side away from the glass; kept level so the name reads straight
+  flag.position.copy(b).addScaledVector(dir, -fh / 2 - 3);
+  flag.rotation.y = Math.PI; // free end points -x (left of the glass)
+  sleeve.position.copy(flag.position); sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  return { nodes: [pick, tip, olive, flag, sleeve], name, fFront, fBack };
+}
+
 function buildMartini(r, opts) {
   const colors = (r.colors?.length ? r.colors : ['#ff3d9a', '#ffb13d']).slice(0, 4);
   const own = [], K = (x) => { own.push(x); return x; };
@@ -367,39 +404,8 @@ function buildMartini(r, opts) {
   const liqG = K(new THREE.LatheGeometry(lp.map(([x, y]) => V2(x, y)), 72));
   const liqM = K(liquidMat(colors, r.shaken, BOWL0 + 3.4, yTop));
   const liquid = new THREE.Mesh(liqG, liqM); liquid.renderOrder = 1;
-  // pick: wooden, through an olive (red pimento at the top end), resting against the rim
-  const a = new THREE.Vector3(7, 78, 3), b = new THREE.Vector3(-5, 170, 7), dir = b.clone().sub(a).normalize();
-  const pickG = K(new THREE.CylinderGeometry(.95, .95, a.distanceTo(b), 12)); const woodM = K(new THREE.MeshPhysicalMaterial({ color: '#d8b07a', roughness: .55, metalness: 0, sheen: .3, sheenColor: new THREE.Color('#fff1d6'), envMapIntensity: .9 }));
-  const pick = new THREE.Mesh(pickG, woodM); pick.position.copy(a).add(b).multiplyScalar(.5); pick.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  const tipG = K(new THREE.ConeGeometry(.95, 4, 12)); const tip = new THREE.Mesh(tipG, woodM); tip.position.copy(a).addScaledVector(dir, -2); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-  const oliveG = K(new THREE.SphereGeometry(8.2, 48, 32)); const oliveM = K(new THREE.MeshPhysicalMaterial({ color: '#a3b544', emissive: '#2a3308', roughness: .3, metalness: 0, clearcoat: 1, clearcoatRoughness: .1, sheen: .8, sheenColor: new THREE.Color('#e8ff8a'), envMapIntensity: 2.2 }));
-  const olive = new THREE.Group(); olive.position.copy(a).lerp(b, .41); olive.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  const oliveMesh = new THREE.Mesh(oliveG, oliveM); oliveMesh.scale.set(1, 1.32, 1);
-  const pimG = K(new THREE.SphereGeometry(3.7, 24, 16)); const pimM = K(new THREE.MeshPhysicalMaterial({ color: '#ff2a1a', emissive: '#5a0804', roughness: .35, clearcoat: .8, clearcoatRoughness: .2, sheen: .4, sheenColor: new THREE.Color('#ff8a6a'), envMapIntensity: 2 }));
-  const pim = new THREE.Mesh(pimG, pimM); pim.position.y = 9.9; pim.scale.set(1.05, .75, 1.05);
-  olive.add(oliveMesh, pim); olive.rotateY(.6);
-  // paper flag folded round the top of the pick
-  const name = String(r.name || 'House special').trim().slice(0, 28);
-  const lines = splitName(name);
-  const pt = paperTexture(lines, colors); own.push(pt.tex);
-  const fh = lines.length > 1 ? 40 : 25, fw = Math.min(118, fh * pt.aspect);
-  const flagG = K(new THREE.PlaneGeometry(fw, fh, 32, 4)); flagG.translate(fw / 2, 0, 0);
-  const mkFlag = (side) => new THREE.ShaderMaterial({ vertexShader: FLAG_V, fragmentShader: FLAG_F, side: side > 0 ? THREE.FrontSide : THREE.BackSide, uniforms: { map: { value: pt.tex }, uT: { value: 0 }, uAmp: { value: .1 }, uSide: { value: side } } });
-  const fFront = K(mkFlag(1)), fBack = K(mkFlag(-1));
-  const flag = new THREE.Group();
-  const flagA = new THREE.Mesh(flagG, fFront), flagB = new THREE.Mesh(flagG, fBack); flagA.renderOrder = flagB.renderOrder = 7;
-  const sleeveG = K(new THREE.CylinderGeometry(1.7, 1.7, fh, 14, 1, true)); const sleeveM = K(new THREE.MeshStandardMaterial({ color: '#efe8da', roughness: .85, side: THREE.DoubleSide }));
-  const sleeve = new THREE.Mesh(sleeveG, sleeveM);
-  // small soft shadow the flag casts behind it
-  const shTex = K(canvasTex(128, 64, (g, w, h) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(18, 16, w - 36, h - 32); }));
-  const shM = K(new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: .32, depthWrite: false, color: '#0a0612' }));
-  const shG = K(new THREE.PlaneGeometry(fw * 1.25, fh * 1.5)); const shadow = new THREE.Mesh(shG, shM); shadow.position.set(fw * .55, -3.5, -5); shadow.renderOrder = 2;
-  flag.add(shadow, flagB, flagA);
-  // flag hangs off the pick on the side away from the glass; kept level so the name reads straight
-  flag.position.copy(b).addScaledVector(dir, -fh / 2 - 3);
-  flag.rotation.y = Math.PI; // free end points -x (left of the glass)
-  sleeve.position.copy(flag.position); sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  root.add(liquid, edge, glass, rim, pick, tip, olive, flag, sleeve);
+  const { nodes, name, fFront, fBack } = oliveFlag(r, colors, K);
+  root.add(liquid, edge, glass, rim, ...nodes);
   root.rotation.y = opts.flip ? Math.PI : 0;
   // when flipped we see the flag's other half, which is printed too (FLAG_F mirrors the uv for the back)
   let flut = 0;
@@ -548,10 +554,18 @@ function buildMic(r) {
 }
 
 // the game's own drink, from payload.model (games/drink/model.js): same coupe, liquid shader + picture, toppings where
-// they were put. No name on it (the game never prints one on the glass); the pass text carries the name.
+// they were put, and the olive on a pick with their drink's name on the flag.
 function buildGameDrink(r) {
-  const m = buildDrinkModel(r.model), U = m.userData;
-  return wrap('drink', m, { style: 'game', name: String(r.name || '').trim().slice(0, 28), tick: U.tick, poke: U.poke, prepare: U.prepare, dispose: U.dispose });
+  const m = buildDrinkModel(r.model), U = m.userData, own = [], K = (x) => { own.push(x); return x; };
+  const colors = (r.colors?.length ? r.colors : r.model?.top ? [r.model.top] : ['#ff3d9a', '#ffb13d']).slice(0, 4);
+  const { nodes, name, fFront, fBack } = oliveFlag(r, colors, K);
+  const g = new THREE.Group(), k = .0125; g.add(...nodes); g.scale.setScalar(k); g.position.y = .95 - 60 * k;   // martini bowl bottom -> the coupe's
+  m.add(g);
+  let flut = 0;
+  return wrap('drink', m, { style: 'game', name,
+    tick(t, dt = 1 / 60) { U.tick?.(t, dt); flut = Math.max(0, flut - dt * .6); [fFront, fBack].forEach((q) => { q.uniforms.uT.value = t; q.uniforms.uAmp.value = .08 + flut; }); },
+    poke(p = 1) { U.poke?.(p); flut = Math.min(1.2, flut + p); },
+    prepare: U.prepare, dispose() { U.dispose?.(); own.forEach((x) => x?.dispose?.()); } });
 }
 
 export function buildResult(kind, payload = {}, opts = {}) {
