@@ -64,14 +64,14 @@ const dumplingsFor = (e) => {
 };
 
 function cardHTML(e, i) {
-  const [l1 = '', l2 = ''] = lineOf(e), k = e.karaoke || {}, cs = drinkCols(e);
+  const [l1 = ''] = lineOf(e), k = e.karaoke || {}, cs = drinkCols(e);
   const tag = e.id === fresh ? '<b class="tag" data-copy="card.fresh"></b>' : e.you ? '<b class="tag" data-copy="card.you"></b>' : '<span data-copy="card.kicker"></span>';
   return `
     <i class="hook" aria-hidden="true"></i>
     <div class="glass">
       <p class="k"><span>${String(i + 1).padStart(2, '0')}</span>${tag}</p>
       <h2 class="name">${esc(e.name)}</h2>
-      <p class="ln">${esc(l1)}<br>${esc(l2)}</p>
+      <p class="ln">${esc(l1)}</p>
       ${k.song ? `<div class="tk">
         <p class="tk-k"><span data-copy="ticket.head"></span><span data-copy="ticket.date"></span></p>
         <p class="tk-s">${esc(k.song)}</p>
