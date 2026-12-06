@@ -7,9 +7,8 @@ const json = async (url, opts = {}, ms = 3500) => {
   catch { return null; }
 };
 
-// While we're still tweaking: passes stay on the phone that made them (with the demo passes around them).
-// Set to true to send passes to everyone's wall. Text, posters and the admin stay shared either way.
-export const PASSES_SHARED = false;
+// Passes go to everyone's wall. Set to false to keep new passes on the phone that made them (testing).
+export const PASSES_SHARED = true;
 
 let cached = null;
 /** { copy, wall, posters } or null. fresh: skip the few-second edge cache (after a change). */

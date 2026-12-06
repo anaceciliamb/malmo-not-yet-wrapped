@@ -55,15 +55,30 @@ export async function list() {
   const mine = readLocal().map((e, i) => ({ id: e.id || `local-${i}`, ...e, you: true }));
   const demo = new URLSearchParams(location.search).has('demo') ? DEMO : [];
   const st = api.PASSES_SHARED ? await api.state() : null;
-  if (!st) return [...mine.reverse(), ...(demo.length ? demo : DEMO)];
+  // no shared wall: the demo passes only in a local preview (or ?demo); the live site never shows them
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (!st) return [...mine.reverse(), ...(demo.length || local ? DEMO : [])];
   const ids = new Set(mine.map((e) => e.id));
   const everyone = st.wall.map((e) => (ids.has(e.id) ? { ...e, you: true } : e));
   const have = new Set(everyone.map((e) => e.id));
   // made here in the last few minutes and not on the shared wall yet (the send didn't land): show it, send it again.
   // Older ones missing from the wall were taken down in the admin, so they stay down.
+  // Also this device's newest pass if it never reached the wall (made while passes were paused).
   const pending = mine.filter((e) => !have.has(e.id) && Date.now() - Date.parse(e.at || 0) < 10 * 60e3);
-  pending.forEach((e) => api.addPass(e));
+  const unsent = mine.filter((e) => !have.has(e.id) && !e.sent && !pending.includes(e)).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
+  if (unsent) pending.push(unsent);
+  pending.forEach((e) => api.addPass(e).then((ok) => ok && markSent(e.id)));
   return [...[...everyone, ...pending].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), ...demo];
+}
+
+// remember that a pass reached the shared wall (so one taken down in the admin is never sent again)
+export function markSent(id) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const arr = Array.isArray(raw) ? raw : raw?.entries; if (!arr) return;
+    arr.forEach((e) => { if (e && e.id === id) e.sent = true; });
+    localStorage.setItem(KEY, JSON.stringify(raw));
+  } catch (e) { /* ignore */ }
 }
 
 export async function add(entry) {

@@ -65,7 +65,7 @@ Doing a {artist} song.`,
     dumplings: { title: 'Fold dumplings.', sub: 'The real game drops here. For now, tap done.', go: 'Done' },
     karaoke: { title: 'Spin a song.', sub: 'The drum lands on one. You sing it.', spin: 'Spin', again: 'Spin again', take: 'Take it' },
   },
-  dev: { reset: 'Reset', soundOn: 'Sound on', soundOff: 'Sound off', drink: 'Drink: {style}' },
+  dev: { reset: 'Reset', soundOn: 'Sound on', soundOff: 'Sound off' },
 });
 
 // '{a} and {b}' + { a, b } -> string; missing value -> null

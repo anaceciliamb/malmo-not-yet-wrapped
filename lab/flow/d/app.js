@@ -6,7 +6,7 @@ import { addPass, deck, deal } from '../../_shared/api.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
 import { GAMES, SHEET_BG, esc } from './games.js';
-import { fontsReady, DRINK_STYLES } from './elements.js';
+import { fontsReady } from './elements.js';
 
 const STEPS = ['drink', 'dumplings', 'karaoke'];
 const MIX = { id: 'mix', name: 'Mix', colors: ['#c23dff', '#4a2cff', '#3df2ff', '#ffb43d'], bg: '#07060d', aurora: { mode: 1, scale: 1.6, intensity: .95, spread: .38, speed: 1 } };
@@ -21,13 +21,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
 
 // ------------------------------------------------------------------ state
-const fresh = () => ({ open: 'drink', look: 'drink', results: {}, exploded: false, name: '', line: null, saved: false, id: null });
+const fresh = () => ({ open: 'drink', look: 'drink', results: {}, exploded: false, name: '', line: null, saved: false, sent: false, id: null });
 let S = fresh();
 try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* ignore */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 const doneCount = () => STEPS.filter((k) => S.results[k]).length;
 const qs = new URLSearchParams(location.search);
-let drinkStyle = DRINK_STYLES.includes(qs.get('drink')) ? qs.get('drink') : 'martini';
+const drinkStyle = 'martini';
 
 // ------------------------------------------------------------------ static copy
 document.title = copy.meta.title;
@@ -186,7 +186,12 @@ const storeEntry = () => {
     const list = JSON.parse(localStorage.getItem(WALL_KEY) || '[]').filter((x) => x && x.id !== entry.id);
     list.push(entry); localStorage.setItem(WALL_KEY, JSON.stringify(list));
   } catch (e) { /* ignore */ }
-  addPass(entry);   // everyone's wall (keepalive: it lands even as the page moves on)
+  // everyone's wall (keepalive: it lands even as the page moves on); remembered once it lands
+  addPass(entry).then((ok) => {
+    if (!ok) return;
+    S.sent = true; save();
+    try { const l = JSON.parse(localStorage.getItem(WALL_KEY) || '[]'); l.forEach((x) => { if (x && x.id === entry.id) x.sent = true; }); localStorage.setItem(WALL_KEY, JSON.stringify(l)); } catch (e) { /* ignore */ }
+  });
 };
 
 // ------------------------------------------------------------------ game sheet (full screen over the pass)
@@ -293,21 +298,13 @@ const playSnippet = () => {
 };
 
 // ------------------------------------------------------------------ dev corner
-const resetBtn = $('#reset'), soundBtn = $('#sound'), drinkBtn = $('#drinkstyle');
+const resetBtn = $('#reset'), soundBtn = $('#sound');
 resetBtn.dataset.copy = 'dev.reset';
 // dev reset: this pass, plus the wheel's own memory of this device's spin (it keeps it so a reload can't re-spin)
 resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } import('../../karaoke/roulette.js').then((m) => m.resetLocal?.()).catch(() => {}).finally(() => location.reload()); });
 const paintSound = () => { soundBtn.innerHTML = T(sfx.on ? 'dev.soundOn' : 'dev.soundOff'); bindCopy(soundBtn); soundBtn.setAttribute('aria-pressed', sfx.on); };
 soundBtn.addEventListener('click', () => { sfx.set(!sfx.on); if (!sfx.on) audio?.pause(); paintSound(); });
 paintSound();
-const paintDrink = () => { drinkBtn.textContent = fill(copy.dev.drink, { style: drinkStyle }) || drinkStyle; };
-drinkBtn.addEventListener('click', () => {
-  drinkStyle = DRINK_STYLES[(DRINK_STYLES.indexOf(drinkStyle) + 1) % DRINK_STYLES.length];
-  const u = new URL(location.href); u.searchParams.set('drink', drinkStyle); history.replaceState(null, '', u);
-  paintDrink(); bg?.setDrinkStyle(drinkStyle);
-  if (S.saved) storeEntry();
-});
-paintDrink();
 
 // ------------------------------------------------------------------ hint: fades after the first poke
 let hinted = false;
@@ -317,6 +314,8 @@ setTimeout(dropHint, 12000);
 // ------------------------------------------------------------------ boot
 bindCopy(document);
 paintRows(); paintFoot();
+// a pass saved while passes were paused (or whose send didn't land): send it now
+if (S.saved && !S.sent && S.name && S.line) storeEntry();
 let bg = null;
 // the stage scrolls on short screens: keep the bg's pass rect (aurora bloom, results around it) in step
 $('#stage').addEventListener('scroll', () => bg?.track(), { passive: true });
