@@ -150,6 +150,58 @@ button{cursor:pointer;background:none;border:0}
   font:800 30px/1.05 var(--font-display);letter-spacing:-.03em;font-variation-settings:"wdth" 80;color:var(--ink);border-radius:0;outline:none}
 .nameform input:focus{border-bottom-color:var(--ink)}
 .nameform input::placeholder{color:rgba(246,241,234,.32)}
+/* while the name card is up, the pass steps back (the card is the pass now) */
+#pass.behind{opacity:0;translate:0 18px;scale:.97;pointer-events:none}
+#pass{transition:height .5s var(--ease-out),opacity .45s ease,translate .7s var(--ease-out),scale .7s var(--ease-out)}
+/* ---------------------------------------------------------------- the name card (looks like a pass on the wall: stem, punched slot, glass, colour chip) */
+.hang{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;overflow:hidden;
+  padding:calc(env(safe-area-inset-top,0px) + clamp(64px,15vh,150px)) 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.hang-dim{position:absolute;inset:0;background:rgba(7,6,13,.68);animation:hangDim .5s ease both}
+.hang-card{position:relative;width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:20px;
+  transform-origin:50% -40vh;animation:hangIn 1.5s both}
+.hang-hook{position:absolute;left:50%;bottom:calc(100% - 23px);width:14px;height:100vh;transform:translateX(-50%);pointer-events:none;z-index:2}
+.hang-hook::before{content:"";position:absolute;left:0;bottom:0;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85),0 2px 6px rgba(0,0,0,.4)}
+.hang-hook::after{content:"";position:absolute;left:6px;top:0;bottom:12px;width:2px;border-radius:1px;background:linear-gradient(90deg,rgba(255,255,255,.95),rgba(170,160,200,.6))}
+.hang-glass{position:relative;width:100%;display:flex;flex-direction:column;padding:38px 20px 24px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.4);
+  backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 70px rgba(0,0,0,.5),0 0 80px var(--c1,rgba(194,61,255,.4))}
+.hang-glass::before{content:"";position:absolute;left:50%;top:12px;width:38px;height:8px;margin-left:-19px;border-radius:4px;
+  background:rgba(4,3,10,.55);box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.18)}
+.hang-k{padding:0 2px;font:700 10.5px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.hang-nm{display:block;width:100%;min-width:0;margin-top:30px;padding:2px 2px 8px;background:transparent;border:0;border-bottom:1px dashed rgba(246,241,234,.32);border-radius:0;outline:none;
+  font:800 56px/.95 var(--font-display);font-variation-settings:"wdth" 80;letter-spacing:-.045em;color:var(--ink);caret-color:var(--ink);transition:border-color .3s}
+.hang-nm:focus{border-bottom-color:rgba(246,241,234,.75)}
+.hang-nm::placeholder{color:rgba(246,241,234,.26)}
+.hang-measure{position:absolute;visibility:hidden;width:auto;white-space:pre;margin:0;border:0;padding:0;pointer-events:none}
+.hang-ln{margin-top:12px;padding:0 2px;font:500 16px/1.25 var(--font-text);letter-spacing:-.005em;color:rgba(246,241,234,.86)}
+.hang-tk{margin-top:14px;padding:9px 2px 0;border-top:1px solid rgba(246,241,234,.22);font:700 10.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hang-chip{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--g);opacity:.95}
+.hang-acts{display:flex;flex-direction:column;align-items:center;gap:6px}
+.hang-acts .pill{min-height:50px;padding:0 24px}
+.hang-later{min-height:36px;padding:0 10px;font:400 10px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);transition:color .2s}
+.hang-later:hover{color:var(--ink)}
+.hang-later:focus-visible,.hang .pill:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
+/* in: dropped from above on its stem, a few damped swings. out: lifted back up. hung: lifted up and away to the wall */
+@keyframes hangIn{
+  0%{translate:0 -115vh;rotate:-6deg;animation-timing-function:cubic-bezier(.3,.1,.4,1)}
+  45%{translate:0 0;rotate:4.5deg;animation-timing-function:ease-in-out}
+  65%{rotate:-2.4deg;animation-timing-function:ease-in-out}
+  82%{rotate:1deg;animation-timing-function:ease-in-out}
+  100%{translate:0 0;rotate:0deg}}
+@keyframes hangDim{from{opacity:0}}
+/* big screens: a little larger, and centred (phones keep it high, above the keyboard) */
+@media (min-width:900px) and (min-height:640px){
+  .hang{justify-content:center;padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+  .hang-card{width:380px}
+  .hang-glass{padding:42px 24px 28px}
+  .hang-nm{font-size:64px;margin-top:34px}
+  .hang-ln{font-size:17px}
+}
+.hang.out .hang-card,.hang.hung .hang-card{animation:hangUp .5s cubic-bezier(.5,0,.75,0) forwards}
+.hang.out .hang-dim,.hang.hung .hang-dim{animation:hangDim .45s ease reverse forwards}
+@keyframes hangUp{from{translate:0 0}to{translate:0 -115vh}}
+@media (prefers-reduced-motion:reduce){.hang-card,.hang-dim,.hang.out .hang-card,.hang.hung .hang-card{animation:none}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------------------------------------------------------------- sheet (games; .stub = the stand-ins) */

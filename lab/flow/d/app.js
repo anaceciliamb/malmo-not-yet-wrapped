@@ -114,11 +114,9 @@ deck('name');
 const pickLine = () => { const o = deal('name', pool('first')); return [o ? o.value : '']; };
 
 // ------------------------------------------------------------------ footer: save (locked until the finale) -> name -> the wall
-let editing = false;
 const paintFoot = (animate = false) => {
   const cls = animate ? 'reveal' : '';
   foot.classList.toggle('big', S.exploded); pass.classList.toggle('fin', S.exploded);
-  if (S.exploded && editing) return askName();
   if (S.exploded && S.saved) {
     foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}</p>
       <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
@@ -151,24 +149,66 @@ foot.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'play') { playSnippet(); return; }
   if (b.dataset.act === 'save' && b.getAttribute('aria-disabled') === 'true') { nudge(); return; }
-  if (b.dataset.act === 'save' || b.dataset.act === 'edit') { editing = true; askName(); }
+  if (b.dataset.act === 'save' || b.dataset.act === 'edit') openHang();
 });
-const askName = () => {
-  foot.innerHTML = `<form class="nameform final" novalidate>
-    <label class="sr" for="nm">${copy.pass.nameLabel}</label>
-    <input id="nm" name="nm" type="text" maxlength="18" autocomplete="given-name" placeholder="${copy.pass.namePh}" value="${esc(S.name)}" required>
-    <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.add')}<span class="arr" aria-hidden="true">→</span></button></form>`;
-  bindCopy(foot);
-  const f = $('form', foot), inp = $('input', f), btn = $('button[type=submit]', f);
-  inp.addEventListener('input', () => { btn.disabled = !inp.value.trim(); });
+// ------------------------------------------------------------------ the name card: drops in on a stem like a pass on the wall
+// Opens by itself after the finale (and on return while unsaved); the foot's button opens it again.
+let hang = null;
+const openHang = () => {
+  if (hang || sheet) return;
+  if (!S.line) { S.line = pickLine(); save(); }
+  const k = S.results.karaoke, cols = [...(S.results.drink?.colors || []), ...MIX.colors].slice(0, 4);
+  const el = hang = document.createElement('div');
+  el.className = 'hang'; el.dataset.ui = '';
+  el.style.setProperty('--c1', `${cols[0]}88`);
+  el.innerHTML = `<div class="hang-dim" data-act="later"></div>
+    <form class="hang-card" role="dialog" aria-modal="true" aria-labelledby="hang-k" novalidate>
+      <i class="hang-hook" aria-hidden="true"></i>
+      <div class="hang-glass">
+        ${T('pass.hangKicker', 'p', 'hang-k').replace('<p ', '<p id="hang-k" ')}
+        <label class="sr" for="hang-nm">${esc(copy.pass.nameLabel)}</label>
+        <input id="hang-nm" class="hang-nm" type="text" maxlength="18" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${esc(copy.pass.namePh)}" value="${esc(S.name)}" required>
+        <span class="hang-nm hang-measure" aria-hidden="true"></span>
+        <p class="hang-ln">${esc(S.line?.[0] || '')}</p>
+        ${k?.song ? `<p class="hang-tk">${esc(k.song)}${k.artist ? ` · ${esc(k.artist)}` : ''}</p>` : ''}
+        <i class="hang-chip" style="--g:linear-gradient(90deg,${cols.map(esc).join(',')})" aria-hidden="true"></i>
+      </div>
+      <div class="hang-acts">
+        <button type="submit" class="pill" ${S.name ? '' : 'disabled'}>${T('pass.hang')}<span class="arr" aria-hidden="true">→</span></button>
+        <button type="button" class="hang-later" data-act="later">${T('pass.later')}</button>
+      </div>
+    </form>`;
+  document.body.appendChild(el); bindCopy(el);
+  pass.classList.add('behind');
+  const f = $('form', el), inp = $('#hang-nm', el), btn = $('button[type=submit]', f), meas = $('.hang-measure', el);
+  // long names shrink to fit the card
+  const fit = () => {
+    inp.style.fontSize = ''; const max = parseFloat(getComputedStyle(inp).fontSize);
+    meas.textContent = inp.value || inp.placeholder; meas.style.fontSize = max + 'px';
+    const w = meas.getBoundingClientRect().width, room = inp.clientWidth - 6;
+    if (w > room) inp.style.fontSize = Math.max(24, max * room / w) + 'px';
+  };
+  const close = (to) => {
+    if (hang !== el) return;
+    hang = null; removeEventListener('keydown', onKey);
+    if (to !== 'hung') pass.classList.remove('behind');
+    el.classList.add(to === 'hung' ? 'hung' : 'out');
+    setTimeout(() => el.remove(), reduced ? 0 : 520);
+    if (to !== 'hung') $('[data-act=save], [data-act=edit]', foot)?.focus({ preventScroll: true });
+  };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  addEventListener('keydown', onKey);
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-act=later]')) close(); });
+  inp.addEventListener('input', () => { btn.disabled = !inp.value.trim(); fit(); });
   f.addEventListener('submit', (e) => {
     e.preventDefault(); const v = inp.value.trim(); if (!v) return;
-    // the two-line personal line is assigned silently; it only appears on the finished pass
-    if (!S.line) S.line = pickLine();
-    S.name = v; S.saved = true; editing = false; save(); inp.blur();
-    storeEntry(); handOff();
+    S.name = v; S.saved = true; save(); inp.blur();
+    storeEntry(); close('hung');
+    setTimeout(handOff, reduced ? 0 : 380);
   });
-  setTimeout(() => inp.focus({ preventScroll: true }), 60);
+  document.fonts?.ready.then(fit); fit();
+  sfx.tick?.();
+  setTimeout(() => inp.focus({ preventScroll: true }), reduced ? 0 : 700);
 };
 // straight to the wall: the pass lifts away (results drop out of the scene) and the wall opens with this pass first
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // back from the wall: no faded page
@@ -289,6 +329,7 @@ const explode = () => {
   setTimeout(() => setLook(null, 1600), reduced ? 0 : 350);
   if (!ticketOut) { ticketOut = true; setTimeout(() => S.results.karaoke && bg?.setResult('karaoke', S.results.karaoke, { arrive: true }), reduced ? 0 : 650); }
   setTimeout(() => paintFoot(true), reduced ? 0 : 900);
+  setTimeout(() => !S.saved && openHang(), reduced ? 300 : 2600);   // the finale ends with the name card
 };
 
 // ------------------------------------------------------------------ song snippet when the mic is tapped
@@ -328,6 +369,8 @@ bindCopy(document);
 paintRows(); paintFoot();
 // a pass saved while passes were paused (or whose send didn't land): send it now
 if (S.saved && !S.sent && S.name && S.line) storeEntry();
+// back on a finished pass without a name: ask again
+if (S.exploded && !S.saved) setTimeout(openHang, reduced ? 0 : 1400);
 let bg = null;
 // the stage scrolls on short screens: keep the bg's pass rect (aurora bloom, results around it) in step
 $('#stage').addEventListener('scroll', () => bg?.track(), { passive: true });
