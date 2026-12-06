@@ -175,7 +175,7 @@ button{cursor:pointer;background:none;border:0}
 .hang-nm::placeholder{color:rgba(246,241,234,.26)}
 .hang-measure{position:absolute;visibility:hidden;width:auto;white-space:pre;margin:0;border:0;padding:0;pointer-events:none}
 .hang-ln{margin-top:12px;padding:0 2px;font:500 16px/1.25 var(--font-text);letter-spacing:-.005em;color:rgba(246,241,234,.86)}
-.hang-tk{margin-top:14px;padding:9px 2px 0;border-top:1px solid rgba(246,241,234,.22);font:700 10.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hang-tk{margin-top:18px;padding:9px 2px 0;border-top:1px solid rgba(246,241,234,.22);font:700 10.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hang-chip{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--g);opacity:.95}
 .hang-acts{display:flex;flex-direction:column;align-items:center;gap:6px}
 .hang-acts .pill{min-height:50px;padding:0 24px}

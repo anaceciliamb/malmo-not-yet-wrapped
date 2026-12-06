@@ -2,6 +2,7 @@
 import { write, all, remove, stem, send, body, ready } from './_blob.js';
 
 const clean = (e) => {
+  const { you, sent, demo, ...rest } = e || {}; e = rest;   // device-side flags never get stored
   const s = (v, n) => String(v ?? '').slice(0, n);
   const drop = (o) => { if (!o || typeof o !== 'object') return o; const { art, ...rest } = o; return rest; };   // images: not used on the wall
   return { ...e, id: s(e.id, 40), name: s(e.name, 24).trim(), drink: drop(e.drink), dumplings: drop(e.dumplings), at: e.at || new Date().toISOString() };

@@ -243,7 +243,10 @@ async function paintPasses() {
   if (!st) { wN.textContent = 'The shared wall isn’t reachable from here.'; wList.innerHTML = ''; return; }
   const list = [...st.wall].reverse();
   wN.textContent = `${list.length} so far`;
-  wList.innerHTML = list.length ? list.map((e) => `<li><span><b>${esc(e.name)}</b><i>${esc(e.karaoke?.song || '')}</i></span><button type="button" class="btn ghost" data-id="${esc(e.id)}">Remove</button></li>`).join('')
+  // when it was saved (each save of the same pass moves it), newest first; the id tail tells two same-named passes apart
+  const when = (iso) => { const d = new Date(iso); if (isNaN(d)) return '';
+    return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' }).replace(',', ' ·'); };
+  wList.innerHTML = list.length ? list.map((e) => `<li><span><b>${esc(e.name)}</b><i>${esc(e.karaoke?.song || '')}</i><small><time datetime="${esc(e.at || '')}">${esc(when(e.at))}</time> · ${esc(String(e.id).slice(-5))}</small></span><button type="button" class="btn ghost" data-id="${esc(e.id)}">Remove</button></li>`).join('')
     : '<li class="empty">No passes yet.</li>';
 }
 wList.addEventListener('click', async (e) => {

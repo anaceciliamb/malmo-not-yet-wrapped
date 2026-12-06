@@ -59,7 +59,8 @@ export async function list() {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   if (!st) return [...mine.reverse(), ...(demo.length || local ? DEMO : [])];
   const ids = new Set(mine.map((e) => e.id));
-  const everyone = st.wall.map((e) => (ids.has(e.id) ? { ...e, you: true } : e));
+  // "you" is this device's own say, never the server's (older entries were stored with it by mistake)
+  const everyone = st.wall.map((e) => ({ ...e, you: ids.has(e.id) }));
   const have = new Set(everyone.map((e) => e.id));
   // made here in the last few minutes and not on the shared wall yet (the send didn't land): show it, send it again.
   // Older ones missing from the wall were taken down in the admin, so they stay down.

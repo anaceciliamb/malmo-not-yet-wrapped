@@ -79,6 +79,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.5;overflow:hidden}
 .passes li span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .passes li b{font-weight:600;font-size:16px}
 .passes li i{font-style:normal;font-size:13px;color:var(--mute,rgba(246,241,234,.55));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.passes li small{font:400 11px/1.4 "Space Mono",ui-monospace,monospace;letter-spacing:.04em;color:var(--mute,rgba(246,241,234,.55));font-variant-numeric:tabular-nums}
 .passes .empty{color:var(--mute,rgba(246,241,234,.55));font-size:14px}
 
 /* all text: one fold per page */

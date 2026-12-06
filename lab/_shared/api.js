@@ -26,7 +26,7 @@ const send = (url, method, data, opts = {}) => json(url, {
 export const putCopy = (copy) => send('/api/copy', 'PUT', { copy });
 export const addPass = (entry) => {
   if (!PASSES_SHARED) return Promise.resolve(null);
-  const { drink, dumplings, ...rest } = entry || {};
+  const { drink, dumplings, you, sent, demo, ...rest } = entry || {};   // you/sent/demo: this device's bookkeeping, not part of the pass
   const strip = (o) => { if (!o || typeof o !== 'object') return o; const { art, ...r } = o; return r; };
   const body = { entry: { ...rest, drink: strip(drink), dumplings: strip(dumplings) } };
   // small enough: keepalive, so it still lands when the page moves on to the wall

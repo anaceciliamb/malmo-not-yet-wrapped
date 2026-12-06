@@ -156,7 +156,6 @@ foot.addEventListener('click', (e) => {
 let hang = null;
 const openHang = () => {
   if (hang || sheet) return;
-  if (!S.line) { S.line = pickLine(); save(); }
   const k = S.results.karaoke, cols = [...(S.results.drink?.colors || []), ...MIX.colors].slice(0, 4);
   const el = hang = document.createElement('div');
   el.className = 'hang'; el.dataset.ui = '';
@@ -169,7 +168,6 @@ const openHang = () => {
         <label class="sr" for="hang-nm">${esc(copy.pass.nameLabel)}</label>
         <input id="hang-nm" class="hang-nm" type="text" maxlength="18" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${esc(copy.pass.namePh)}" value="${esc(S.name)}" required>
         <span class="hang-nm hang-measure" aria-hidden="true"></span>
-        <p class="hang-ln">${esc(S.line?.[0] || '')}</p>
         ${k?.song ? `<p class="hang-tk">${esc(k.song)}${k.artist ? ` · ${esc(k.artist)}` : ''}</p>` : ''}
         <i class="hang-chip" style="--g:linear-gradient(90deg,${cols.map(esc).join(',')})" aria-hidden="true"></i>
       </div>
@@ -202,6 +200,8 @@ const openHang = () => {
   inp.addEventListener('input', () => { btn.disabled = !inp.value.trim(); fit(); });
   f.addEventListener('submit', (e) => {
     e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+    // the personal line is dealt here, unseen: it is a surprise on the finished pass
+    if (!S.line) S.line = pickLine();
     S.name = v; S.saved = true; save(); inp.blur();
     storeEntry(); close('hung');
     setTimeout(handOff, reduced ? 0 : 380);
