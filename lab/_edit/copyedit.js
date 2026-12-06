@@ -5,11 +5,14 @@
 //   // in HTML: <span data-copy="pass.kicker"></span>   (or set el.dataset.copy = 'pass.kicker' when rendering)
 //   bindCopy(document);   // fills every [data-copy] and, in edit mode, makes it editable
 //
-// Edit mode: add ?edit to the URL (only that page load). Tap any text, type, tap away: saved on this device.
-// The panel can copy every change as JSON (send it over and it gets baked in) or reset.
+// Edit mode: add ?edit to the URL (only that page load). Tap any text, type, tap away: saved for everyone
+// (shared through /api/copy; without the API it stays on this device). The panel can copy every change as JSON, or reset.
+// Text = defaults <- shared overrides <- this device's unpublished edits ('malmo.copy.v1', emptied once published).
 // Only plain strings are editable; function-valued lines (templates) are left alone.
 // Multiline blocks: add data-multiline to the element. Enter inserts a newline there; each row is trimmed, empty rows dropped.
 // After a save the element fires a bubbling 'copychange' event, detail { ns, path, value }, so a page can react (e.g. rebuild).
+
+import { state, putCopy } from '../_shared/api.js';
 
 const LS = 'malmo.copy.v1';
 const q = new URLSearchParams(location.search);
@@ -18,14 +21,42 @@ try { localStorage.removeItem(LS + '.on'); } catch {}
 export const editing = q.has('edit') && q.get('edit') !== '0';
 
 const load = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
-const save = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch {} };
+// LS + '.p' marks edits made since the store existed (waiting to publish). Older edits on a device without it are dropped
+// once the shared store has text in it, so an old phone can't overwrite newer changes made elsewhere.
+const save = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); if (Object.keys(o).length) localStorage.setItem(LS + '.p', '1'); else localStorage.removeItem(LS + '.p'); } catch {} };
+const marked = () => { try { return localStorage.getItem(LS + '.p') === '1'; } catch { return false; } };
 const get = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 const set = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k) => { a = a[k] ??= {}; }); a[ks.at(-1)] = v; };
+
+const merge = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && o[k] && typeof o[k] === 'object' ? merge(o[k], v) : v; return o; };
+let shared = (await state())?.copy ?? null;
+/** true when text changes reach everyone (the shared store answered) */
+export const online = shared !== null;
+if (online && Object.keys(shared).length && !marked()) { try { localStorage.removeItem(LS); } catch {} }
+/** every override in effect: shared + this device's unpublished edits */
+export const overrides = () => merge(shared || {}, load());
+
+let pubT = 0, pubP = null;
+async function publish() {
+  if (!online) return false;
+  const snap = JSON.stringify(load()), next = overrides();
+  const ok = await putCopy(next);
+  if (!ok) return false;
+  shared = next;
+  if (JSON.stringify(load()) === snap) save({});
+  return true;
+}
+/** publish soon (edits in a row go as one) */
+export const publishSoon = (ms = 500) => { clearTimeout(pubT); return (pubP = new Promise((res) => { pubT = setTimeout(() => publish().then(res), ms); })); };
+/** replace every override (the admin page): this device first, then everyone */
+export function saveAll(o) { save(merge({}, o)); return publishSoon(); }
+/** undo every text change, for everyone */
+export async function resetAll() { save({}); if (online) { await putCopy({}); shared = {}; } }
 
 const registry = new Map(); // ns -> copy object
 
 export function editable(ns, defaults) {
-  const over = load()[ns] || {};
+  const over = overrides()[ns] || {};
   const walk = (base, o, path) => {
     for (const k of Object.keys(o)) {
       const p = path ? `${path}.${k}` : k;
@@ -71,7 +102,7 @@ export function bindCopy(root = document) {
       set(all[ns], p, txt); save(all);
       set(registry.get(ns), p, txt);
       root.querySelectorAll(`[data-copy="${el.dataset.copy}"]`).forEach((o) => { if (o !== el) o.textContent = txt; });
-      panel?.refresh();
+      panel?.refresh(); publishSoon().then(() => panel?.refresh());
       el.dispatchEvent(new CustomEvent('copychange', { bubbles: true, detail: { ns, path: p, value: txt } }));
     });
   });
@@ -94,14 +125,16 @@ function mountPanel() {
   const el = document.createElement('div'); el.id = 'ce-panel';
   el.innerHTML = '<span id="ce-n"></span><button id="ce-copy">Copy changes</button><button id="ce-reset">Reset</button><button id="ce-off">Done</button>';
   document.body.append(el);
-  const count = () => { let n = 0; const w = (o) => Object.values(o).forEach((v) => (typeof v === 'string' ? n++ : w(v))); w(load()); return n; };
-  panel = { refresh: () => { el.querySelector('#ce-n').textContent = `Editing · ${count()} changed`; } };
+  const count = () => { let n = 0; const w = (o) => Object.values(o).forEach((v) => (typeof v === 'string' ? n++ : w(v))); w(overrides()); return n; };
+  const pending = () => Object.keys(load()).length > 0;
+  panel = { refresh: () => { el.querySelector('#ce-n').textContent = `${count()} changed · ${!online ? 'this device only' : pending() ? 'saving…' : 'live for everyone'}`; } };
+  if (online && pending()) publishSoon(0).then(() => panel.refresh());
   panel.refresh();
   el.querySelector('#ce-copy').onclick = async () => {
-    const txt = JSON.stringify(load(), null, 2);
+    const txt = JSON.stringify(overrides(), null, 2);
     try { await navigator.clipboard.writeText(txt); el.querySelector('#ce-copy').textContent = 'Copied'; } catch { prompt('Copy this:', txt); }
     setTimeout(() => (el.querySelector('#ce-copy').textContent = 'Copy changes'), 1400);
   };
-  el.querySelector('#ce-reset').onclick = () => { if (confirm('Undo all text changes on this device?')) { save({}); location.reload(); } };
+  el.querySelector('#ce-reset').onclick = () => { if (confirm(online ? 'Undo all text changes, for everyone?' : 'Undo all text changes on this device?')) resetAll().then(() => location.reload()); };
   el.querySelector('#ce-off').onclick = () => { const u = new URL(location.href); u.searchParams.delete('edit'); location.href = u.toString(); };
 }

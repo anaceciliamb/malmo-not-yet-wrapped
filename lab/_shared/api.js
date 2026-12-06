@@ -1,0 +1,33 @@
+// The shared wall (Vercel Blob behind /api). Every page asks once for the state: text overrides, passes, posters.
+// If the API isn't there (local preview, store not connected, offline) everything returns null and the pages
+// fall back to this device only.
+const ttl = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+const json = async (url, opts = {}, ms = 3500) => {
+  try { const r = await fetch(url, { cache: 'no-store', signal: ttl(ms), ...opts }); return r.ok ? await r.json() : null; }
+  catch { return null; }
+};
+
+let cached = null;
+/** { copy, wall, posters } or null. fresh: skip the few-second edge cache (after a change). */
+export function state({ fresh = false } = {}) {
+  if (fresh) return (cached = json('/api/state?fresh=1'));
+  return (cached ||= json('/api/state'));
+}
+
+const send = (url, method, data, opts = {}) => json(url, {
+  method, headers: data ? { 'Content-Type': 'application/json' } : undefined, body: data ? JSON.stringify(data) : undefined, ...opts,
+}, 20000);
+
+export const putCopy = (copy) => send('/api/copy', 'PUT', { copy });
+export const addPass = (entry) => {
+  const { drink, dumplings, ...rest } = entry || {};
+  const strip = (o) => { if (!o || typeof o !== 'object') return o; const { art, ...r } = o; return r; };
+  const body = { entry: { ...rest, drink: strip(drink), dumplings: strip(dumplings) } };
+  // small enough: keepalive, so it still lands when the page moves on to the wall
+  const keepalive = JSON.stringify(body).length < 60000;
+  return send('/api/wall', 'POST', body, { keepalive });
+};
+export const removePass = (id) => send(`/api/wall?id=${encodeURIComponent(id)}`, 'DELETE');
+export const addPoster = (data, w, h) => send('/api/posters', 'POST', { data, w, h });
+export const removePoster = (id) => send(`/api/posters?id=${encodeURIComponent(id)}`, 'DELETE');
+export const clearPosters = () => send('/api/posters?all=1', 'DELETE');

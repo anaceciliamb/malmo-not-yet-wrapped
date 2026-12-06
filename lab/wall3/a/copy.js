@@ -34,8 +34,8 @@ export const copy = editable('wall', {
     add: 'Add images',
     adding: 'Adding…',
     clear: 'Remove all',
-    count: '{n} on this device',
-    confirm: 'Remove all images added on this device?',
+    count: '{n} on the wall',
+    confirm: 'Take all images off the wall?',
   },
   audio: {
     enable: 'Tap for sound',

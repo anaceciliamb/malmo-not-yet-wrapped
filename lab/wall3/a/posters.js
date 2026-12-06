@@ -1,7 +1,16 @@
 // Posters on the line: images that hang on the rail between the passes.
 //   repo:  ./posters/posters.json  (array of filenames in ./posters/), shown for everyone
-//   local: added in ?edit mode on this device, downscaled to 1600px and kept in IndexedDB (survives reloads)
-// Every poster: { id, src, w, h, local }
+//   shared: added in the admin or in ?edit mode, downscaled to 1600px, stored for everyone (/api/posters)
+//   local:  the same, but kept on this device in IndexedDB, when the shared store isn't reachable
+// Every poster: { id, src, w, h, local } (local = removable from here)
+import * as api from '../../_shared/api.js';
+
+let online = null, dirty = false;
+const st = async () => { const s = await api.state({ fresh: dirty }); dirty = false; online = !!s; return s; };
+/** true when posters are shared with everyone */
+export const shared = () => !!online;
+const b64 = (blob) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); });
+
 const DB = 'malmo.wall.posters', STORE = 'posters', MAX = 1600;
 
 let dbP = null;
@@ -27,6 +36,8 @@ const asPoster = (rec) => {
 };
 
 export async function listLocal() {
+  const s = await st();
+  if (s) return s.posters.map((p) => ({ ...p, local: true }));
   try {
     const all = await tx('readonly', (s) => s.getAll());
     return (all || []).sort((a, b) => a.at - b.at).map(asPoster);
@@ -77,6 +88,7 @@ export async function addFiles(files) {
     try {
       const { blob, w, h } = await shrink(f);
       if (!blob) continue;
+      if (online) { if (await api.addPoster(await b64(blob), w, h)) { dirty = true; continue; } }
       const rec = { id: `p${(at++).toString(36)}${Math.random().toString(36).slice(2, 5)}`, blob, w, h, at };
       await tx('readwrite', (s) => s.put(rec));
     } catch (e) { console.warn('poster skipped', f.name, e); }
@@ -84,10 +96,12 @@ export async function addFiles(files) {
 }
 
 export async function remove(id) {
+  if (online) { await api.removePoster(id); dirty = true; return; }
   try { await tx('readwrite', (s) => s.delete(id)); } catch (e) { /* ignore */ }
   if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
 }
 export async function clear() {
+  if (online) { await api.clearPosters(); dirty = true; return; }
   try { await tx('readwrite', (s) => s.clear()); } catch (e) { /* ignore */ }
   urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear();
 }

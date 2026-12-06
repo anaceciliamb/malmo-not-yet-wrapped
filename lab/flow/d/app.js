@@ -2,6 +2,7 @@
 // Accordion (one open, obvious) -> stub game -> the result lands IN the scene around the pass -> next row opens
 // -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall3/a/
 import mountBg from './bg.js';
+import { addPass } from '../../_shared/api.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
 import { GAMES, SHEET_BG, esc } from './games.js';
@@ -190,6 +191,7 @@ const storeEntry = () => {
     const list = JSON.parse(localStorage.getItem(WALL_KEY) || '[]').filter((x) => x && x.id !== entry.id);
     list.push(entry); localStorage.setItem(WALL_KEY, JSON.stringify(list));
   } catch (e) { /* ignore */ }
+  addPass(entry);   // everyone's wall (keepalive: it lands even as the page moves on)
 };
 
 // ------------------------------------------------------------------ game sheet (full screen over the pass)

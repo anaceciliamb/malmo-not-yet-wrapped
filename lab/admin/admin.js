@@ -6,13 +6,15 @@ import { copy as flowD } from '../flow/d/copy.js';
 import { copy as wall } from '../wall3/a/copy.js';
 import { copy as karaoke, parseSeeds, searchSongs } from '../karaoke/roulette.js';
 import * as posters from '../wall3/a/posters.js';
+import { online, overrides, saveAll, resetAll, publishSoon } from '../_edit/copyedit.js';
+import { state, removePass } from '../_shared/api.js';
 
 const LS = 'malmo.copy.v1';
 const NS = { flowD, wall, karaoke };
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const load = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch { return {}; } };
-const store = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); return true; } catch { return false; } };
+const load = () => overrides();
+const store = (o) => { saveAll(o).then(countChanges); return true; };
 const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 const setP = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k) => { a = (a[k] && typeof a[k] === 'object') ? a[k] : (a[k] = {}); }); a[ks.at(-1)] = v; };
 const cur = (ns, p) => { const v = getP(NS[ns], p); return typeof v === 'string' ? v : ''; };
@@ -71,7 +73,7 @@ const plain = (ns, p, more = {}) => ({ value: () => cur(ns, p), save: same([ns, 
 const pList = $('#p-list'), pFile = $('#p-file'), pAdd = $('#p-add'), pClear = $('#p-clear'), pN = $('#p-n');
 async function paintPosters() {
   const list = await posters.listLocal();
-  pN.textContent = list.length ? `${list.length} added on this device` : '';
+  pN.textContent = list.length ? `${list.length} on the wall${posters.shared() ? '' : ' (this device only)'}` : '';
   pClear.setAttribute('aria-disabled', !list.length);
   pList.innerHTML = list.length ? list.map((p) => `<li><img src="${esc(p.src)}" alt="" loading="lazy"><button type="button" class="x" data-id="${esc(p.id)}" aria-label="Remove this image">×</button></li>`).join('')
     : '<li class="empty">No images yet.</li>';
@@ -83,7 +85,7 @@ pFile.addEventListener('change', async () => {
   paintPosters();
 });
 pList.addEventListener('click', async (e) => { const b = e.target.closest('.x'); if (!b) return; b.closest('li').style.opacity = .3; await posters.remove(b.dataset.id); paintPosters(); });
-pClear.addEventListener('click', async () => { if (!confirm('Remove all images added on this device?')) return; await posters.clear(); paintPosters(); });
+pClear.addEventListener('click', async () => { if (!confirm('Take all images off the wall?')) return; await posters.clear(); paintPosters(); });
 
 // ------------------------------------------------------------------ 2 karaoke wheel
 const norm = (s) => String(s).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -204,7 +206,8 @@ for (const [k, i, place, name] of STOPS) {
 function countChanges() {
   let n = 0; const w = (o) => Object.values(o || {}).forEach((v) => (typeof v === 'string' ? n++ : v && typeof v === 'object' && w(v)));
   w(load());
-  $('#n-changes').textContent = n ? `${n} text change${n === 1 ? '' : 's'} on this device. Posters aren’t included: they stay on this device.` : 'No text changes on this device yet.';
+  $('#n-changes').textContent = !online ? `${n} text change${n === 1 ? '' : 's'}, on this device only: the shared store isn’t reachable.`
+    : n ? `${n} text change${n === 1 ? '' : 's'}, live for everyone.` : 'No text changes yet.';
 }
 $('#export').addEventListener('click', async () => {
   const txt = JSON.stringify(load(), null, 2), out = $('#export-out'), b = $('#export');
@@ -213,14 +216,33 @@ $('#export').addEventListener('click', async () => {
   setTimeout(() => (b.textContent = 'Export all'), 2200);
 });
 $('#reset').addEventListener('click', () => {
-  if (!confirm('Undo every text change on this device? Posters stay.')) return;
-  try { localStorage.removeItem(LS); } catch {}
-  location.reload();
+  if (!confirm(online ? 'Undo every text change, for everyone? Posters and passes stay.' : 'Undo every text change on this device? Posters stay.')) return;
+  resetAll().then(() => location.reload());
 });
 
 // textareas size to their rows once the fonts are in
 const fitAll = () => document.querySelectorAll('textarea:not([readonly])').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; });
 document.fonts?.ready.then(fitAll); addEventListener('load', fitAll); addEventListener('resize', fitAll);
+// ------------------------------------------------------------------ passes on the wall (take test ones down)
+const wList = $('#w-list'), wN = $('#w-n');
+async function paintPasses() {
+  const st = await state({ fresh: true });
+  if (!st) { wN.textContent = 'The shared wall isn’t reachable from here.'; wList.innerHTML = ''; return; }
+  const list = [...st.wall].reverse();
+  wN.textContent = `${list.length} so far`;
+  wList.innerHTML = list.length ? list.map((e) => `<li><span><b>${esc(e.name)}</b><i>${esc(e.karaoke?.song || '')}</i></span><button type="button" class="btn ghost" data-id="${esc(e.id)}">Remove</button></li>`).join('')
+    : '<li class="empty">No passes yet.</li>';
+}
+wList.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const name = b.closest('li').querySelector('b').textContent;
+  if (!confirm(`Take ${name}’s pass off the wall? This can’t be undone.`)) return;
+  b.disabled = true; b.textContent = 'Removing…';
+  await removePass(b.dataset.id); paintPasses();
+});
+
+if (online && Object.keys(JSON.parse(localStorage.getItem(LS) || '{}')).length) publishSoon(0).then(countChanges);
 countChanges();
 paintPosters();
+paintPasses();
 checkSongs();

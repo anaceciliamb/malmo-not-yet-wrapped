@@ -1,0 +1,7 @@
+{
+  "redirects": [
+    { "source": "/", "destination": "/lab/flow/d/", "permanent": false },
+    { "source": "/wall", "destination": "/lab/wall3/a/", "permanent": false },
+    { "source": "/admin", "destination": "/lab/admin/", "permanent": false }
+  ]
+}

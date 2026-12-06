@@ -1,7 +1,10 @@
-// Wall store. Today: localStorage ('malmo.wall.v1', written by flow D) + demo passes.
-// Later: swap list()/add() for a Vercel Blob (or any) backend; the page only uses these two.
+// Wall store. Everyone's passes from the shared store (/api/state), plus the ones made on this device
+// ('malmo.wall.v1', written by flow D) that haven't reached it yet (they're sent again from here).
+// Demo passes only when the shared store isn't reachable (local preview), or with ?demo.
 // Entry: { id, name, line:[l1,l2], drink:{name,colors[],shaken,art}, dumplings:{count,coatings[]},
 //          karaoke:{song,artist,preview}, gradient, you? }
+
+import * as api from '../../_shared/api.js';
 
 export const KEY = 'malmo.wall.v1';
 
@@ -47,11 +50,20 @@ function readLocal() {
   } catch (e) { return []; }
 }
 
-// Entries saved on this device are "you". Newest first, then the demo passes.
+// Entries saved on this device are "you". Newest first.
 export async function list() {
   const mine = readLocal().map((e, i) => ({ id: e.id || `local-${i}`, ...e, you: true }));
-  mine.reverse();
-  return [...mine, ...DEMO];
+  const demo = new URLSearchParams(location.search).has('demo') ? DEMO : [];
+  const st = await api.state();
+  if (!st) return [...mine.reverse(), ...(demo.length ? demo : DEMO)];
+  const ids = new Set(mine.map((e) => e.id));
+  const everyone = st.wall.map((e) => (ids.has(e.id) ? { ...e, you: true } : e));
+  const have = new Set(everyone.map((e) => e.id));
+  // made here in the last few minutes and not on the shared wall yet (the send didn't land): show it, send it again.
+  // Older ones missing from the wall were taken down in the admin, so they stay down.
+  const pending = mine.filter((e) => !have.has(e.id) && Date.now() - Date.parse(e.at || 0) < 10 * 60e3);
+  pending.forEach((e) => api.addPass(e));
+  return [...[...everyone, ...pending].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), ...demo];
 }
 
 export async function add(entry) {
