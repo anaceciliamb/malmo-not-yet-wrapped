@@ -536,7 +536,23 @@ export default async function mountBg(container, opts = {}) {
   // ---------- three
   const renderer = new THREE.WebGLRenderer({ canvas: tCan, alpha: true, antialias: true, powerPreference: 'high-performance' });
   // phones 2x (the ticket's print needs it); big screens capped by total pixels (see fx.js)
-  const DPR = () => budgetDPR(W, H);
+  // resolution: start at the pixel budget (smooth anywhere), then step up toward the screen's own density
+  // while frames keep pace; step back down (and stay there) if they don't. Phones start and stay at 2x.
+  let dprNow = budgetDPR(W, H), dprCeil = Math.min(devicePixelRatio || 1, 2), fT = [], fPrev = 0;
+  const DPR = () => dprNow;
+  const adaptRes = (now) => {
+    const d = now - fPrev; fPrev = now;
+    if (d > 100 || document.hidden) { fT.length = 0; return; }   // paused, hidden, a hitch: start over
+    fT.push(d); if (fT.length < 90) return;
+    fT.sort((x, y) => x - y); const med = fT[45], ref = Math.min(16.7, fT[4]); fT.length = 0;
+    const floor = budgetDPR(W, H);
+    let next = dprNow;
+    if (med > ref * 1.3 && dprNow > floor) { next = Math.max(floor, dprNow - .25); dprCeil = next; }
+    else if (med < ref * 1.12 && dprNow < dprCeil) next = Math.min(dprCeil, dprNow + .25);
+    if (next === dprNow) return;
+    dprNow = next; renderer.setPixelRatio(dprNow); renderer.setSize(W, H, false); sizeRT();
+    if (oCan) { oCan.width = tCan.width; oCan.height = tCan.height; oDirty = true; }
+  };
   renderer.setPixelRatio(DPR()); renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
   const sizeOverlay = () => { if (oCan) { oCan.width = tCan.width; oCan.height = tCan.height; } fx?.resize(W, H); };
@@ -1277,6 +1293,7 @@ export default async function mountBg(container, opts = {}) {
   const loop = (now) => {
     raf = 0;
     if (!alive) return;
+    adaptRes(now);
     const dtMs = Math.min(64, now - last); last = now;
     const dt = dtMs / 1000;
     if (!reduced) time += dt;
@@ -1364,7 +1381,7 @@ export default async function mountBg(container, opts = {}) {
   const onResize = () => {
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
     if (w === W && h === H) return;
-    const wasMobile = mobile(); W = w; H = h;
+    const wasMobile = mobile(); W = w; H = h; dprNow = Math.max(budgetDPR(W, H), Math.min(dprNow, dprCeil)); fT.length = 0;
     renderer.setPixelRatio(DPR()); renderer.setSize(W, H, false); sizeRT(); sizeOverlay(); placeRoot();
     camera.aspect = W / H; camera.updateProjectionMatrix();
     aurora.resize(W, H); readFocus();

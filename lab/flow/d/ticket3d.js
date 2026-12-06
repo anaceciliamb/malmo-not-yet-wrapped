@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const PAPER = '#f5f1ea', INK = '#0b0a10';
-const W = 1, H = .6, CW = 1024, CH = Math.round(CW * H / W);
+const W = 1, H = .6, CW = 1536, CH = Math.round(CW * H / W);
 
 function curl(g) {
   const p = g.attributes.position;
@@ -37,9 +37,13 @@ function draw(ctx, r, o) {
   // kicker row + rule
   ctx.font = `700 ${32 * s}px "Space Mono", ui-monospace, monospace`;
   const sp = (t, x, y, ls = .14) => { let cx = x; for (const ch of String(t).toUpperCase()) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + ls * 30 * s; } return cx - x; };
-  sp(o.head, L, 78 * s);
   const dw = (() => { ctx.save(); ctx.globalAlpha = 0; const w = sp(o.date, 0, -99); ctx.restore(); return w; })();
   sp(o.date, R - dw, 78 * s);
+  // the head shrinks to fit beside the date (long venue names ran into it)
+  const room = R - L - dw - 28 * s;
+  const hw = (() => { ctx.save(); ctx.globalAlpha = 0; const w = sp(o.head, 0, -99); ctx.restore(); return w; })();
+  if (hw > room) { ctx.save(); ctx.font = `700 ${32 * s * room / hw}px "Space Mono", ui-monospace, monospace`; sp(o.head, L, 78 * s); ctx.restore(); }
+  else sp(o.head, L, 78 * s);
   ctx.fillRect(L, 100 * s, R - L, 4 * s);
   // the song, big, in the accent serif (two lines max, shrinks to fit)
   const song = String(r.song || ''), maxW = R - L;

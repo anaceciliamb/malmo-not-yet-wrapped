@@ -615,9 +615,7 @@ bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.36, y: .55, vh: .42, z: 1.8,
   }
 }
 
-if (fresh && cards[0]?.e.id === fresh) {   // arriving from the pass: theirs is first and open (sound on the first tap)
-  setTimeout(() => openAt(cards[0].i, { sound: audio.ready() }), reduced ? 0 : 900);
-}
+// arriving from the pass: theirs is first, closed like the rest (a tap opens it)
 
 // debug handle. step(sec): advance the rail + scene by hand (a hidden tab throttles rAF)
 window.rail = { R, get items() { return items; }, cards, bg, audio, go, openAt, close, refreshPosters,
