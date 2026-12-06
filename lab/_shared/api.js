@@ -41,3 +41,19 @@ export const clearPosters = () => send('/api/posters?all=1', 'DELETE');
 export const songs = () => json('/api/songs').then((r) => r?.songs ?? null);
 export const putSong = (track, by) => send('/api/songs', 'POST', { track, by });
 export const removeSong = (by) => send(`/api/songs?by=${encodeURIComponent(by)}`, 'DELETE');
+
+// lines dealt like cards across everyone: random, and no repeats until every line has been used once.
+// deck(pool) loads who-has-what early; deal(pool, options) is then instant. options: [{ key: template row, value: filled }]
+const usedNow = {}, decks = {};
+const lsUsed = (pool, v) => { const k = `malmo.deal.${pool}`; try { if (v) localStorage.setItem(k, JSON.stringify(v)); return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
+export const deck = (pool) => (decks[pool] ||= json(`/api/deal?pool=${pool}`).then((r) => { if (r?.used) usedNow[pool] = r.used; return r?.used ?? null; }));
+export function deal(pool, options) {
+  if (!options.length) return null;
+  const used = usedNow[pool] ?? lsUsed(pool);
+  const fresh = options.filter((o) => !used.includes(o.key)), round = !fresh.length;
+  const from = round ? options : fresh, pick = from[Math.floor(Math.random() * from.length)];
+  const next = round ? [pick.key] : [...used, pick.key];
+  usedNow[pool] = next; lsUsed(pool, next);
+  send('/api/deal', 'POST', { pool, line: pick.key, reset: round }, { keepalive: true });
+  return pick;
+}

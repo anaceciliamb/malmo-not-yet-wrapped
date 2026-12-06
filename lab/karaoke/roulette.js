@@ -7,7 +7,7 @@
 // `seeds` (the wheel's starting songs) and `lines` (ticket lines) are multiline strings, one row per line; ?edit shows them as blocks.
 import { EASE, BACK, clamp, esc, addCss, lifecycle, audioKit } from './kit.js';
 import { editable, bindCopy, editing } from '../_edit/copyedit.js';
-import { songs as sharedSongs, putSong, removeSong } from '../_shared/api.js';
+import { songs as sharedSongs, putSong, removeSong, deck, deal } from '../_shared/api.js';
 
 export const copy = editable('karaoke', {
   kicker: 'Karaoke. Camping. Late.',
@@ -56,7 +56,7 @@ const rows = (txt) => String(txt || '').split('\n').map((l) => l.trim()).filter(
 /** "Title — Artist" rows (also accepts – or -). */
 export const parseSeeds = (txt) => rows(txt).map((l) => { const m = l.split(/\s+[—–-]\s+/); return { song: m[0].trim(), artist: m.slice(1).join(' - ').trim() }; }).filter((x) => x.song);
 
-const KEY = 'kb-roulette', POOL = 'kb-pool', DEV = 'kb-device', SEEDCACHE = 'kb-seedcache', LASTLINE = 'kb-lastline', MAX_SLOTS = 16;
+const KEY = 'kb-roulette', POOL = 'kb-pool', DEV = 'kb-device', SEEDCACHE = 'kb-seedcache', MAX_SLOTS = 16;
 
 // ---------------------------------------------------------------- the shared pool
 // Everyone's picks, one per device, through /api/songs. This device's own pick is also kept locally, so the wheel
@@ -108,11 +108,9 @@ async function lookupSeeds(list) {
   ls.set(SEEDCACHE, c); return any;
 }
 /** A different ticket line each time (never the same twice in a row on this device). */
-function pickLine() {
-  const all = rows(copy.lines); if (!all.length) return '';
-  const last = ls.get(LASTLINE, ''); const pool2 = all.length > 1 ? all.filter((l) => l !== last) : all;
-  const l = pool2[(Math.random() * pool2.length) | 0]; ls.set(LASTLINE, l); return l;
-}
+// dealt across everyone: random, and nobody gets a ticket line someone already has until all have been used
+deck('ticket');
+function pickLine() { const o = deal('ticket', rows(copy.lines).map((l) => ({ key: l, value: l }))); return o ? o.value : ''; }
 
 // ---------------------------------------------------------------- wheel look
 const SEG = ['#1d1145', '#2b1259', '#152160', '#33104a'];

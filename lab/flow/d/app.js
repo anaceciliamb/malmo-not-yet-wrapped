@@ -2,7 +2,7 @@
 // Accordion (one open, obvious) -> stub game -> the result lands IN the scene around the pass -> next row opens
 // -> all three: explosion -> MIX -> name + personal line -> wall entry in localStorage -> ../../wall3/a/
 import mountBg from './bg.js';
-import { addPass } from '../../_shared/api.js';
+import { addPass, deck, deal } from '../../_shared/api.js';
 import { copy, T, fill, bindCopy } from './copy.js';
 import { sfx } from './sfx.js';
 import { GAMES, SHEET_BG, esc } from './games.js';
@@ -97,13 +97,11 @@ acc.addEventListener('click', (e) => {
 const pool = (which) => {
   const r = S.results, vars = { drink: r.drink?.name, n: r.dumplings?.count, more: r.dumplings ? r.dumplings.count + 2 : null, song: r.karaoke?.song, artist: r.karaoke?.artist };
   const src = copy.lines[which], list = typeof src === 'string' ? src.split('\n') : Object.values(src || {});
-  return list.map((l) => String(l).trim()).filter(Boolean).map((l) => fill(l, vars)).filter((l) => l && l.length <= 30);
+  return list.map((l) => String(l).trim()).filter(Boolean).map((key) => ({ key, value: fill(key, vars) })).filter((o) => o.value && o.value.length <= 30);
 };
-const pickLine = (prev) => {
-  const A = pool('first');
-  for (let n = 0; n < 20; n++) { const a = A[Math.floor(Math.random() * A.length)]; if (!prev || a !== prev[0]) return [a]; }
-  return [A[0]];
-};
+// dealt across everyone: random, and nobody gets a line someone already has until all have been used
+deck('name');
+const pickLine = () => { const o = deal('name', pool('first')); return [o ? o.value : '']; };
 
 // ------------------------------------------------------------------ footer: save (locked until the finale) -> name -> the wall
 let editing = false;
