@@ -3,7 +3,7 @@
 import { editable, bindCopy } from '../../_edit/copyedit.js';
 
 export const copy = editable('flowD', {
-  meta: { title: 'Malmö, not yet wrapped' },
+  meta: { title: 'Malmö Christmas party · 09.12' },
   pass: {
     kicker: 'Malmö · Christmas party',
     date: '09.12',
