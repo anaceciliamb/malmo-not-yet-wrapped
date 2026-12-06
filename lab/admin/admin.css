@@ -80,3 +80,12 @@ textarea{min-height:120px;resize:vertical;line-height:1.5;overflow:hidden}
 .passes li b{font-weight:600;font-size:16px}
 .passes li i{font-style:normal;font-size:13px;color:var(--mute,rgba(246,241,234,.55));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .passes .empty{color:var(--mute,rgba(246,241,234,.55));font-size:14px}
+
+/* all text: one fold per page */
+.pg{border-top:1px solid var(--line, rgba(246,241,234,.14));padding:4px 0}
+.pg summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:52px;font:600 17px/1.2 var(--font-text, "Instrument Sans", sans-serif)}
+.pg summary::-webkit-details-marker{display:none}
+.pg summary .n{font:700 11px var(--font-mono, "Space Mono", monospace);letter-spacing:.1em;opacity:.55}
+.pg summary .n::after{content:" ＋";}
+.pg[open] summary .n::after{content:" －";}
+.pg[open]{padding-bottom:18px}

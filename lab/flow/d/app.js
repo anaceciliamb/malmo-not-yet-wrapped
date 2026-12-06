@@ -100,12 +100,9 @@ const pool = (which) => {
   return list.map((l) => String(l).trim()).filter(Boolean).map((l) => fill(l, vars)).filter((l) => l && l.length <= 30);
 };
 const pickLine = (prev) => {
-  const A = pool('first'), B = pool('second');
-  for (let n = 0; n < 20; n++) {
-    const a = A[Math.floor(Math.random() * A.length)], b = B[Math.floor(Math.random() * B.length)];
-    if (!prev || a !== prev[0] || b !== prev[1]) return [a, b];
-  }
-  return [A[0], B[0]];
+  const A = pool('first');
+  for (let n = 0; n < 20; n++) { const a = A[Math.floor(Math.random() * A.length)]; if (!prev || a !== prev[0]) return [a]; }
+  return [A[0]];
 };
 
 // ------------------------------------------------------------------ footer: save (locked until the finale) -> name -> the wall
@@ -115,7 +112,7 @@ const paintFoot = (animate = false) => {
   foot.classList.toggle('big', S.exploded); pass.classList.toggle('fin', S.exploded);
   if (S.exploded && editing) return askName();
   if (S.exploded && S.saved) {
-    foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}<br>${esc(S.line[1])}</p>
+    foot.innerHTML = `<div class="final"><p class="nm ${cls}">${esc(S.name)}</p><p class="ln ${cls}">${esc(S.line[0])}</p>
       <div class="acts ${cls}"><a class="pill" href="${WALL_URL}">${T('pass.seeWall')}<span class="arr" aria-hidden="true">→</span></a><button type="button" class="pill ghost" data-act="edit">${T('pass.edit')}</button></div></div>`;
   } else {
     // the save button is always there; locked (but tappable, for the nudge) until the finale
@@ -182,7 +179,7 @@ const storeEntry = () => {
   if (!S.id) { S.id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; save(); }
   const d = S.results.drink;
   const entry = {
-    id: S.id, name: S.name, line: S.line.slice(0, 2),
+    id: S.id, name: S.name, line: S.line.slice(0, 1),
     drink: d, dumplings: S.results.dumplings, karaoke: S.results.karaoke,
     gradient: { id: 'pass', colors: [...(d?.colors || []), ...MIX.colors].slice(0, 4), bg: MIX.bg },
     drinkStyle, at: new Date().toISOString(),

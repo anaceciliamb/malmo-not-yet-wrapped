@@ -38,7 +38,7 @@ export const copy = editable('flowD', {
     dumpling: '{count} dumpling',
     karaoke: '{song} · {artist}',
   },
-  // the personal two-liner under the name. Dry, plain, no puns.
+  // the personal line under the name. Dry, plain, no puns.
   // A line is only offered when its {placeholders} exist for this person and it stays short.
   // {drink} drink name · {n} dumplings · {more} n + 2 · {song} · {artist}
   lines: {
@@ -51,18 +51,12 @@ Drinking {drink}.
 First round: {drink}.
 Mixing my own.
 {n} dumplings, minimum.
-Here for the dumplings.`,
-    second: `Definitely singing.
-Staying late.
-Not leaving first.
-Last one out.
+Here for the dumplings.
+Definitely singing.
 Singing {song}.
-Doing a {artist} song.
-Taking the mic.
-Singing, whatever comes up.
-Ordering {more} dumplings.`,
+Doing a {artist} song.`,
   },
-  // the karaoke ticket panel in the finished pass
+  // the karaoke ticket floating in the scene (pass and wall)
   ticket: { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' },
   stub: {
     kicker: 'Stand-in',

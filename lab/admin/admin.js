@@ -10,7 +10,7 @@ import { online, overrides, saveAll, resetAll, publishSoon } from '../_edit/copy
 import { state, removePass, PASSES_SHARED } from '../_shared/api.js';
 
 const LS = 'malmo.copy.v1';
-const NS = { flowD, wall, karaoke };
+const NS = { flowD, wall, karaoke };   // + drink, dumpling (loaded with the All text section)
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const load = () => overrides();
@@ -30,6 +30,7 @@ function write(list) {
 // ------------------------------------------------------------------ fields
 // spec: { label, where, value(), save(v) -> [[ns, path, value]...], multi, ph: [placeholders], rows }
 let uid = 0;
+const covered = new Set();   // ns:path already on the page in a section above
 function field(spec) {
   const id = `f${++uid}`, multi = !!spec.multi;
   const el = document.createElement('label'); el.className = 'f'; el.htmlFor = id;
@@ -37,6 +38,7 @@ function field(spec) {
     ${multi ? `<textarea id="${id}" rows="3" spellcheck="false"></textarea>` : `<input id="${id}" type="${spec.url ? 'url' : 'text'}" autocomplete="off" spellcheck="false"${spec.url ? ' inputmode="url"' : ''}>`}
     ${spec.ph?.length ? `<p class="ph">Can use ${spec.ph.map((x) => `<code>{${x}}</code>`).join(' ')}</p>` : ''}<p class="warn" hidden></p>`;
   const inp = $(`#${id}`, el), tick = $('.tick', el), warn = $('.warn', el);
+  try { for (const [ns, p] of spec.save(spec.value())) covered.add(`${ns}:${p}`); } catch {}
   inp.value = spec.value();
   let last = inp.value, tickT = 0;
   const check = () => {
@@ -143,8 +145,7 @@ const LINE_PH = ['drink', 'n', 'more', 'song', 'artist'];
 const linesBody = $('#lines-body');
 linesBody.append(
   h3('Under the name'),
-  field({ label: 'First line', where: 'Pass and wall, the first of the two lines under a guest’s name (max 30 characters once filled).', multi: true, ph: LINE_PH, ...plain('flowD', 'lines.first') }),
-  field({ label: 'Second line', where: 'The second line under the name.', multi: true, ph: LINE_PH, ...plain('flowD', 'lines.second') }),
+  field({ label: 'The line', where: 'Pass and wall: the one line under a guest’s name, one picked at random (max 30 characters once filled).', multi: true, ph: LINE_PH, ...plain('flowD', 'lines.first') }),
   Object.assign(document.createElement('p'), { className: 'ph', innerHTML: '<code>{drink}</code> drink name · <code>{n}</code> dumplings made · <code>{more}</code> that + 2 · <code>{song}</code> <code>{artist}</code> their karaoke song' }),
   h3('Save button nudges'),
   Object.assign(document.createElement('p'), { className: 'note', textContent: 'Shown when someone taps the locked “Save my pass”, by how many stops they’ve done.' }),
@@ -241,6 +242,41 @@ wList.addEventListener('click', async (e) => {
   b.disabled = true; b.textContent = 'Removing…';
   await removePass(b.dataset.id); paintPasses();
 });
+
+// ------------------------------------------------------------------ 5 all text: every other string, by page
+const PAGES = [['flowD', 'The pass'], ['wall', 'The wall'], ['drink', 'Drink game · 16:00'], ['dumpling', 'Dumpling game · 18:00'], ['karaoke', 'Karaoke wheel']];
+const DEFAULTS = {};   // the original text, before any override
+const human = (p) => p.split('.').map((k) => k.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/[_-]/g, ' ')).join(' › ');
+async function allText() {
+  const body = $('#all-body');
+  try {
+    const [d, k] = await Promise.all([import('../games/drink/game.js'), import('../games/dumpling/game.js')]);
+    NS.drink = d.copy; NS.dumpling = k.copy;
+  } catch (e) { console.warn('games copy', e); }
+  const over = load();
+  body.innerHTML = '';
+  for (const [ns, title] of PAGES) {
+    const obj = NS[ns]; if (!obj) continue;
+    const list = [];
+    const walk = (o, path) => { for (const [key, v] of Object.entries(o)) { const p = path ? `${path}.${key}` : key; if (typeof v === 'string') list.push(p); else if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, p); } };
+    walk(obj, '');
+    const rest = list.filter((p) => !covered.has(`${ns}:${p}`));
+    if (!rest.length) continue;
+    const det = document.createElement('details'); det.className = 'pg';
+    det.innerHTML = `<summary><span>${esc(title)}</span><span class="n">${rest.length}</span></summary>`;
+    let group = null;
+    for (const p of rest) {
+      const top = p.split('.')[0];
+      if (top !== group) { group = top; det.append(h3(human(top))); }
+      const now = cur(ns, p), orig = getP(over[ns] || {}, p) != null ? null : now;
+      const f = field({ label: human(p.split('.').slice(1).join('.') || p), where: orig == null ? 'Changed.' : '', multi: now.includes('\n') || now.length > 60, ...plain(ns, p) });
+      det.append(f);
+    }
+    det.addEventListener('toggle', () => { if (det.open) requestAnimationFrame(fitAll); });
+    body.append(det);
+  }
+}
+allText();
 
 if (online && Object.keys(JSON.parse(localStorage.getItem(LS) || '{}')).length) publishSoon(0).then(countChanges);
 countChanges();

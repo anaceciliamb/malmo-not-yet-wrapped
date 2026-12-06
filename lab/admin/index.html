@@ -9,6 +9,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600..800&family=Instrument+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+} }
+</script>
 <link rel="stylesheet" href="./admin.css">
 </head>
 <body>
@@ -17,7 +24,7 @@
   <h1>Admin</h1>
   <p class="quiet">Changes go live for everyone as you make them.</p>
   <nav class="jump" aria-label="Sections">
-    <a href="#passes">Passes</a><a href="#posters">Posters</a><a href="#songs">Songs</a><a href="#lines">Lines</a><a href="#event">Event</a>
+    <a href="#passes">Passes</a><a href="#posters">Posters</a><a href="#songs">Songs</a><a href="#lines">Lines</a><a href="#event">Event</a><a href="#all">All text</a>
   </nav>
 </header>
 
@@ -55,6 +62,12 @@
     <h2>Event details</h2>
     <p class="note">Each field sets both the pass and the wall.</p>
     <div id="event-body"></div>
+  </section>
+
+  <section id="all" class="sec">
+    <h2>All text</h2>
+    <p class="note">Every other word on the pass, the wall and the games, by page. Fields marked Changed differ from the original.</p>
+    <div id="all-body"><p class="note">Loading…</p></div>
   </section>
 
   <section class="sec end">
