@@ -112,7 +112,7 @@ function posterEl(p) {
   const el = document.createElement('figure');
   el.className = 'poster'; el.dataset.ui = ''; el.tabIndex = -1;
   el.setAttribute('role', 'button'); el.setAttribute('aria-label', copy.poster.view);
-  el.innerHTML = `<i class="pegs" aria-hidden="true"><b></b><b></b></i><img alt="" draggable="false" decoding="async" src="${esc(p.src)}">
+  el.innerHTML = `<i class="hook" aria-hidden="true"></i><i class="peg" aria-hidden="true"></i><img alt="" draggable="false" decoding="async" src="${esc(p.src)}">
     ${editing && p.local ? `<button type="button" class="rm" aria-label="${esc(copy.poster.remove)}">×</button>` : ''}`;
   return el;
 }
@@ -266,8 +266,7 @@ function paintTicks(i) {
 }
 function showNow(i) {
   const it = items[i]; if (!it) return;
-  if (it.type === 'pass') { $('#nowN').textContent = `${String(it.n + 1).padStart(2, '0')}/${String(cards.length).padStart(2, '0')}`; $('#nowName').textContent = it.e.name; }
-  else { $('#nowN').textContent = '—'; $('#nowName').textContent = copy.poster.label; }
+  $('#nowName').textContent = it.type === 'pass' ? it.e.name : copy.poster.label;   // screen readers only
 }
 {
   let on = false;
