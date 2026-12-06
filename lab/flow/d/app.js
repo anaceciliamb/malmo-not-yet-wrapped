@@ -160,7 +160,7 @@ const openHang = () => {
   const el = hang = document.createElement('div');
   el.className = 'hang'; el.dataset.ui = '';
   el.style.setProperty('--c1', `${cols[0]}88`);
-  el.innerHTML = `<div class="hang-dim" data-act="later"></div>
+  el.innerHTML = `<div class="hang-dim"></div>
     <form class="hang-card" role="dialog" aria-modal="true" aria-labelledby="hang-k" novalidate>
       <i class="hang-hook" aria-hidden="true"></i>
       <div class="hang-glass">
