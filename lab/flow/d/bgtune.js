@@ -4,7 +4,7 @@
 //   ?tune                    a panel on the page: style, sliders, "Save for everyone"
 import { saveAll, overrides, online } from '../../_edit/copyedit.js';
 
-const DEF = { style: 'rings', scale: '1.93', warp: '3', speed: '0.4', hole: '1', grain: '0.05', bright: '1' };
+const DEF = { style: 'liquid', scale: '2.33', warp: '3', speed: '1.04', hole: '1', grain: '0.06', bright: '0.81' };
 // read straight from the overrides (not editable(): plain [data-copy] paths resolve against the first namespace registered)
 const saved = { ...DEF, ...(overrides().bg || {}) };
 const SL = [
