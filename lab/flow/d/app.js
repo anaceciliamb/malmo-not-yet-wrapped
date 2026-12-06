@@ -376,11 +376,21 @@ setTimeout(dropHint, 12000);
 bindCopy(document);
 paintRows(); paintFoot();
 // a pass saved while passes were paused (or whose send didn't land): send it now
-// taken off the wall in the admin: this device starts over. Checked against the uncached wall, and never
-// in the first minutes after a save (a fresh pass may not be listed yet).
-if (S.saved && S.sent && Date.now() - Date.parse(S.at || 0) > 3 * 60e3) {
-  state({ fresh: true }).then((st) => { if (Array.isArray(st?.wall) && !st.wall.some((e) => e.id === S.id)) startOver(); });
-}
+// taken off the wall in the admin: this device starts over. Checked against the uncached wall on load and
+// whenever the page comes back into view (a phone returning to an open tab doesn't reload), never in the
+// first half minute after a save (a fresh pass may not be listed yet).
+let checking = false;
+const checkRemoved = () => {
+  if (checking || !S.saved || !S.sent || Date.now() - Date.parse(S.at || 0) < 30e3) return;
+  checking = true;
+  state({ fresh: true }).then((st) => {
+    checking = false;
+    if (S.saved && Array.isArray(st?.wall) && !st.wall.some((e) => e.id === S.id)) startOver();
+  });
+};
+checkRemoved();
+addEventListener('pageshow', (e) => { if (e.persisted) checkRemoved(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkRemoved(); });
 if (S.saved && !S.sent && S.name && S.line) storeEntry();
 let bg = null;
 // the stage scrolls on short screens: keep the bg's pass rect (aurora bloom, results around it) in step
