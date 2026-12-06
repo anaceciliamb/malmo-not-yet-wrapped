@@ -152,7 +152,7 @@ foot.addEventListener('click', (e) => {
   if (b.dataset.act === 'save' || b.dataset.act === 'edit') openHang();
 });
 // ------------------------------------------------------------------ the name card: drops in on a stem like a pass on the wall
-// Opens by itself after the finale (and on return while unsaved); the foot's button opens it again.
+// Opens only from the foot's save/edit button.
 let hang = null;
 const openHang = () => {
   if (hang || sheet) return;
@@ -329,7 +329,6 @@ const explode = () => {
   setTimeout(() => setLook(null, 1600), reduced ? 0 : 350);
   if (!ticketOut) { ticketOut = true; setTimeout(() => S.results.karaoke && bg?.setResult('karaoke', S.results.karaoke, { arrive: true }), reduced ? 0 : 650); }
   setTimeout(() => paintFoot(true), reduced ? 0 : 900);
-  setTimeout(() => !S.saved && openHang(), reduced ? 300 : 2600);   // the finale ends with the name card
 };
 
 // ------------------------------------------------------------------ song snippet when the mic is tapped
@@ -383,8 +382,6 @@ if (S.saved && S.sent && Date.now() - Date.parse(S.at || 0) > 3 * 60e3) {
   state({ fresh: true }).then((st) => { if (Array.isArray(st?.wall) && !st.wall.some((e) => e.id === S.id)) startOver(); });
 }
 if (S.saved && !S.sent && S.name && S.line) storeEntry();
-// back on a finished pass without a name: ask again
-if (S.exploded && !S.saved) setTimeout(openHang, reduced ? 0 : 1400);
 let bg = null;
 // the stage scrolls on short screens: keep the bg's pass rect (aurora bloom, results around it) in step
 $('#stage').addEventListener('scroll', () => bg?.track(), { passive: true });
