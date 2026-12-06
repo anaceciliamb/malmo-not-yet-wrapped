@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createFx, budgetDPR } from './fx.js';
 import { buildResult, COATINGS, dumplingGeo } from './elements.js';
+import { BG } from './bgtune.js';
 
 // ------------------------------------------------------------------ gradients
 // colors feed the aurora palette, the chrome's studio reflections, the rim lights and the bauble tints.
@@ -127,13 +128,13 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
-// Liquid (from the background lab): domain-warped paint, dark in the middle. On trial behind ?bg=liquid.
-// Lab settings baked in: scale 1.93, warp 3, speed .4, dark centre 1, grain .05, pointer off.
-// Same uniforms as the rings; uInt still carries the burst pulse.
+// Liquid (from the background lab): domain-warped paint, dark in the middle. Which style runs, and Liquid's
+// settings, live in bgtune.js (shared through the text store; ?tune shows a panel to adjust them on the page).
+// Same colour uniforms as the rings; uInt still carries the burst pulse.
 const L_FRAG = `
 precision highp float;
 uniform vec2 uRes; uniform float uT; uniform vec3 uC[4]; uniform vec3 uBg; uniform float uInt;
-const float SCALE=1.93, WARP=3., GRAIN=.05, SPEED=.4;
+uniform float uScale; uniform float uWarp; uniform float uHole; uniform float uGrain; uniform float uBright;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -141,27 +142,19 @@ float fbm3(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3
 vec3 palc(float t){t=fract(t)*4.;vec3 c=mix(uC[0],uC[1],smoothstep(0.,1.,t));
   c=mix(c,uC[2],smoothstep(1.,2.,t));c=mix(c,uC[3],smoothstep(2.,3.,t));return mix(c,uC[0],smoothstep(3.,4.,t));}
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y; float t=uT*SPEED;
-  vec2 p=uv*.85/SCALE;
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y; float t=uT;
+  vec2 p=uv*.85/uScale;
   vec2 q=vec2(fbm3(p+t*.06),fbm3(p+vec2(5.2,1.3)-t*.05));
-  vec2 r=vec2(fbm3(p+WARP*q+vec2(1.7,9.2)+t*.09),fbm3(p+WARP*q+vec2(8.3,2.8)-t*.07));
-  float f=fbm3(p+WARP*r);
+  vec2 r=vec2(fbm3(p+uWarp*q+vec2(1.7,9.2)+t*.09),fbm3(p+uWarp*q+vec2(8.3,2.8)-t*.07));
+  float f=fbm3(p+uWarp*r);
   vec3 c=palc(f*1.5+length(q)*.7+t*.015);
   float lum=smoothstep(.2,.78,f);
-  float edge=smoothstep(.08,.62,abs(uv.y)*.85+length(uv*vec2(.55,1.))*.4);
-  float k=clamp(uInt/1.15,.6,1.6);
+  float edge=mix(1.,smoothstep(.08,.62,abs(uv.y)*.85+length(uv*vec2(.55,1.))*.4),uHole);
+  float k=clamp(uInt/1.15,.6,1.6)*uBright;
   c=mix(uBg,(c*(.3+lum*1.15)+pow(lum,5.)*.22)*k,edge*smoothstep(.12,.5,f));
-  c+=(h(gl_FragCoord.xy+fract(uT*7.13))-.5)*GRAIN;
+  c+=(h(gl_FragCoord.xy+fract(uT*7.13))-.5)*uGrain;
   gl_FragColor=vec4(c,1.);
 }`;
-// ?bg=liquid turns it on for this tab (kept across the games' reloads), ?bg=rings turns it off
-const BG_STYLE = (() => {
-  try {
-    const q = new URLSearchParams(location.search).get('bg');
-    if (q) sessionStorage.setItem('malmo.bg', q);
-    return sessionStorage.getItem('malmo.bg') || 'rings';
-  } catch { return 'rings'; }
-})();
 
 class Aurora {
   constructor(canvas, reduced) {
@@ -169,13 +162,20 @@ class Aurora {
     const gl = this.gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) return;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
-    const pr = this.pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, A_VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, BG_STYLE === 'liquid' ? L_FRAG : A_FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
     const b = this.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    this.u = {}; ['uRes', 'uT', 'uC', 'uBg', 'uInt', 'uScale', 'uFocus', 'uSpread', 'uPtr', 'uMode', 'uCenter'].forEach((k) => (this.u[k] = gl.getUniformLocation(pr, k)));
-    this.time = 20 + Math.random() * 60;
+    const vs = sh(gl.VERTEX_SHADER, A_VERT);
+    // both styles compiled up front, so the tuning panel can switch between them live
+    const prog = (src, names) => {
+      const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, src)); gl.linkProgram(pr);
+      const u = {}; names.forEach((k) => (u[k] = gl.getUniformLocation(pr, k)));
+      return { pr, u, loc: gl.getAttribLocation(pr, 'p') };
+    };
+    this.progs = {
+      rings: prog(A_FRAG, ['uRes', 'uT', 'uC', 'uBg', 'uInt', 'uScale', 'uFocus', 'uSpread', 'uPtr', 'uMode', 'uCenter']),
+      liquid: prog(L_FRAG, ['uRes', 'uT', 'uC', 'uBg', 'uInt', 'uScale', 'uWarp', 'uHole', 'uGrain', 'uBright']),
+    };
+    this.time = 20 + Math.random() * 60; this.ltime = 20 + Math.random() * 60;
     this.center = [0, 0]; this.centerT = [0, 0];
   }
   static state(g) { const a = g.aurora; return { col: g.colors.flatMap(hex3), bg: hex3(g.bg), intensity: a.intensity, speed: a.speed, scale: a.scale, spread: a.spread, mode: a.mode, focus: [...(a.focus || [0, 0])] }; }
@@ -204,8 +204,21 @@ class Aurora {
     this.center[0] = lerp(this.center[0], this.centerT[0], kc); this.center[1] = lerp(this.center[1], this.centerT[1], kc);
     this.pulse *= Math.exp(-dt / 900);
     const c = this.cur;
-    this.time += (dt / 1000) * c.speed * (1 + this.pulse * 1.5) * (this.reduced ? 0 : 1);
-    gl.useProgram(this.pr);
+    const go = (dt / 1000) * (1 + this.pulse * 1.5) * (this.reduced ? 0 : 1);
+    this.time += go * c.speed; this.ltime += go * BG.speed;
+    const P = BG.style === 'liquid' ? this.progs.liquid : this.progs.rings;
+    gl.useProgram(P.pr); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.enableVertexAttribArray(P.loc); gl.vertexAttribPointer(P.loc, 2, gl.FLOAT, false, 0, 0);
+    if (P === this.progs.liquid) {
+      const u = P.u;
+      gl.uniform2f(u.uRes, this.c.width, this.c.height); gl.uniform1f(u.uT, this.ltime);
+      gl.uniform3fv(u.uC, c.col); gl.uniform3fv(u.uBg, c.bg); gl.uniform1f(u.uInt, c.intensity * (1 + this.pulse * .6));
+      gl.uniform1f(u.uScale, BG.scale); gl.uniform1f(u.uWarp, BG.warp); gl.uniform1f(u.uHole, BG.hole);
+      gl.uniform1f(u.uGrain, BG.grain); gl.uniform1f(u.uBright, BG.bright);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return;
+    }
+    this.u = P.u;
     gl.uniform2f(this.u.uRes, this.c.width, this.c.height);
     gl.uniform1f(this.u.uT, this.time);
     gl.uniform3fv(this.u.uC, c.col); gl.uniform3fv(this.u.uBg, c.bg);
@@ -215,7 +228,7 @@ class Aurora {
     gl.uniform2f(this.u.uCenter, this.center[0], this.center[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  destroy() { const gl = this.gl; if (!gl) return; gl.deleteProgram(this.pr); gl.deleteBuffer(this.buf); gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  destroy() { const gl = this.gl; if (!gl) return; Object.values(this.progs).forEach((p) => gl.deleteProgram(p.pr)); gl.deleteBuffer(this.buf); gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 
 // ================================================================== 3D: materials + geometry lifted from v1 chapters
