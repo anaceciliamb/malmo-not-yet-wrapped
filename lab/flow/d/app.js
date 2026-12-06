@@ -326,3 +326,12 @@ bg = await mountBg($('#bg'), {
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
 STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || S.exploded) && bg.setResult(k, S.results[k], { arrive: false }));
+
+// ------------------------------------------------------------------ warm the games while the page sits idle
+// fetch + parse (not run) every stop's game, so opening one is instant
+(window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => {
+  const add = (href, rel, as) => { const l = document.createElement('link'); l.rel = rel; l.href = new URL(href, import.meta.url).href; if (as) l.as = as; document.head.appendChild(l); };
+  ['../../games/drink/game.js', '../../games/dumpling/game.js', '../../games/dumpling/coatings.js',
+    '../../karaoke/roulette.js', '../../karaoke/kit.js', '../../karaoke/scene.js'].forEach((m) => add(m, 'modulepreload'));
+  ['../../karaoke/booth.css', '../../karaoke/roulette-wheel.css'].forEach((c) => add(c, 'preload', 'style'));
+}, { timeout: 4000 });

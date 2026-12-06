@@ -15,6 +15,8 @@ let cached = null;
 /** { copy, wall, posters } or null. fresh: skip the few-second edge cache (after a change). */
 export function state({ fresh = false } = {}) {
   if (fresh) return (cached = json('/api/state?fresh=1'));
+  // the page head starts this fetch early (window.__state0); use it once, else fetch now
+  if (!cached && window.__state0) { cached = window.__state0; window.__state0 = null; }
   return (cached ||= json('/api/state'));
 }
 
