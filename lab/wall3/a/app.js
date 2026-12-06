@@ -600,7 +600,8 @@ measure(); fitNames(); wake();
 const phone = !wide();
 bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: phone ? 0 : .62, scale: phone ? .62 : 1, skip: phone ? ['bottle'] : [], calm: [$('#top')], reduced, sfx, focus: $('#zone'), overlay: $('#over'), noDrag: '.pass, .poster' });
 // the brass bugle (the boss's honk), floating by the heading
-bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.14, y: .5, s: .3, z: 1.8, delay: .5 } : { kind: 'bugle', front: true, x: 1.13, y: .38, s: .22, z: 1.8, delay: .5 }]);
+// as big as on the landing (sized by the screen height, like the landing's objects)
+bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.36, y: .55, vh: .42, z: 1.8, delay: .5 } : { kind: 'bugle', front: true, x: .72, y: 4.1, vh: .24, z: 1.8, delay: .5 }]);
 
 // warm the drink + dumpling shaders once, off screen, so the first open does not stutter
 {

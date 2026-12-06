@@ -1277,7 +1277,7 @@ export default async function mountBg(container, opts = {}) {
     for (const o of anchored) {
       const a = o.anchor;
       let r = rects.get(a.el); if (!r) { r = a.el.getBoundingClientRect(); rects.set(a.el, r); }
-      const sPx = a.s * r.width, cy0 = r.top - c.top + r.height * a.y;
+      const sPx = a.vh ? a.vh * H : a.s * r.width, cy0 = r.top - c.top + r.height * a.y;
       const cx = r.left - c.left + r.width * a.x, cy = cy0 + (a.par || 0) * (r.top - c.top + r.height / 2 - H / 2);
       if (cy < -sPx * 1.2 || cy > H + sPx * 1.2 || cx < -sPx || cx > W + sPx) { o.outer.visible = false; o.seen = false; continue; }
       const z = a.z ?? 2.2, hh = halfH(z);
