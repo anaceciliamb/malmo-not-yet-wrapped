@@ -989,7 +989,7 @@ export default async function mountBg(container, opts = {}) {
       }
       p.spin *= Math.exp(-dt * 2.5); p.spinA += p.spin * dt; if (p.kind !== 'dumplings') p.spinA *= Math.exp(-dt * 1.8);
       const z = RZ + (p.cur.dz || 0), hh = halfH(z), A = aspect(), u = 2 * hh / H;
-      const sx = p.cur.x, sy = p.cur.y + dy - J.hop.x * p.cur.s * .25;
+      const sx = p.cur.x + (p.dx || 0), sy = p.cur.y + (p.dy || 0) + dy - J.hop.x * p.cur.s * .25;
       p.outer.position.set((sx / W * 2 - 1) * A * hh, (1 - sy / H * 2) * hh, z);
       const sc = Math.max(1e-4, p.cur.s * u);
       p.outer.scale.set(sc * (1 - J.sq.x * .5), sc * (1 + J.sq.x), sc * (1 - J.sq.x * .5));
@@ -1067,14 +1067,69 @@ export default async function mountBg(container, opts = {}) {
     }
     return best;
   };
+
+  // ---------- drag: grab any object, move it, throw it. A tap (no move) still plays its trick.
+  let drag = null;
+  const flung = new Set();
+  const posOf = (t) => t.cur && t.slot ? [t.cur.x + (t.dx || 0), t.cur.y + (t.dy || 0)] : [t.sx, t.sy];
+  const tapIt = (t, x, y) => { if (t.slot) { pokePiece(t, x); opts.onPoke?.(t.kind); } else { react(t, x, y); opts.onPoke?.(t.kind); } busy(); };
+  const startDrag = (e, t) => {
+    const x = e.clientX, y = e.clientY;
+    drag = { t, id: e.pointerId, x0: x, y0: y, dx0: t.dx || 0, dy0: t.dy || 0, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, moved: false };
+    flung.delete(t); t.vx = t.vy = 0;
+  };
+  const onDragMove = (e) => {
+    const d = drag; if (!d || e.pointerId !== d.id) return;
+    const x = e.clientX, y = e.clientY, t = d.t, now = performance.now();
+    if (!d.moved) {
+      if (Math.hypot(x - d.x0, y - d.y0) < 7) return;
+      d.moved = true; t.held = true; t.j.sq.v -= 2.5; if (!t.slot) t.hoverT = 1;
+      document.body.style.cursor = 'grabbing'; sfx?.swish?.();
+    }
+    t.dx = d.dx0 + x - d.x0; t.dy = d.dy0 + y - d.y0;
+    const dtm = Math.max(1, now - d.lt), k = .45;
+    d.vx += ((x - d.lx) / dtm * 1000 - d.vx) * k; d.vy += ((y - d.ly) / dtm * 1000 - d.vy) * k;
+    t.j.rz.v += clamp(-(x - d.lx) * .03, -1.2, 1.2);   // leans into the move
+    d.lx = x; d.ly = y; d.lt = now;
+    busy(800);
+  };
+  const onDragEnd = (e) => {
+    const d = drag; if (!d || e.pointerId !== d.id) return;
+    drag = null; const t = d.t; t.held = false;
+    if (!d.moved) { if (e.type === 'pointerup') tapIt(t, e.clientX, e.clientY); return; }
+    if (!t.slot && t !== hovered) t.hoverT = 0;
+    document.body.style.cursor = '';
+    if (performance.now() - d.lt > 90) d.vx = d.vy = 0;   // held still before letting go: it stays put
+    t.vx = clamp(d.vx, -1800, 1800); t.vy = clamp(d.vy, -1800, 1800);
+    t.j.sq.v += 2; if (Math.hypot(t.vx, t.vy) > 60) flung.add(t);
+    busy(2500);
+  };
+  const stepFling = (dt) => {
+    for (const t of flung) {
+      t.dx += t.vx * dt; t.dy += t.vy * dt;
+      const f = Math.exp(-dt * 3.4); t.vx *= f; t.vy *= f;
+      const [x, y] = posOf(t), m = 20;   // bounce off the screen edges
+      if ((x < m && t.vx < 0) || (x > W - m && t.vx > 0)) { t.vx *= -.55; t.j.sq.v -= 2; t.j.rz.v += t.vx * .004; }
+      if ((y < m && t.vy < 0) || (y > H - m && t.vy > 0)) { t.vy *= -.55; t.j.sq.v += 2; }
+      if (t.slot) t.spin += t.vx * dt * .004;
+      if (Math.hypot(t.vx, t.vy) < 8) flung.delete(t);
+    }
+  };
+  // phones: a finger on an object moves the object, not the page
+  const onTouch = (e) => { const p = e.touches[0]; if (p && e.touches.length === 1 && grabbable(p.clientX, p.clientY, e.target)) e.preventDefault(); };
+  // the wall: objects on a pass card or a poster just play (the rail swipes there); anywhere else they can be grabbed
+  const grabbable = (x, y, target) => {
+    const fo = frontAt(x, y); if (fo) return fo;
+    if (isUI(target) || (opts.noDrag && target?.closest?.(opts.noDrag))) return null;
+    return hitPiece(x, y) || pick(x, y);
+  };
   const onDown = (e) => {
     if (!alive || (e.button != null && e.button > 0)) return;
     sfx?.unlock();
-    const fo = frontAt(e.clientX, e.clientY);
-    if (fo) { react(fo, e.clientX, e.clientY); busy(); return; }
-    if (isUI(e.target)) return;
     const x = e.clientX, y = e.clientY;
-    readPass();
+    const t = grabbable(x, y, e.target);
+    if (t) { startDrag(e, t); e.stopPropagation(); return; }   // the rail doesn't also start a swipe
+    if (isUI(e.target)) return;
     const pc = hitPiece(x, y);
     if (pc) { pokePiece(pc, x); busy(); opts.onPoke?.(pc.kind); return; }
     const o = pick(x, y);
@@ -1082,7 +1137,7 @@ export default async function mountBg(container, opts = {}) {
   };
   let hovered = null, hoverCursor = false;
   const onHover = (e) => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || drag) return;
     const x = e.clientX, y = e.clientY;
     let hit = null, over = false;
     if (!isUI(e.target)) {
@@ -1091,7 +1146,10 @@ export default async function mountBg(container, opts = {}) {
     if (hit !== hovered) { if (hovered) hovered.hoverT = 0; hovered = hit; if (hit) { hit.hoverT = 1; busy(600); } }
     if (over !== hoverCursor) { hoverCursor = over; document.body.style.cursor = over ? 'pointer' : ''; }
   };
-  addEventListener('pointerdown', onDown);
+  addEventListener('pointerdown', onDown, true);
+  addEventListener('pointermove', onDragMove, { passive: true });
+  addEventListener('pointerup', onDragEnd); addEventListener('pointercancel', onDragEnd);
+  addEventListener('touchstart', onTouch, { passive: false });
   addEventListener('pointermove', onHover, { passive: true });
 
   // ---------- frame
@@ -1130,6 +1188,7 @@ export default async function mountBg(container, opts = {}) {
     }
     const lift = o.soft ? 0 : (1 - ap) * s * 1.2;
     o.outer.position.copy(o.cur).add(tmpV).add(o.kick); o.outer.position.y -= lift;
+    if (o.dx || o.dy) { const u = 2 * halfH(o.outer.position.z) / H; o.outer.position.x += (o.dx || 0) * u; o.outer.position.y -= (o.dy || 0) * u; }   // dragged / thrown
     if (o.soft) o.outer.position.z -= (1 - ap) * 1.4;   // soft: comes forward out of the depth, no rise
     if (!o.anchor && scrollOff) o.outer.position.y += scrollOff * { back: .35, mid: .7, near: 1.3 }[o.cls] * 2 * halfH(o.cur.z) / H;
     // reactions
@@ -1295,6 +1354,7 @@ export default async function mountBg(container, opts = {}) {
     // results follow the live pass rect
     ctime += dt; stepPieces(dt);
     stepConfetti(dt);
+    stepFling(dt);
     const fxOn = fx ? fx.tick(dt) : false;
     for (let i = dying.length - 1; i >= 0; i--) { const o = dying[i]; stepObj(o, dt); if (o.appear <= 0) { disposeObj(o); dying.splice(i, 1); } }
     if (fly) { stepObj(fly, dt); if (fly.done) { disposeObj(fly); fly = null; nextFly = time + R(14, 24); } }
@@ -1415,7 +1475,7 @@ export default async function mountBg(container, opts = {}) {
       alive = false; cancelAnimationFrame(raf);
       ro.disconnect(); io.disconnect(); focusRO?.disconnect();
       removeEventListener('pointermove', onPtr); document.removeEventListener('visibilitychange', onVis);
-      removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onHover);
+      removeEventListener('pointerdown', onDown); removeEventListener('pointerdown', onDown, true); removeEventListener('pointermove', onDragMove); removeEventListener('pointerup', onDragEnd); removeEventListener('pointercancel', onDragEnd); removeEventListener('touchstart', onTouch); removeEventListener('pointermove', onHover);
       pieces.forEach((p) => p.dispose?.()); confetti.forEach((c) => c.b.mats.forEach((m) => m.dispose()));
       fx?.destroy(); oCan?.remove();
       [...objects, ...dying, ...anchored, ...(fly ? [fly] : [])].forEach(disposeObj);

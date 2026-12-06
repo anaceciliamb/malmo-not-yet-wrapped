@@ -598,7 +598,7 @@ measure(); fitNames(); wake();
 // the landing's live room: the full MIX set, kept off the rail band by the calm zone (depth + placement, not removal)
 // phones: a calmer room (fewer, smaller objects), kept off the heading + the evening
 const phone = !wide();
-bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: phone ? 0 : .62, scale: phone ? .62 : 1, skip: phone ? ['bottle'] : [], calm: [$('#top')], reduced, sfx, focus: $('#zone'), overlay: $('#over') });
+bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: phone ? 0 : .62, scale: phone ? .62 : 1, skip: phone ? ['bottle'] : [], calm: [$('#top')], reduced, sfx, focus: $('#zone'), overlay: $('#over'), noDrag: '.pass, .poster' });
 // the brass bugle (the boss's honk), floating by the heading
 bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.14, y: .5, s: .3, z: 1.8, delay: .5 } : { kind: 'bugle', front: true, x: 1.13, y: .38, s: .22, z: 1.8, delay: .5 }]);
 
