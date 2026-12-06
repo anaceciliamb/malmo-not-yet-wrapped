@@ -7,7 +7,7 @@ import { copy as wall } from '../wall3/a/copy.js';
 import { copy as karaoke, parseSeeds, searchSongs } from '../karaoke/roulette.js';
 import * as posters from '../wall3/a/posters.js';
 import { online, overrides, saveAll, resetAll, publishSoon } from '../_edit/copyedit.js';
-import { state, removePass } from '../_shared/api.js';
+import { state, removePass, PASSES_SHARED } from '../_shared/api.js';
 
 const LS = 'malmo.copy.v1';
 const NS = { flowD, wall, karaoke };
@@ -227,6 +227,7 @@ document.fonts?.ready.then(fitAll); addEventListener('load', fitAll); addEventLi
 const wList = $('#w-list'), wN = $('#w-n');
 async function paintPasses() {
   const st = await state({ fresh: true });
+  if (!PASSES_SHARED) { wN.textContent = 'Paused: new passes stay on the phone that made them.'; wList.innerHTML = ''; return; }
   if (!st) { wN.textContent = 'The shared wall isn’t reachable from here.'; wList.innerHTML = ''; return; }
   const list = [...st.wall].reverse();
   wN.textContent = `${list.length} so far`;

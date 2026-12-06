@@ -54,7 +54,7 @@ function readLocal() {
 export async function list() {
   const mine = readLocal().map((e, i) => ({ id: e.id || `local-${i}`, ...e, you: true }));
   const demo = new URLSearchParams(location.search).has('demo') ? DEMO : [];
-  const st = await api.state();
+  const st = api.PASSES_SHARED ? await api.state() : null;
   if (!st) return [...mine.reverse(), ...(demo.length ? demo : DEMO)];
   const ids = new Set(mine.map((e) => e.id));
   const everyone = st.wall.map((e) => (ids.has(e.id) ? { ...e, you: true } : e));

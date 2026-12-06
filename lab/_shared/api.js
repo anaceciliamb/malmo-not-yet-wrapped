@@ -7,6 +7,10 @@ const json = async (url, opts = {}, ms = 3500) => {
   catch { return null; }
 };
 
+// While we're still tweaking: passes stay on the phone that made them (with the demo passes around them).
+// Set to true to send passes to everyone's wall. Text, posters and the admin stay shared either way.
+export const PASSES_SHARED = false;
+
 let cached = null;
 /** { copy, wall, posters } or null. fresh: skip the few-second edge cache (after a change). */
 export function state({ fresh = false } = {}) {
@@ -20,6 +24,7 @@ const send = (url, method, data, opts = {}) => json(url, {
 
 export const putCopy = (copy) => send('/api/copy', 'PUT', { copy });
 export const addPass = (entry) => {
+  if (!PASSES_SHARED) return Promise.resolve(null);
   const { drink, dumplings, ...rest } = entry || {};
   const strip = (o) => { if (!o || typeof o !== 'object') return o; const { art, ...r } = o; return r; };
   const body = { entry: { ...rest, drink: strip(drink), dumplings: strip(dumplings) } };
