@@ -127,6 +127,42 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+// Liquid (from the background lab): domain-warped paint, dark in the middle. On trial behind ?bg=liquid.
+// Lab settings baked in: scale 1.93, warp 3, speed .4, dark centre 1, grain .05, pointer off.
+// Same uniforms as the rings; uInt still carries the burst pulse.
+const L_FRAG = `
+precision highp float;
+uniform vec2 uRes; uniform float uT; uniform vec3 uC[4]; uniform vec3 uBg; uniform float uInt;
+const float SCALE=1.93, WARP=3., GRAIN=.05, SPEED=.4;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm3(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){v+=a*n(p);p=m*p;a*=.5;}return v/.875;}
+vec3 palc(float t){t=fract(t)*4.;vec3 c=mix(uC[0],uC[1],smoothstep(0.,1.,t));
+  c=mix(c,uC[2],smoothstep(1.,2.,t));c=mix(c,uC[3],smoothstep(2.,3.,t));return mix(c,uC[0],smoothstep(3.,4.,t));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y; float t=uT*SPEED;
+  vec2 p=uv*.85/SCALE;
+  vec2 q=vec2(fbm3(p+t*.06),fbm3(p+vec2(5.2,1.3)-t*.05));
+  vec2 r=vec2(fbm3(p+WARP*q+vec2(1.7,9.2)+t*.09),fbm3(p+WARP*q+vec2(8.3,2.8)-t*.07));
+  float f=fbm3(p+WARP*r);
+  vec3 c=palc(f*1.5+length(q)*.7+t*.015);
+  float lum=smoothstep(.2,.78,f);
+  float edge=smoothstep(.08,.62,abs(uv.y)*.85+length(uv*vec2(.55,1.))*.4);
+  float k=clamp(uInt/1.15,.6,1.6);
+  c=mix(uBg,(c*(.3+lum*1.15)+pow(lum,5.)*.22)*k,edge*smoothstep(.12,.5,f));
+  c+=(h(gl_FragCoord.xy+fract(uT*7.13))-.5)*GRAIN;
+  gl_FragColor=vec4(c,1.);
+}`;
+// ?bg=liquid turns it on for this tab (kept across the games' reloads), ?bg=rings turns it off
+const BG_STYLE = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('bg');
+    if (q) sessionStorage.setItem('malmo.bg', q);
+    return sessionStorage.getItem('malmo.bg') || 'rings';
+  } catch { return 'rings'; }
+})();
+
 class Aurora {
   constructor(canvas, reduced) {
     this.c = canvas; this.reduced = reduced; this.pulse = 0;
@@ -134,7 +170,7 @@ class Aurora {
     if (!gl) return;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
     const pr = this.pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, A_VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, A_FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, A_VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, BG_STYLE === 'liquid' ? L_FRAG : A_FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
     const b = this.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
