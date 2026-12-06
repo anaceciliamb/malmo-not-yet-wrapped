@@ -76,8 +76,8 @@ export function buildTicket(r = {}, o = {}) {
   // fonts may land after the first draw: print again
   document.fonts?.ready.then(() => { draw(ctx, r, o); tex.needsUpdate = true; }).catch(() => {});
   const geo = curl(new THREE.PlaneGeometry(W, H, 32, 12));
-  const front = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .5, roughness: .82, metalness: 0, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .68, side: THREE.FrontSide });
-  const back = new THREE.MeshStandardMaterial({ color: '#e9e3d8', alphaMap: tex, alphaTest: .5, roughness: .9, emissive: '#ffffff', emissiveIntensity: .18, side: THREE.BackSide });
+  const front = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .5, alphaToCoverage: true, roughness: .82, metalness: 0, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .68, side: THREE.FrontSide });
+  const back = new THREE.MeshStandardMaterial({ color: '#e9e3d8', alphaMap: tex, alphaTest: .5, alphaToCoverage: true, roughness: .9, emissive: '#ffffff', emissiveIntensity: .18, side: THREE.BackSide });
   const g = new THREE.Group(), card = new THREE.Group();
   card.add(new THREE.Mesh(geo, front), new THREE.Mesh(geo, back));
   g.add(card);
