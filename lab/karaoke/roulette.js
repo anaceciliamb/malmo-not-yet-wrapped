@@ -190,6 +190,7 @@ export default async function mount(el, opts = {}) {
       <p class="rw-edit-k">Ticket lines. One per line, one is picked each time</p>
       <div class="rw-edit-box" data-copy="karaoke:lines" data-multiline></div>
     </details>` : ''}`;
+  root.style.visibility = 'hidden'; // nothing shows until the first phase is set (else every phase flashes at once)
   el.appendChild(root);
   const E = {}; root.querySelectorAll('[data-el]').forEach((n) => (E[n.dataset.el] = n));
   bindCopy(root);
@@ -683,6 +684,7 @@ export default async function mount(el, opts = {}) {
     S.phase = 'landed'; show(); printTicket(false); E.againBtn.hidden = false;
   } else if (S.added) { const ar = arcs(), i = S.segs.findIndex((s) => s.mine); S.th = -(ar[i].a + ar[i].span / 2); S.phase = 'idle'; show(); preload(); }
   else show();
+  root.style.visibility = '';
   loadSeeds();
   // ?edit: the starting songs were changed -> rebuild the wheel (unless a spin is under way or done; it shows next time)
   L.on(root, 'copychange', async (e) => {
