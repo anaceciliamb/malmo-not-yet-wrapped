@@ -1,0 +1,75 @@
+:root{
+  --bg:#07060d; --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --faint:rgba(246,241,234,.14); --field:rgba(255,255,255,.05);
+  --ok:#8ff0a4; --bad:#ff8a8a; --warn:#ffd27a;
+  --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-text:"Instrument Sans",system-ui,sans-serif; --font-mono:"Space Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font-text);-webkit-font-smoothing:antialiased;
+  padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 40px)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
+.top,main{max-width:720px;margin:0 auto}
+
+.k,.lbl,.btn,.jump a,.count,.tick,.st,.where{font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.1em}
+.k{font-size:10px;font-weight:700;color:var(--mute)}
+h1{font-family:var(--font-display);font-weight:800;font-size:56px;line-height:.9;letter-spacing:-.04em;font-variation-settings:"wdth" 80;margin:10px 0 12px}
+.quiet{font-size:13px;color:var(--mute)}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.jump a{font-size:10px;font-weight:700;color:var(--ink);text-decoration:none;padding:9px 12px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--faint)}
+
+.sec{padding:34px 0 8px;border-top:1px solid var(--faint);margin-top:30px;scroll-margin-top:12px}
+h2{font:600 22px/1.15 var(--font-text);letter-spacing:-.01em;margin-bottom:6px}
+h3{font:700 11px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;margin:26px 0 4px}
+.note{font-size:14px;color:var(--mute);max-width:56ch;margin-bottom:14px}
+
+.row-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(246,241,234,.35)}
+.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.count{font-size:10px;color:var(--mute)}
+
+/* posters */
+.thumbs{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:16px}
+.thumbs li{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--field)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;background:rgba(7,6,13,.72);display:grid;place-items:center;font:400 20px/1 var(--font-text)}
+.thumbs .empty{grid-column:1/-1;aspect-ratio:auto;background:none;font-size:14px;color:var(--mute)}
+
+/* fields */
+.f{display:block;margin-top:16px}
+.f .top-l{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.lbl{font-size:10px;font-weight:700;color:var(--ink)}
+.where{display:block;font-size:10px;color:var(--mute);letter-spacing:.06em;text-transform:none;margin-top:3px}
+.tick{font-size:10px;color:var(--ok);opacity:0;transition:opacity .3s}
+.tick.on{opacity:1}
+input[type=text],input[type=url],textarea{width:100%;background:var(--field);border:1px solid var(--faint);border-radius:10px;padding:11px 12px;font:400 16px/1.4 var(--font-text);outline:none;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus{border-color:rgba(246,241,234,.6)}
+textarea{min-height:120px;resize:vertical;line-height:1.5;overflow:hidden}
+.ph{font-size:12px;color:var(--mute);margin-top:6px}
+.ph code{font-family:var(--font-mono);font-size:11px;color:var(--ink)}
+.warn{font-size:12px;color:var(--warn);margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.grid2 .f{min-width:0}
+.stop{padding:4px 0 6px}
+
+/* song status */
+.songs{list-style:none;margin-top:10px;border-top:1px solid var(--faint)}
+.songs li{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--faint);font-size:14px}
+.songs .st{flex:none;width:22px;font-size:13px;text-align:center}
+.songs .t{flex:1;min-width:0}
+.songs .m{display:block;font-size:12px;color:var(--mute)}
+.st.ok{color:var(--ok)} .st.bad{color:var(--bad)} .st.warn{color:var(--warn)} .st.wait{color:var(--mute)}
+
+.out{margin-top:14px;min-height:160px;font:400 12px/1.4 var(--font-mono)}
+.end{padding-bottom:20px}
+
+@media (min-width:900px){
+  body{padding-top:48px}
+  h1{font-size:80px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 12px}
+}
+@media (prefers-reduced-motion:reduce){.tick{transition:none}html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}

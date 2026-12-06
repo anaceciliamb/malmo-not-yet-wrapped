@@ -21,11 +21,13 @@ export const copy = editable('flowD', {
     seeWall: 'See the wall',
     edit: 'Edit',
     redo: 'Make it again',
+    map: 'Map',
   },
+  // url: a map link for the place (empty = no link)
   stops: {
-    drink: { time: '16:00', title: 'Pre-drinks', venue: 'Office', info: 'Bubbles at the office. Mix the first drink.', btn: 'Create drink' },
-    dumplings: { time: '18:00', title: 'Dinner', venue: 'Såjja', info: 'Asian fusion at Såjja. Fold your dumplings.', btn: 'Fold dumplings' },
-    karaoke: { time: 'Late', title: 'Karaoke', venue: 'Camping', info: 'Karaoke at Camping. The drum picks your song.', btn: 'Spin a song' },
+    drink: { time: '16:00', title: 'Pre-drinks', venue: 'Office', url: '', info: 'Bubbles at the office. Mix the first drink.', btn: 'Create drink' },
+    dumplings: { time: '18:00', title: 'Dinner', venue: 'Såjja', url: 'https://www.google.com/maps/search/?api=1&query=S%C3%A5jja%20Malm%C3%B6', info: 'Asian fusion at Såjja. Fold your dumplings.', btn: 'Fold dumplings' },
+    karaoke: { time: 'Late', title: 'Karaoke', venue: 'Camping', url: 'https://www.google.com/maps/search/?api=1&query=Camping%20Malm%C3%B6', info: 'Karaoke at Camping. The drum picks your song.', btn: 'Spin a song' },
   },
   // the result, in a few words, on the closed row
   summary: {
@@ -39,28 +41,25 @@ export const copy = editable('flowD', {
   // A line is only offered when its {placeholders} exist for this person and it stays short.
   // {drink} drink name · {n} dumplings · {more} n + 2 · {song} · {artist}
   lines: {
-    first: {
-      a: '100% coming.',
-      b: 'Coming straight from work.',
-      c: 'There at four.',
-      d: 'Bringing a coat this time.',
-      e: 'Drinking {drink}.',
-      f: 'First round: {drink}.',
-      g: 'Mixing my own.',
-      h: '{n} dumplings, minimum.',
-      i: 'Here for the dumplings.',
-    },
-    second: {
-      a: 'Definitely singing.',
-      b: 'Staying late.',
-      c: 'Not leaving first.',
-      d: 'Last one out.',
-      e: 'Singing {song}.',
-      f: 'Doing a {artist} song.',
-      g: 'Taking the mic.',
-      h: 'Singing, whatever comes up.',
-      i: 'Ordering {more} dumplings.',
-    },
+    // one line per row (multiline strings; site/lab/admin edits them as blocks)
+    first: `100% coming.
+Coming straight from work.
+There at four.
+Bringing a coat this time.
+Drinking {drink}.
+First round: {drink}.
+Mixing my own.
+{n} dumplings, minimum.
+Here for the dumplings.`,
+    second: `Definitely singing.
+Staying late.
+Not leaving first.
+Last one out.
+Singing {song}.
+Doing a {artist} song.
+Taking the mic.
+Singing, whatever comes up.
+Ordering {more} dumplings.`,
   },
   // the karaoke ticket panel in the finished pass
   ticket: { head: 'Camping · Karaoke', date: '09.12', line: 'You’ll definitely sing this.' },

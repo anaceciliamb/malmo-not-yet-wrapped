@@ -34,6 +34,8 @@ const pass = $('#pass'), acc = $('#acc'), foot = $('#foot'), hint = $('#hint');
 
 // ------------------------------------------------------------------ accordion
 const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.3l2.2 2.2 4.6-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// the place's map link (copy stops.<k>.url; empty = none)
+const mapLink = (k) => { const u = String(copy.stops[k].url || '').trim(); return /^https?:\/\//i.test(u) ? `<a class="map" href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-ui>${T('pass.map')} <span aria-hidden="true">↗</span></a>` : ''; };
 acc.innerHTML = STEPS.map((k, i) => {
   const c = copy.stops[k];
   return `<section class="row" data-step="${k}">
@@ -42,7 +44,7 @@ acc.innerHTML = STEPS.map((k, i) => {
       <span class="chev" aria-hidden="true">${CHECK}</span>
     </button></h3>
     <div class="row-b" id="b-${k}" role="region" aria-labelledby="h-${k}"><div class="row-in"><div class="row-pad">
-      ${T(`stops.${k}.info`, 'p', 'info')}
+      ${T(`stops.${k}.info`, 'p', 'info')}${mapLink(k)}
       <button type="button" class="pill go" data-go="${k}"></button>
     </div></div></div>
   </section>`;
@@ -92,7 +94,8 @@ acc.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ the personal line
 const pool = (which) => {
   const r = S.results, vars = { drink: r.drink?.name, n: r.dumplings?.count, more: r.dumplings ? r.dumplings.count + 2 : null, song: r.karaoke?.song, artist: r.karaoke?.artist };
-  return Object.values(copy.lines[which]).map((l) => fill(l, vars)).filter((l) => l && l.length <= 30);
+  const src = copy.lines[which], list = typeof src === 'string' ? src.split('\n') : Object.values(src || {});
+  return list.map((l) => String(l).trim()).filter(Boolean).map((l) => fill(l, vars)).filter((l) => l && l.length <= 30);
 };
 const pickLine = (prev) => {
   const A = pool('first'), B = pool('second');

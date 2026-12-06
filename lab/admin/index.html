@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin · Malmö christmas party</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600..800&family=Instrument+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+<header class="top">
+  <p class="k">Malmö · Christmas party</p>
+  <h1>Admin</h1>
+  <p class="quiet">Changes live on this device until they’re exported and published.</p>
+  <nav class="jump" aria-label="Sections">
+    <a href="#posters">Posters</a><a href="#songs">Songs</a><a href="#lines">Lines</a><a href="#event">Event</a>
+  </nav>
+</header>
+
+<main>
+  <section id="posters" class="sec">
+    <h2>Wall posters</h2>
+    <p class="note">Hang between the passes on the wall. Big photos are shrunk to 1600px.</p>
+    <div class="row-acts">
+      <label class="btn"><input id="p-file" type="file" accept="image/*" multiple hidden><span id="p-add">Add images</span></label>
+      <button type="button" class="btn ghost" id="p-clear">Remove all</button>
+      <span class="count" id="p-n"></span>
+    </div>
+    <ul class="thumbs" id="p-list"></ul>
+  </section>
+
+  <section id="songs" class="sec">
+    <h2>Karaoke wheel</h2>
+    <div id="songs-body"></div>
+  </section>
+
+  <section id="lines" class="sec">
+    <h2>Generated lines</h2>
+    <p class="note">Text the pages put together on their own. One per row; a row that misses a value for its {placeholders} is skipped for that person.</p>
+    <div id="lines-body"></div>
+  </section>
+
+  <section id="event" class="sec">
+    <h2>Event details</h2>
+    <p class="note">Each field sets both the pass and the wall.</p>
+    <div id="event-body"></div>
+  </section>
+
+  <section class="sec end">
+    <h2>All changes</h2>
+    <p class="note" id="n-changes"></p>
+    <div class="row-acts">
+      <button type="button" class="btn" id="export">Export all</button>
+      <button type="button" class="btn ghost" id="reset">Reset all</button>
+    </div>
+    <textarea id="export-out" class="out" readonly hidden aria-label="Exported changes"></textarea>
+  </section>
+</main>
+<script type="module" src="./admin.js"></script>
+</body>
+</html>
