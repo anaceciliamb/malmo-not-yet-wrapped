@@ -24,6 +24,16 @@ const $ = (s, el = document) => el.querySelector(s);
 const fresh = () => ({ open: 'drink', look: 'drink', results: {}, exploded: false, name: '', line: null, saved: false, sent: false, id: null });
 let S = fresh();
 try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* ignore */ }
+// one pass per device: the id outlives a reset, so a redone pass replaces the old one on the wall
+const PASS_ID = 'malmo.passId';
+function passId() {
+  try {
+    let id = localStorage.getItem(PASS_ID);
+    if (!id) { id = S.id || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; localStorage.setItem(PASS_ID, id); }
+    return id;
+  } catch (e) { return S.id || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+}
+if (S.id) try { if (!localStorage.getItem(PASS_ID)) localStorage.setItem(PASS_ID, S.id); } catch (e) { /* ignore */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 const doneCount = () => STEPS.filter((k) => S.results[k]).length;
 const qs = new URLSearchParams(location.search);
@@ -174,7 +184,7 @@ const handOff = () => {
   setTimeout(() => { location.href = url; }, 640);
 };
 const storeEntry = () => {
-  if (!S.id) { S.id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; save(); }
+  if (!S.id) { S.id = passId(); save(); }
   const d = S.results.drink;
   const entry = {
     id: S.id, name: S.name, line: S.line.slice(0, 1),
@@ -300,6 +310,8 @@ const playSnippet = () => {
 // ------------------------------------------------------------------ dev corner
 const resetBtn = $('#reset'), soundBtn = $('#sound');
 resetBtn.dataset.copy = 'dev.reset';
+// testing only: the live site (clean addresses) has no reset
+if (!location.pathname.startsWith('/lab/')) resetBtn.hidden = true;
 // dev reset: this pass, plus the wheel's own memory of this device's spin (it keeps it so a reload can't re-spin)
 resetBtn.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } import('../../karaoke/roulette.js').then((m) => m.resetLocal?.()).catch(() => {}).finally(() => location.reload()); });
 const paintSound = () => { soundBtn.innerHTML = T(sfx.on ? 'dev.soundOn' : 'dev.soundOff'); bindCopy(soundBtn); soundBtn.setAttribute('aria-pressed', sfx.on); };
