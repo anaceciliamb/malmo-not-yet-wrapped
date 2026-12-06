@@ -2,11 +2,12 @@
 // 1 The wheel is there from the start, full of everyone's songs.  2 Add yours (iTunes search): your slice grows into the wheel.
 // 3 Spin. Ticks, radio-dial snippets while it turns; it hangs on the peg, drops back, plays ~10 s of the preview and drops the
 //   vocal out ("Your turn."), prints a queue ticket with a line from copy.lines.  Anyone can land on any song, your own included.
-// LOCAL STUB: the shared pool lives in localStorage behind `pool` (list/add/remove) until a real database exists.
+// The pool: everyone's picks through /api/songs (one per device); newest picks push the oldest starting songs off.
 // Copy: every plain string below is editable in place with ?edit (site/lab/_edit/copyedit.js). Function lines are templates.
 // `seeds` (the wheel's starting songs) and `lines` (ticket lines) are multiline strings, one row per line; ?edit shows them as blocks.
 import { EASE, BACK, clamp, esc, addCss, lifecycle, audioKit } from './kit.js';
 import { editable, bindCopy, editing } from '../_edit/copyedit.js';
+import { songs as sharedSongs, putSong, removeSong } from '../_shared/api.js';
 
 export const copy = editable('karaoke', {
   kicker: 'Karaoke. Camping. Late.',
@@ -19,7 +20,7 @@ export const copy = editable('karaoke', {
   again: 'Play again',
   tk: { k: 'Queue ticket', where: 'Camping. Wed 9 Dec.' },
   done: 'Done',
-  note: 'Kept on this device for now.',
+  note: 'Your song is on everyone’s wheel now.',
   // the wheel's starting songs, one per line: Title — Artist (previews come from iTunes)
   seeds: `Dancing Queen — ABBA
 I Will Survive — Gloria Gaynor
@@ -57,15 +58,24 @@ export const parseSeeds = (txt) => rows(txt).map((l) => { const m = l.split(/\s+
 
 const KEY = 'kb-roulette', POOL = 'kb-pool', DEV = 'kb-device', SEEDCACHE = 'kb-seedcache', LASTLINE = 'kb-lastline', MAX_SLOTS = 16;
 
-// ---------------------------------------------------------------- the shared pool (local stub)
-// Swap the bodies for fetch() calls to a real API (e.g. a Vercel function + small DB); the shape stays.
+// ---------------------------------------------------------------- the shared pool
+// Everyone's picks, one per device, through /api/songs. This device's own pick is also kept locally, so the wheel
+// still has it offline (or on a local preview without the API).
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 export function deviceId() { let d = ls.get(DEV, null); if (!d) { d = Math.random().toString(36).slice(2, 12); ls.set(DEV, d); } return d; }
+let sharedP = null, sharedT = 0;
+const shared = () => { if (!sharedP || Date.now() - sharedT > 8000) { sharedT = Date.now(); sharedP = sharedSongs(); } return sharedP; };
 export const pool = {
-  async list() { return ls.get(POOL, []); },
+  async list() {
+    const me = deviceId(), local = ls.get(POOL, []), all = await shared();
+    if (!all) return local;
+    return [...all.filter((t) => t.by !== me), ...local.filter((t) => t.by === me)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  },
   async add(track, by = deviceId()) {
     const all = ls.get(POOL, []); const row = { ...track, by, at: Date.now() };
-    ls.set(POOL, [...all.filter((t) => !(t.id === row.id && t.by === by)), row]); return row;
+    ls.set(POOL, [...all.filter((t) => !(t.id === row.id && t.by === by)), row]);
+    putSong(track, by); sharedP = null;
+    return row;
   },
   async remove(id, by = deviceId()) { ls.set(POOL, ls.get(POOL, []).filter((t) => !(t.id === id && t.by === by))); },
 };
@@ -226,7 +236,8 @@ export default async function mount(el, opts = {}) {
   async function others() {
     const all = await pool.list(), mine = all.filter((t) => t.by === me), seen = new Set(mine.map((t) => t.id));
     const people = all.filter((t) => t.by !== me && t.by !== 'seed').reverse().filter((t) => (seen.has(t.id) ? false : seen.add(t.id))).slice(0, MAX_SLOTS).reverse();
-    const seeds = parseSeeds(copy.seeds).map(seedTrack).filter((t) => (seen.has(t.id) ? false : seen.add(t.id))).slice(0, Math.max(0, MAX_SLOTS - people.length));
+    const allSeeds = parseSeeds(copy.seeds).map(seedTrack).filter((t) => (seen.has(t.id) ? false : seen.add(t.id)));
+    const seeds = allSeeds.slice(Math.max(0, allSeeds.length - Math.max(0, MAX_SLOTS - people.length)));   // first in, first out: the top of the list leaves first
     return [...seeds, ...people];
   }
   const seg = (t, mine = false, w = 1) => ({ t, mine, w, tw: w });
@@ -398,6 +409,7 @@ export default async function mount(el, opts = {}) {
     go('adding');
     reveal([...E.text.children], 150);
     slotIn(t);
+    hear(t);
   }
   /** The wheel turns a gap under the peg and your slice grows into it. */
   function slotIn(t) {
@@ -420,6 +432,18 @@ export default async function mount(el, opts = {}) {
   }
 
   // ---------------- audio: previews
+  /** You just added it: ~9 s of it from the middle, faded in and out (stops if you spin). */
+  async function hear(t) {
+    stopPlay(); if (!sound?.on || !t?.previewUrl) return;
+    const buf = await decode(t); if (!buf || dead || S.phase === 'spinning' || S.phase === 'settle' || S.phase === 'landed') return;
+    const ac = A.AC(); ac.resume?.();
+    const t0 = ac.currentTime + .05, off = clamp(buf.duration * .3, 0, Math.max(0, buf.duration - 9.5));
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.8, t0 + .5); g.gain.setValueAtTime(.8, t0 + 7.6); g.gain.linearRampToValueAtTime(0, t0 + 9);
+    src.connect(g); g.connect(A.OUT()); src.start(t0, off, 9.2);
+    S.playing = { src, out: g, nodes: [g] };
+    src.onended = () => { if (S.playing?.src === src) S.playing = null; };
+  }
   const abCache = new Map();
   const loadAB = (t) => {
     if (!t?.previewUrl) return Promise.resolve(null);
@@ -522,6 +546,7 @@ export default async function mount(el, opts = {}) {
    *  target's far edge, a hang, then it drops back into the segment. */
   function launch(v0, dir = 1) {
     if (S.phase !== 'idle') return refuse();
+    stopPlay();
     if (S.target < 0) preload();
     A.want(); hissStart();
     v0 = clamp(v0, 700, 2600);

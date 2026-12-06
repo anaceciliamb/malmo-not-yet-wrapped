@@ -7,7 +7,7 @@ import { copy as wall } from '../wall3/a/copy.js';
 import { copy as karaoke, parseSeeds, searchSongs } from '../karaoke/roulette.js';
 import * as posters from '../wall3/a/posters.js';
 import { online, overrides, saveAll, resetAll, publishSoon } from '../_edit/copyedit.js';
-import { state, removePass, PASSES_SHARED } from '../_shared/api.js';
+import { state, removePass, PASSES_SHARED, songs as sharedSongs, removeSong } from '../_shared/api.js';
 
 const LS = 'malmo.copy.v1';
 const NS = { flowD, wall, karaoke };   // + drink, dumpling (loaded with the All text section)
@@ -136,6 +136,23 @@ songsBody.append(
   songsList,
 );
 const h3 = (t) => { const h = document.createElement('h3'); h.textContent = t; return h; };
+// songs guests added (one per phone). Newest push the oldest starting songs off the wheel; 16 slices at most.
+const added = document.createElement('div');
+added.innerHTML = `<h3>Added by guests</h3><p class="note">On everyone’s wheel. Each new one pushes the top starting song off, then the oldest guest song.</p><p class="count" id="g-n"></p><ul class="passes" id="g-list"></ul>`;
+songsBody.append(added);
+async function paintAdded() {
+  const list = await sharedSongs(), n = $('#g-n', added), ul = $('#g-list', added);
+  if (!list) { n.textContent = 'The shared list isn’t reachable from here.'; ul.innerHTML = ''; return; }
+  n.textContent = `${list.length} so far`;
+  ul.innerHTML = list.length ? [...list].reverse().map((t) => `<li><span><b>${esc(t.song)}</b><i>${esc(t.artist)}</i></span><button type="button" class="btn ghost" data-by="${esc(t.by)}">Remove</button></li>`).join('')
+    : '<li class="empty">None yet.</li>';
+}
+added.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-by]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Removing…';
+  await removeSong(b.dataset.by); setTimeout(paintAdded, 600);
+});
+paintAdded();
 songsBody.append(
   field({ label: 'Ticket lines', where: 'Printed on the queue ticket after a spin, one picked at random. Also the line on the pass ticket.', multi: true, rows: 10, ...plain('karaoke', 'lines') }),
 );
