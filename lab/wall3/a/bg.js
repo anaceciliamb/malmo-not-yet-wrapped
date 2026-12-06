@@ -1043,9 +1043,21 @@ export default async function mountBg(container, opts = {}) {
   };
 
   // ================================================================ pointer: tap to play, hover affordance
+  // front anchored objects sit above the page: they take taps first, even over UI
+  const frontAt = (x, y) => {
+    let best = null, bs = Infinity;
+    for (const o of anchored) {
+      if (!o.front || !o.outer.visible || o.appear < .5 || o.leaving) continue;
+      const q = Math.hypot(x - o.sx, y - o.sy) / Math.max(1, o.sr);
+      if (q < .5 && q < bs) { bs = q; best = o; }
+    }
+    return best;
+  };
   const onDown = (e) => {
     if (!alive || (e.button != null && e.button > 0)) return;
     sfx?.unlock();
+    const fo = frontAt(e.clientX, e.clientY);
+    if (fo) { react(fo, e.clientX, e.clientY); busy(); return; }
     if (isUI(e.target)) return;
     const x = e.clientX, y = e.clientY;
     readPass();
@@ -1171,6 +1183,7 @@ export default async function mountBg(container, opts = {}) {
       const o = makeObj(sp.kind, 'mid', 0, { ...(sp.o || {}), b });
       o.anchor = { el, ...sp }; o.appear = reduced ? 1 : 0; o.delay = reduced ? 0 : sp.delay ?? R(0, .25);
       o.soft = !!sp.soft;
+      if (sp.front) { o.front = true; setLayer(o.outer, CH); }   // front: drawn on the overlay, above the DOM (the hero drink)
       return o;
     });
     await compileThen(made);
@@ -1208,7 +1221,7 @@ export default async function mountBg(container, opts = {}) {
   const render = () => {
     // 1) charms + confetti with the fixed camera, copied to the overlay canvas above the pass
     if (octx) {
-      const has = charmRoot.children.some((g) => g.visible);
+      const has = charmRoot.children.some((g) => g.visible) || anchored.some((o) => o.front && o.outer.visible);
       if (has) {
         renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, charmCam);
         octx.clearRect(0, 0, oCan.width, oCan.height); octx.drawImage(tCan, 0, 0); oDirty = true;
@@ -1370,6 +1383,7 @@ export default async function mountBg(container, opts = {}) {
       if (held) { cancelAnimationFrame(raf); raf = 0; } else { last = performance.now(); requestFrame(600); }
     },
     get paused() { return held; },
+    frontAt: (x, y) => !!frontAt(x, y),
     pulse(v = .6) { aurora.pulse = Math.min(1.6, aurora.pulse + v); requestFrame(1500); },
     resultsVisible(v) { resultsOn = !!v; pieces.forEach((p) => (p.outer.visible = resultsOn)); busy(300); },
     pokeResult(kind) { pieces.filter((p) => p.kind === kind).forEach((p) => { p.j.hop.v += 2; p.j.sq.v -= 2; }); busy(); },

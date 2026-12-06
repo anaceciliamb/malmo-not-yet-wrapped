@@ -2,8 +2,9 @@
 // posters can hang between the passes). Swipe / drag / scroll along it: the rail has momentum, snaps item by item,
 // and everything on it swings on its hook when the rail starts and stops.
 // Tap a pass and it lifts gently off the hook: the neighbours slide away, the room drifts toward their drink's colours,
-// their drink and dumplings come forward out of the scene in place (as if always there), their song plays.
-// Keep swiping while one is open and each pass you land on opens in turn, song after song.
+// their drink (big, in front of the pass) and dumplings come forward out of the scene in place, their song plays.
+// Only a tap opens a pass. Swiping closes the open one and just moves along the rail.
+// The ticket has no button: three small bars while the song plays; tap the ticket to stop or start it.
 // The bugle floats by the heading; the landing's full live object set fills the room (all tappable).
 // ?new=<id> starts on that pass, open. ?edit: copy editing + posters (add / remove, IndexedDB on this device).
 import { copy, fill } from './copy.js';
@@ -30,7 +31,11 @@ const MIX = { id: 'mix', name: 'Mix', colors: ['#c23dff', '#4a2cff', '#3df2ff', 
 
 document.title = copy.meta.title;
 if (reduced) document.documentElement.classList.add('reduced');
-$('#hint').dataset.copy = hoverable ? 'page.hintHover' : 'page.hintTouch';
+// the places: Google Maps links from copy (empty url = plain name, no pin)
+document.querySelectorAll('.pl[data-place]').forEach((a) => {
+  const url = String(copy.places?.[a.dataset.place]?.url || '').trim();
+  if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } else { a.removeAttribute('href'); a.removeAttribute('data-ui'); }
+});
 $('#reset').title = copy.dev.resetTitle;
 $('#reset').addEventListener('click', () => { store.reset(); clearSongCache(); location.href = location.pathname; });
 
@@ -71,7 +76,7 @@ function cardHTML(e, i) {
         <p class="tk-s">${esc(k.song)}</p>
         <p class="tk-a"><span class="a">${esc(k.artist || '')}</span><span class="msg"></span></p>
         <div class="tk-f">${k.line ? `<p class="tk-l">${esc(k.line)}</p>` : '<p class="tk-l" data-copy="ticket.line"></p>'}
-          <button type="button" class="play" tabindex="-1" aria-hidden="true"><i></i><i></i><i></i></button></div>
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
       </div>` : ''}
       <i class="chip" style="--g:linear-gradient(90deg,${cs.map(esc).join(',')})" aria-hidden="true"></i>
     </div>`;
@@ -145,7 +150,7 @@ const R = {
   vx: 0, ax: 0, C: 0,    // smoothed px velocity / acceleration of the rail (for the swing), rail px position
   open: -1,              // the item index of the pass that is off its hook, -1 none
   openK: 0,              // 0..1 how far the neighbours have parted
-  listening: false,      // once you open one, landing on the next opens it too
+  pendingOpen: -1,       // a tapped pass that is still sliding to the middle: it opens when it gets there (and only then)
   lastTick: -1, lastTickT: 0,
   W: innerWidth, cw: 164, ch: 280, gap: 12, centers: [],
 };
@@ -181,10 +186,10 @@ const sOf = (x) => {
 };
 const nearest = () => clamp(Math.round(R.s), 0, n() - 1);
 
-// how the open pass is framed: phones shift it left so the drink has the right-hand side; desktop keeps it centred
+// how the open pass is framed: centred, the neighbours part to give the drink room (desktop: more on the right)
 const frame = () => {
-  if (wide()) return { shift: 0, L: R.cw * 1.5, Rr: R.cw * 1.95 };
-  return { shift: -(R.W / 2 - R.cw / 2 - 18), L: R.W, Rr: R.W * .9 };
+  if (wide()) return { shift: -R.cw * .28, L: R.cw * 1.25, Rr: R.cw * 2.1 };
+  return { shift: 0, L: R.W * .9, Rr: R.W * .9 };
 };
 
 let raf = 0, last = 0, wakeUntil = 0;
@@ -236,19 +241,21 @@ function loop(now) {
   if (moving || R.tgt != null && R.settled !== R.tgt || now < wakeUntil) raf = requestAnimationFrame(loop);
 }
 
-function go(i, { open = null } = {}) {
+function go(i) {
   i = clamp(i, 0, n() - 1);
-  if (open === true) R.listening = true;
+  R.pendingOpen = -1;
   R.tgt = i; R.settled = -1;
-  if (i !== R.open) collapse();
+  if (i !== R.open) close();
   wake(100);
 }
+// the rail came to rest on item i. It never opens anything by itself: only the pass you tapped, if it was sliding in.
 function settle(i) {
   if (R.settled === i) return;
   R.settled = i;
   items.forEach((it) => { it.el.tabIndex = it.i === i ? 0 : -1; });
   showNow(i);
-  if (R.listening && items[i]?.type === 'pass') openAt(i, { sound: true });
+  const want = R.pendingOpen; R.pendingOpen = -1;
+  if (want === i && items[i]?.type === 'pass') openAt(i, { sound: true });
 }
 
 // ------------------------------------------------------------------ scrubber
@@ -268,7 +275,7 @@ function showNow(i) {
     const a = kids[0].getBoundingClientRect().left, b = kids[kids.length - 1].getBoundingClientRect().right;
     return clamp(Math.floor((ev.clientX - a) / Math.max(1, b - a) * kids.length), 0, kids.length - 1);
   };
-  ticksEl.addEventListener('pointerdown', (ev) => { on = true; ticksEl.setPointerCapture(ev.pointerId); hideHint(); go(at(ev)); });
+  ticksEl.addEventListener('pointerdown', (ev) => { on = true; ticksEl.setPointerCapture(ev.pointerId); go(at(ev)); });
   ticksEl.addEventListener('pointermove', (ev) => { if (on) go(at(ev)); });
   const end = () => { on = false; };
   ticksEl.addEventListener('pointerup', end); ticksEl.addEventListener('pointercancel', end);
@@ -290,7 +297,7 @@ addEventListener('pointermove', (ev) => {
   if (!d.moved && Math.abs(dx) > 7) {
     d.moved = true; rail.classList.add('dragging');
     try { rail.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
-    collapse(); hideHint();
+    R.pendingOpen = -1; close();
   }
   if (!d.moved) return;
   const raw = sOf(d.C0 - dx), max = n() - 1;
@@ -305,8 +312,9 @@ const release = (ev) => {
     R.tgt = nearest(); R.v = 0;
     if (ev.type === 'pointerup' && d.el && !d.catch) {
       const it = items.find((x) => x.el === d.el);
-      if (d.target.closest('.rm')) removePoster(it);
-      else if (d.target.closest('.play') && it?.i === R.open) togglePlay(it);
+      if (bg?.frontAt(ev.clientX, ev.clientY)) { /* the hero drink in front of the pass took this tap */ }
+      else if (d.target.closest('.rm')) removePoster(it);
+      else if (d.target.closest('.tk') && it?.i === R.open) togglePlay(it);
       else tap(it);
     }
     wake(); return;
@@ -328,14 +336,14 @@ addEventListener('wheel', (ev) => {
   ev.preventDefault();
   const dx = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
   if (!dx) return;
-  hideHint();
+  R.pendingOpen = -1;
   const px = dx * (ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? R.W : 1);
   const base = R.tgt ?? R.s;
   let t;
   if (Math.abs(px) >= 80 && Number.isInteger(dx)) t = Math.round(base) + Math.sign(px);   // a mouse wheel notch: one item
   else t = sOf(Cof(base) + px);                                                          // trackpad: continuous
   t = clamp(t, -.25, n() - .75);
-  if (Math.round(t) !== R.open) collapse();
+  if (Math.round(t) !== R.open) close();
   R.tgt = t; R.settled = -1;
   clearTimeout(R.wheelT);
   R.wheelT = setTimeout(() => { R.tgt = clamp(Math.round(R.tgt ?? R.s), 0, n() - 1); wake(); }, 140);
@@ -347,7 +355,7 @@ addEventListener('keydown', (ev) => {
   if (lightbox) { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); closeLightbox(); } return; }
   const i = R.tgt != null ? Math.round(R.tgt) : nearest();
   if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
-    ev.preventDefault(); hideHint();
+    ev.preventDefault();
     const j = clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, n() - 1);
     go(j); items[j].el.focus({ preventScroll: true });
   } else if (ev.key === 'Home' || ev.key === 'End') {
@@ -364,10 +372,10 @@ rail.addEventListener('scroll', () => { rail.scrollLeft = 0; rail.scrollTop = 0;
 // ------------------------------------------------------------------ open / close
 function tap(it) {
   if (!it) return;
-  audio.unlock(); sfx.unlock(); hideHint();
+  audio.unlock(); sfx.unlock();
   const here = R.settled === it.i && R.tgt === it.i;
   if (it.type === 'poster') { if (!here) go(it.i); else openLightbox(it); return; }
-  if (!here) { R.listening = true; go(it.i); return; }
+  if (!here) { go(it.i); R.pendingOpen = it.i; return; }   // slide it to the middle; it opens when it arrives
   if (R.open === it.i) {
     if (!it.played && it.url) { start(it); return; }   // open but silent so far (arrived via ?new): this tap is the sound
     close(); return;
@@ -377,11 +385,11 @@ function tap(it) {
 function togglePlay(c) {
   audio.unlock();
   if (playingCard === c) audio.stop(c.e.id); else start(c);
+  if (audio.ready()) sfx.tick?.();
 }
 
 function openAt(i, { sound = true } = {}) {
   const c = items[i]; if (!c || c.type !== 'pass') return;
-  R.listening = true;
   if (R.open !== i) collapse();
   if (R.open === i && c.items) { if (sound && playingCard !== c) start(c); return; }
   R.open = i; R.lastOpen = i;
@@ -402,9 +410,9 @@ function collapse() {
   R.open = -1; wake(900);
 }
 function close() {
+  if (R.open < 0) { if (playingCard) audio.stop(playingCard.e.id); return; }
   const c = items[R.open];
   collapse();
-  R.listening = false;
   if (c?.e) audio.stop(c.e.id);
   bg?.setGradient(MIX, reduced ? 0 : 2400);
 }
@@ -412,18 +420,19 @@ function close() {
 // drink + dumplings: live objects in the bg scene, anchored around the pass. They are simply there, as if they had
 // always been part of the room: they come forward out of the depth in place (fade, scale from .96), then move with the
 // engine's own idle motion (drift, sway, spin, pointer parallax). On close they recede the same way.
+// The drink is the hero: big, drawn in front of the pass (front: the overlay layer), in the pass's empty upper half.
 const SPECS = {
   phone: [
-    { kind: 'drink', soft: true, x: 1.5, y: .38, s: 1.12, z: 2.4, delay: 0 },
-    { kind: 'dumpling', soft: true, i: 0, x: .2, y: 1.15, s: .62, z: 1.4, delay: .12 },
-    { kind: 'dumpling', soft: true, i: 1, x: .72, y: 1.2, s: .54, z: 2.0, delay: .22 },
-    { kind: 'dumpling', soft: true, i: 2, x: 1.55, y: 1.05, s: .5, z: 1.0, delay: .3 },
+    { kind: 'drink', soft: true, front: true, x: .56, y: .15, s: 1.02, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: .12, y: 1.1, s: .3, z: 1.6, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: .5, y: 1.15, s: .27, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: .88, y: 1.08, s: .28, z: 1.2, delay: .3 },
   ],
   wide: [
-    { kind: 'drink', soft: true, x: 1.82, y: .42, s: 1.7, z: 2.4, delay: 0 },
-    { kind: 'dumpling', soft: true, i: 0, x: -.55, y: .8, s: .8, z: 1.4, delay: .12 },
-    { kind: 'dumpling', soft: true, i: 1, x: .28, y: 1.17, s: .66, z: 2.0, delay: .22 },
-    { kind: 'dumpling', soft: true, i: 2, x: -.62, y: .22, s: .56, z: .8, delay: .3 },
+    { kind: 'drink', soft: true, front: true, x: 1.26, y: .36, s: 1.75, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: -.42, y: .78, s: .5, z: 1.4, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: 1.55, y: 1.0, s: .42, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: -.48, y: .2, s: .36, z: .8, delay: .3 },
   ],
 };
 async function spawn(c) {
@@ -550,8 +559,6 @@ function progress() {
 const unlockOnce = () => { audio.unlock(); sfx.unlock(); };
 ['touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, unlockOnce, { capture: true, passive: true }));
 
-let hintGone = false;
-function hideHint() { if (hintGone) return; hintGone = true; setTimeout(() => $('.hint').classList.add('gone'), 2500); }
 
 // ------------------------------------------------------------------ boot
 const list = await store.list();

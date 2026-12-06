@@ -7,12 +7,16 @@ export const copy = editable('wall', {
     kicker: 'Malmö · Christmas party',
     title: 'We’re coming',
     day: 'Wednesday 09.12',
-    t1: '16:00', s1: 'Pre-drinks, Office',
-    t2: '18:00', s2: 'Dinner, Såjja',
-    t3: 'Late', s3: 'Karaoke, Camping',
-    hintTouch: 'Swipe along. Tap a pass for their drink and their song.',
-    hintHover: 'Scroll or drag along. Click a pass for their drink and their song.',
+    t1: '16:00', e1: 'Pre-drinks',
+    t2: '18:00', e2: 'Dinner',
+    t3: 'Late', e3: 'Karaoke',
     count: '{n} so far',
+  },
+  // the three places. url: a Google Maps link (plain string, change freely); empty = the name shows without a link
+  places: {
+    office: { name: 'Office', url: '' },
+    sajja: { name: 'Såjja', url: 'https://www.google.com/maps/search/?api=1&query=S%C3%A5jja%20Malm%C3%B6' },
+    camping: { name: 'Camping', url: 'https://www.google.com/maps/search/?api=1&query=Camping%20Malm%C3%B6' },
   },
   card: {
     kicker: '09.12',

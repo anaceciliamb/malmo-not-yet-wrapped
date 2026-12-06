@@ -24,16 +24,13 @@
 <div id="grain" aria-hidden="true"></div>
 <main class="page" id="page">
   <header class="top" id="top">
-    <p class="kicker" data-copy="page.kicker"></p>
+    <p class="kicker"><span data-copy="page.kicker"></span><span class="day" data-copy="page.day"></span></p>
     <h1 id="h1" data-copy="page.title"></h1>
-    <div class="when">
-      <p class="day" data-copy="page.day"></p>
-      <ul class="stops">
-        <li><b data-copy="page.t1"></b><span data-copy="page.s1"></span></li>
-        <li><b data-copy="page.t2"></b><span data-copy="page.s2"></span></li>
-        <li><b data-copy="page.t3"></b><span data-copy="page.s3"></span></li>
-      </ul>
-    </div>
+    <ol class="stops">
+        <li><b data-copy="page.t1"></b><span class="ev" data-copy="page.e1"></span><a class="pl" data-place="office" data-ui><svg class="pin" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 15.2S1.2 9.6 1.2 6a4.8 4.8 0 0 1 9.6 0c0 3.6-4.8 9.2-4.8 9.2z"/><circle cx="6" cy="6" r="1.8"/></svg><span data-copy="places.office.name"></span></a></li>
+        <li><b data-copy="page.t2"></b><span class="ev" data-copy="page.e2"></span><a class="pl" data-place="sajja" data-ui><svg class="pin" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 15.2S1.2 9.6 1.2 6a4.8 4.8 0 0 1 9.6 0c0 3.6-4.8 9.2-4.8 9.2z"/><circle cx="6" cy="6" r="1.8"/></svg><span data-copy="places.sajja.name"></span></a></li>
+        <li><b data-copy="page.t3"></b><span class="ev" data-copy="page.e3"></span><a class="pl" data-place="camping" data-ui><svg class="pin" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 15.2S1.2 9.6 1.2 6a4.8 4.8 0 0 1 9.6 0c0 3.6-4.8 9.2-4.8 9.2z"/><circle cx="6" cy="6" r="1.8"/></svg><span data-copy="places.camping.name"></span></a></li>
+    </ol>
   </header>
   <section class="rail" id="rail" aria-roledescription="carousel" aria-labelledby="h1">
     <div class="zone" id="zone" aria-hidden="true"></div>
@@ -41,7 +38,6 @@
     <div class="track" id="track"></div>
   </section>
   <nav class="scrub" id="scrub" aria-label="Passes">
-    <p class="hint" id="hint"></p>
     <p class="now" aria-live="polite"><b id="nowN"></b><span id="nowName"></span><span class="count" id="count"></span></p>
     <div class="ticks" id="ticks" data-ui></div>
   </nav>
