@@ -65,16 +65,32 @@ const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 export function deviceId() { let d = ls.get(DEV, null); if (!d) { d = Math.random().toString(36).slice(2, 12); ls.set(DEV, d); } return d; }
 let sharedP = null, sharedT = 0;
 const shared = () => { if (!sharedP || Date.now() - sharedT > 8000) { sharedT = Date.now(); sharedP = sharedSongs(); } return sharedP; };
+// This device's pick is marked sent once the server confirms it. Unsent (the send failed or was cut off): sent
+// again the next time the wheel loads. Sent but no longer on the shared list: taken off in the admin, so it goes here too.
+const mark = (id, by) => ls.set(POOL, ls.get(POOL, []).map((t) => (t.id === id && t.by === by ? { ...t, sent: true } : t)));
+const sendMine = (row) => putSong(row, row.by).then((r) => { if (r?.ok) { mark(row.id, row.by); sharedP = null; } });
+let resent = false;
 export const pool = {
   async list() {
-    const me = deviceId(), local = ls.get(POOL, []), all = await shared();
+    const me = deviceId(), all = await shared();
+    let local = ls.get(POOL, []);
     if (!all) return local;
+    const mine = local.filter((t) => t.by === me), there = all.some((t) => t.by === me);
+    if (!there && mine.length) {
+      // the wheel's list is edge-cached: confirm against the uncached one before letting a sent pick go
+      const fresh = mine.some((t) => t.sent) ? await sharedSongs({ fresh: true }) : null;
+      if (Array.isArray(fresh) && !fresh.some((t) => t.by === me)) {
+        local = local.filter((t) => !(t.by === me && t.sent)); ls.set(POOL, local);
+      }
+      const unsent = local.filter((t) => t.by === me && !t.sent).pop();
+      if (unsent && !resent) { resent = true; sendMine(unsent); }
+    } else if (there) mine.forEach((t) => { if (!t.sent && all.some((a) => a.by === me && a.id === t.id)) mark(t.id, me); });
     return [...all.filter((t) => t.by !== me), ...local.filter((t) => t.by === me)].sort((a, b) => (a.at || 0) - (b.at || 0));
   },
   async add(track, by = deviceId()) {
     const all = ls.get(POOL, []); const row = { ...track, by, at: Date.now() };
     ls.set(POOL, [...all.filter((t) => !(t.id === row.id && t.by === by)), row]);
-    putSong(track, by); sharedP = null;
+    sharedP = null; sendMine(row);
     return row;
   },
   async remove(id, by = deviceId()) { ls.set(POOL, ls.get(POOL, []).filter((t) => !(t.id === id && t.by === by))); },

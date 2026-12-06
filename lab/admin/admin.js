@@ -141,7 +141,7 @@ const added = document.createElement('div');
 added.innerHTML = `<h3>Added by guests</h3><p class="note">On everyone’s wheel. Each new one pushes the top starting song off, then the oldest guest song.</p><p class="count" id="g-n"></p><ul class="passes" id="g-list"></ul>`;
 songsBody.append(added);
 async function paintAdded() {
-  const list = await sharedSongs(), n = $('#g-n', added), ul = $('#g-list', added);
+  const list = await sharedSongs({ fresh: true }), n = $('#g-n', added), ul = $('#g-list', added);
   if (!list) { n.textContent = 'The shared list isn’t reachable from here.'; ul.innerHTML = ''; return; }
   n.textContent = `${list.length} so far`;
   ul.innerHTML = list.length ? [...list].reverse().map((t) => `<li><span><b>${esc(t.song)}</b><i>${esc(t.artist)}</i></span><button type="button" class="btn ghost" data-by="${esc(t.by)}">Remove</button></li>`).join('')

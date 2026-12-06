@@ -414,3 +414,5 @@ STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || ticketOut) && bg.setRes
     '../../karaoke/roulette.js', '../../karaoke/kit.js', '../../karaoke/scene.js'].forEach((m) => add(m, 'modulepreload'));
   ['../../karaoke/booth.css', '../../karaoke/roulette-wheel.css'].forEach((c) => add(c, 'preload', 'style'));
 }, { timeout: 4000 });
+// a song added on this phone whose send didn't land: send it again (only once the karaoke stop is done)
+if (S.results.karaoke) setTimeout(() => import('../../karaoke/roulette.js').then((m) => m.pool?.list()).catch(() => {}), 5000);

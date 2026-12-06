@@ -14,7 +14,7 @@ export default async function handler(req, res) {
       const txt = await Promise.all(blobs.map((b) => readText(b.pathname).catch(() => null)));
       const songs = txt.map((t) => { try { return JSON.parse(t); } catch { return null; } }).filter((x) => x && x.song)
         .sort((a, b) => (a.at || 0) - (b.at || 0));
-      return send(res, 200, { songs }, 'public, max-age=0, s-maxage=5, stale-while-revalidate=60');
+      return send(res, 200, { songs }, req.query?.fresh ? 'no-store' : 'public, max-age=0, s-maxage=5, stale-while-revalidate=60');
     }
     if (req.method === 'POST') {
       const { track = {}, by } = body(req);

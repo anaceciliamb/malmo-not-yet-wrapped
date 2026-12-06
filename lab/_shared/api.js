@@ -39,8 +39,11 @@ export const removePoster = (id) => send(`/api/posters?id=${encodeURIComponent(i
 export const clearPosters = () => send('/api/posters?all=1', 'DELETE');
 
 // the karaoke wheel: everyone's songs (one per device), shared from the start
-export const songs = () => json('/api/songs').then((r) => r?.songs ?? null);
-export const putSong = (track, by) => send('/api/songs', 'POST', { track, by });
+export const songs = ({ fresh = false } = {}) => json(`/api/songs${fresh ? '?fresh=1' : ''}`).then((r) => r?.songs ?? null);
+export const putSong = (track, by) => {
+  const { sent, by: _b, at, ...t } = track || {};   // sent/by/at: this device's bookkeeping
+  return send('/api/songs', 'POST', { track: t, by }, { keepalive: true });
+};
 export const removeSong = (by) => send(`/api/songs?by=${encodeURIComponent(by)}`, 'DELETE');
 
 // lines dealt like cards across everyone: random, and no repeats until every line has been used once.
