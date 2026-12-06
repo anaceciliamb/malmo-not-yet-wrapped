@@ -36,6 +36,7 @@ document.querySelectorAll('.pl[data-place]').forEach((a) => {
   const url = String(copy.places?.[a.dataset.place]?.url || '').trim();
   if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } else { a.removeAttribute('href'); a.removeAttribute('data-ui'); }
 });
+if (editing) document.documentElement.classList.add('editing');   // the dev Reset shows only in ?edit
 $('#reset').title = copy.dev.resetTitle;
 $('#reset').addEventListener('click', () => { store.reset(); clearSongCache(); location.href = location.pathname; });
 
@@ -423,13 +424,20 @@ function close() {
 // The drink is the hero: big, drawn in front of the pass (front: the overlay layer), in the pass's empty upper half.
 const SPECS = {
   phone: [
-    { kind: 'drink', soft: true, front: true, x: .56, y: .15, s: 1.02, z: 2.4, delay: 0 },
-    { kind: 'dumpling', soft: true, i: 0, x: .12, y: 1.1, s: .3, z: 1.6, delay: .12 },
-    { kind: 'dumpling', soft: true, i: 1, x: .5, y: 1.15, s: .27, z: 2.0, delay: .22 },
-    { kind: 'dumpling', soft: true, i: 2, x: .88, y: 1.08, s: .28, z: 1.2, delay: .3 },
+    { kind: 'drink', soft: true, front: true, x: .62, y: .07, s: .86, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: .1, y: 1.06, s: .26, z: 1.6, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: .5, y: 1.09, s: .24, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: .9, y: 1.05, s: .25, z: 1.2, delay: .3 },
+  ],
+  // short phones: no room below the pass, so the dumplings peek from its sides; a slightly smaller drink
+  short: [
+    { kind: 'drink', soft: true, front: true, x: .64, y: .17, s: .8, z: 2.4, delay: 0 },
+    { kind: 'dumpling', soft: true, i: 0, x: -.03, y: .64, s: .22, z: 1.6, delay: .12 },
+    { kind: 'dumpling', soft: true, i: 1, x: 1.03, y: .5, s: .2, z: 2.0, delay: .22 },
+    { kind: 'dumpling', soft: true, i: 2, x: .02, y: .1, s: .18, z: 1.2, delay: .3 },
   ],
   wide: [
-    { kind: 'drink', soft: true, front: true, x: 1.26, y: .36, s: 1.75, z: 2.4, delay: 0 },
+    { kind: 'drink', soft: true, front: true, x: 1.26, y: .36, s: 1.62, z: 2.4, delay: 0 },
     { kind: 'dumpling', soft: true, i: 0, x: -.42, y: .78, s: .5, z: 1.4, delay: .12 },
     { kind: 'dumpling', soft: true, i: 1, x: 1.55, y: 1.0, s: .42, z: 2.0, delay: .22 },
     { kind: 'dumpling', soft: true, i: 2, x: -.48, y: .2, s: .36, z: .8, delay: .3 },
@@ -438,11 +446,11 @@ const SPECS = {
 async function spawn(c) {
   if (!bg || c.items || c.spawning) return;
   const e = c.e, ds = dumplingsFor(e), style = drinkOverride || (DRINK_STYLES.includes(e.drinkStyle) ? e.drinkStyle : 'martini');
-  const specs = SPECS[wide() ? 'wide' : 'phone']
+  const specs = SPECS[wide() ? 'wide' : innerHeight < 760 ? 'short' : 'phone']
     .filter((p) => p.kind !== 'drink' || !!e.drink)
     .map((p) => ({ ...p, payload: e.drink, drinkStyle: style, coating: ds[p.i ?? 0].coating, shape: ds[p.i ?? 0].shape, lag: 9 }));
   c.spawning = true;
-  const h = await bg.anchor(c.el, specs);
+  const h = await bg.anchor(c.glass, specs);   // the glass: they follow it as it grows
   c.spawning = false;
   if (R.open !== c.i) { h.exit(); return; }
   c.items = h;
@@ -587,9 +595,11 @@ await Promise.all([document.fonts?.ready, fontsReady()].filter(Boolean));
 measure(); fitNames(); wake();
 
 // the landing's live room: the full MIX set, kept off the rail band by the calm zone (depth + placement, not removal)
-bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: .62, reduced, sfx, focus: $('#zone'), overlay: $('#over') });
+// phones: a calmer room (fewer, smaller objects), kept off the heading + the evening
+const phone = !wide();
+bg = await mountBg($('#bg'), { gradient: MIX, objects: 'mix', density: phone ? 0 : .62, scale: phone ? .62 : 1, skip: phone ? ['bottle'] : [], calm: [$('#top')], reduced, sfx, focus: $('#zone'), overlay: $('#over') });
 // the brass bugle (the boss's honk), floating by the heading
-bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.14, y: .5, s: .3, z: 1.8, delay: .5 } : { kind: 'bugle', x: 1.17, y: .45, s: .3, z: 1.8, delay: .5 }]);
+bg.anchor($('#h1'), [wide() ? { kind: 'bugle', x: 1.14, y: .5, s: .3, z: 1.8, delay: .5 } : { kind: 'bugle', front: true, x: 1.13, y: .38, s: .22, z: 1.8, delay: .5 }]);
 
 // warm the drink + dumpling shaders once, off screen, so the first open does not stutter
 {

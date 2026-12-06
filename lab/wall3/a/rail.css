@@ -4,11 +4,12 @@
   --ink:#f6f1ea; --mute:rgba(246,241,234,.6); --faint:rgba(246,241,234,.16); --dark:#0b0a10; --paper:#f5f1ea;
   --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-text:"Instrument Sans",system-ui,sans-serif; --font-serif:"Instrument Serif",Georgia,serif; --font-mono:"Space Mono",ui-monospace,monospace;
   --ease-out:cubic-bezier(.16,1,.3,1); --ease-back:cubic-bezier(.34,1.56,.64,1);
-  --cw:min(82vw,340px); --ch:calc(var(--cw) * 1.3); --hook:22px; --nfs:calc(var(--cw) * .175);
+  --cw:min(66vw,272px); --ch:calc(var(--cw) * 1.3); --grow:1.24; --hook:22px; --nfs:calc(var(--cw) * var(--grow) * .175);
+  /* the pass is laid out at its OPEN size (cw*grow) and shown scaled down at rest: on tap it grows to full size, type and all, and stays crisp */
   color-scheme:dark;
 }
-@media (min-width:900px){ :root{ --cw:292px; --ch:416px; --hook:34px; --nfs:58px } }
-@media (max-height:740px) and (max-width:899px){ :root{ --cw:min(74vw,300px); --ch:calc(var(--cw) * 1.24) } }
+@media (min-width:900px){ :root{ --cw:284px; --ch:404px; --hook:34px; --nfs:58px; --grow:1.1 } }
+@media (max-height:740px) and (max-width:899px){ :root{ --cw:min(60vw,240px); --ch:calc(var(--cw) * 1.3); --grow:1.2 } }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#07060d;overflow:hidden;overscroll-behavior:none}
 body{color:var(--ink);font-family:var(--font-text);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -26,16 +27,23 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .page>*{pointer-events:auto}
 
 /* ---------------------------------------------------------------- heading + the evening */
-.top{padding:0 22px;max-width:1280px;width:100%;margin:0 auto;pointer-events:none!important}
+.top{position:relative;padding:0 22px;max-width:1280px;width:100%;margin:0 auto;pointer-events:none!important}
+/* phones: a soft frosted scrim behind the heading + the evening, so the room never sits on the text */
+@media (max-width:899px){
+  .top::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:calc(-34px - env(safe-area-inset-top,0px));bottom:-30px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(7,6,13,.62) 0,rgba(7,6,13,.5) 70%,rgba(7,6,13,0) 100%);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 72%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 72%,transparent 100%)}
+}
 .kicker{display:flex;justify-content:space-between;gap:12px;font:700 10px/1.4 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
 .kicker .day{color:var(--ink)}
 h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:clamp(50px,14.5vw,112px);line-height:.86;letter-spacing:-.05em;font-variation-settings:"wdth" 80;white-space:nowrap;width:max-content}
 /* the evening: one row, three columns (time, what, where) */
 .stops{list-style:none;margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px}
-.stops li{display:flex;flex-direction:column;gap:3px;min-width:0;padding-top:7px;border-top:1px solid var(--faint)}
+.stops li{display:flex;flex-direction:column;gap:3px;min-width:0;padding-top:7px;border-top:1px solid rgba(246,241,234,.22);text-shadow:0 1px 10px rgba(7,6,13,.6)}
 .stops b{font:700 11px/1.2 var(--font-mono);letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .stops .ev{font:500 15px/1.15 var(--font-text);letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pl{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;font:400 10px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-decoration:none;white-space:nowrap;pointer-events:auto}
+.pl{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;font:400 10px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:rgba(246,241,234,.78);text-decoration:none;white-space:nowrap;pointer-events:auto}
 .pl > span{overflow:hidden;text-overflow:ellipsis}
 .pl .pin{flex:none;width:9px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;display:none}
 .pl[href]{color:var(--ink);cursor:pointer;padding:6px 8px 6px 0;margin:-6px 0}   /* a bigger tap area, same look */
@@ -53,6 +61,8 @@ h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:cla
 /* ---------------------------------------------------------------- the rail */
 .rail{position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;--top:calc(46% - var(--ch) / 2)}
 .rail.dragging{cursor:grabbing}
+/* phones: the calm zone is just the (open) pass column, so the room's few objects can sit at the edges, behind the neighbours */
+@media (max-width:899px){ .rail .zone{left:calc(50% - var(--cw) * var(--grow) / 2 - 8px);right:calc(50% - var(--cw) * var(--grow) / 2 - 8px)} }
 .zone{position:absolute;left:0;right:0;top:calc(var(--top) - var(--hook) - 10px);height:calc(var(--ch) + var(--hook) + var(--cw) * .45);pointer-events:none}
 /* the bar: a thin chrome tube across the room */
 .bar{position:absolute;left:0;right:0;top:calc(var(--top) - var(--hook) - 2px);height:4px;border-radius:2px;
@@ -72,7 +82,7 @@ h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:cla
 .hook::after{content:"";position:absolute;left:6px;top:12px;width:2px;bottom:4px;border-radius:1px;background:linear-gradient(90deg,rgba(255,255,255,.95),rgba(170,160,200,.6));
   transform-origin:50% 0;transition:transform .5s var(--ease-out) .1s,opacity .3s .1s}
 
-.glass{position:relative;height:100%;display:flex;flex-direction:column;padding:30px 16px 16px;border-radius:20px;overflow:hidden;
+.glass{position:absolute;left:50%;top:0;width:calc(var(--cw) * var(--grow));height:calc(var(--ch) * var(--grow));margin-left:calc(var(--cw) * var(--grow) / -2);display:flex;flex-direction:column;padding:30px 16px 16px;border-radius:20px;overflow:hidden;
   background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.22);
   backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 24px 60px rgba(0,0,0,.42);
   transition:border-color .4s,box-shadow .6s,background .4s}
@@ -117,8 +127,9 @@ h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:cla
 @media (hover:hover) and (pointer:fine){ .pass:hover .glass{border-color:rgba(255,255,255,.4);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.06))} }
 
 /* off the hook: a soft lift toward you, lit; no bounce. Back on the hook the same way. */
-.glass{transition:transform 1.2s var(--ease-out),border-color .6s,box-shadow 1.2s,background .6s}
-.pass.is-open .glass{transform:translateY(8px) scale(1.025);border-color:rgba(255,255,255,.45);
+.glass{transform-origin:50% 0;transform:scale(calc(1 / var(--grow)));transition:transform .9s var(--ease-out),border-color .6s,box-shadow 1.2s,background .6s}
+/* open: the pass grows to full size (type and all, it is one scale) off its hook; back to size on close */
+.pass.is-open .glass{transform:translateY(6px) scale(1);border-color:rgba(255,255,255,.45);
   background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.065));
   box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 70px rgba(0,0,0,.5),0 0 70px var(--c1,rgba(194,61,255,.4))}
 .pass.is-open .hook::after{transform:scaleY(.6);opacity:.35}
@@ -173,8 +184,9 @@ h1{margin-top:10px;font-family:var(--font-display);font-weight:800;font-size:cla
 body.dropping::after{content:"";position:fixed;inset:10px;z-index:70;border:2px dashed rgba(246,241,234,.7);border-radius:20px;pointer-events:none;background:rgba(6,5,12,.25)}
 
 /* ---------------------------------------------------------------- dev */
-.dev{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:40}
-.dev button{font:400 10px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:8px}
+.dev{display:none;position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);z-index:40}
+.editing .dev{display:block}
+.dev button{font:400 9px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:6px}
 .ce{outline:1px dashed rgba(246,241,234,.4);outline-offset:2px}
 
 @media (prefers-reduced-motion:reduce){

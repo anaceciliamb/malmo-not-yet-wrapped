@@ -1,6 +1,7 @@
 // THE WALL (wall3/a) copy of flow D's bg.js. Changes: anchored objects can be `soft` (fade in place out of the depth,
 // scale from .96, then the engine's own idle motion; handle.exit() recedes them), taps reach anchored objects anywhere
-// (no calm-zone dead area), pulse().
+// (no calm-zone dead area), pulse(), `front` anchored objects (drawn on the overlay, above the DOM),
+// opts.calm (elements every free object keeps clear of, e.g. the heading) and opts.scale (object size multiplier).
 // Flow D copy of lab/pass/bg/bg.js (via flow C). Same aurora + objects, plus:
 //   - every object reacts to a tap (bottle pops + foam on the pass, disco throws flecks, lanterns swing and knock,
 //     bubbles pop and reform, dumplings squish, mic squeals and bounces, baubles jingle)
@@ -642,7 +643,7 @@ export default async function mountBg(container, opts = {}) {
   const disposeObj = (o) => { scene.remove(o.outer); if (o.b.cork?.parent === scene) scene.remove(o.b.cork); o.b.mats.forEach((m) => m.dispose()); o.b.dispose?.(); };
 
   const listFor = (name) => {
-    const all = SETS[name] || [];
+    const all = (SETS[name] || []).filter(([k]) => !(opts.skip || []).includes(k));   // opts.skip: kinds left out (phones: the big ones)
     const lo = mobile() ? 3 : 3, hi = Math.min(all.length, mobile() ? 7 : 10);
     const n = Math.round(lerp(lo, hi, density));
     return all.slice(0, Math.min(all.length, n));
@@ -650,7 +651,7 @@ export default async function mountBg(container, opts = {}) {
 
   // place homes around the focus rect: seeded best-of-N in an isotropic screen space (x scaled by aspect, y in -1..1)
   const layout = (snap = false) => {
-    const A = aspect(), portrait = A < .8, k = sizeK(), rand = rng(1234 + setName.length * 77 + Math.round(A * 10));
+    const A = aspect(), portrait = A < .8, k = sizeK() * (opts.scale ?? 1), rand = rng(1234 + setName.length * 77 + Math.round(A * 10));
     let fr = null;
     if (focusRect) {
       const pad = Math.min(W, H) * .02;
@@ -659,6 +660,12 @@ export default async function mountBg(container, opts = {}) {
     }
     const placed = [];
     resultZones = zonesFor(A);
+    // calm zones: every class keeps clear of these (text the room must not sit on)
+    const cb = container.getBoundingClientRect();
+    const calmZ = (opts.calm || []).filter(Boolean).map((el) => {
+      const r = el.getBoundingClientRect(), x = r.left - cb.left, y = r.top - cb.top;
+      return { x0: (x / W * 2 - 1) * A, x1: ((x + r.width) / W * 2 - 1) * A, y0: 1 - (y + r.height) / H * 2, y1: 1 - y / H * 2 };
+    });
     const order = objects.map((o, i) => i).sort((a, b) => objects[b].frac - objects[a].frac);
     for (const i of order) {
       const o = objects[i]; const r = o.frac * k * (o.cls === 'mid' ? 1.1 : 1);
@@ -671,7 +678,7 @@ export default async function mountBg(container, opts = {}) {
           const dx = Math.max(fr.x0 - X, 0, X - fr.x1), dy = Math.max(fr.y0 - Y, 0, Y - fr.y1);
           const inside = dx === 0 && dy === 0;
           const d = inside ? -Math.min(X - fr.x0, fr.x1 - X, Y - fr.y0, fr.y1 - Y) : Math.hypot(dx, dy);
-          const allow = portrait ? { back: -.25, mid: .05, near: .25 }[o.cls] : { back: .55, mid: .8, near: .6 }[o.cls];
+          const allow = portrait ? { back: -.25, mid: -.12, near: .2 }[o.cls] : { back: .55, mid: .8, near: .6 }[o.cls];
           const pen = r * allow - d;
           if (pen > 0) s += (pen / r) * (o.cls === 'near' ? 3 : 6);
         }
@@ -682,6 +689,12 @@ export default async function mountBg(container, opts = {}) {
         if (o.cls !== 'back') for (const z of resultZones) { // keep the results readable
           const dx = Math.max(z.x0 - X, 0, X - z.x1), dy = Math.max(z.y0 - Y, 0, Y - z.y1), d = Math.hypot(dx, dy);
           const pen = r * (o.cls === 'near' ? .9 : .6) - d; if (pen > 0) s += (pen / r) * (o.cls === 'near' ? 5 : 4);
+        }
+        for (const z of calmZ) {
+          const dx = Math.max(z.x0 - X, 0, X - z.x1), dy = Math.max(z.y0 - Y, 0, Y - z.y1);
+          const inside = dx === 0 && dy === 0;
+          const d = inside ? -Math.min(X - z.x0, z.x1 - X, Y - z.y0, z.y1 - Y) : Math.hypot(dx, dy);
+          const pen = r * .9 - d; if (pen > 0) s += (pen / r) * 9;
         }
         const outX = Math.max(0, Math.abs(X) - A), outY = Math.max(0, Math.abs(Y) - 1);
         s += (outX + outY) / r * (o.cls === 'mid' ? (portrait ? 7 : 5) : 2.5);                                  // up to ~35% crop is cheap, more is not
