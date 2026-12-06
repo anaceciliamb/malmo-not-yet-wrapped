@@ -88,3 +88,31 @@ function mountTune() {
   show.addEventListener('click', () => { el.hidden = false; show.hidden = true; });
   document.body.append(el, show);
 }
+
+// Liquid (from the background lab): domain-warped paint, dark in the middle. Which style runs, and Liquid's
+// settings, live in bgtune.js (shared through the text store; ?tune shows a panel to adjust them on the page).
+// Same colour uniforms as the rings; uInt still carries the burst pulse.
+export const L_FRAG = `
+precision highp float;
+uniform vec2 uRes; uniform float uT; uniform vec3 uC[4]; uniform vec3 uBg; uniform float uInt;
+uniform float uScale; uniform float uWarp; uniform float uHole; uniform float uGrain; uniform float uBright;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm3(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){v+=a*n(p);p=m*p;a*=.5;}return v/.875;}
+vec3 palc(float t){t=fract(t)*4.;vec3 c=mix(uC[0],uC[1],smoothstep(0.,1.,t));
+  c=mix(c,uC[2],smoothstep(1.,2.,t));c=mix(c,uC[3],smoothstep(2.,3.,t));return mix(c,uC[0],smoothstep(3.,4.,t));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y; float t=uT;
+  vec2 p=uv*.85/uScale;
+  vec2 q=vec2(fbm3(p+t*.06),fbm3(p+vec2(5.2,1.3)-t*.05));
+  vec2 r=vec2(fbm3(p+uWarp*q+vec2(1.7,9.2)+t*.09),fbm3(p+uWarp*q+vec2(8.3,2.8)-t*.07));
+  float f=fbm3(p+uWarp*r);
+  vec3 c=palc(f*1.5+length(q)*.7+t*.015);
+  float lum=smoothstep(.2,.78,f);
+  float edge=mix(1.,smoothstep(.08,.62,abs(uv.y)*.85+length(uv*vec2(.55,1.))*.4),uHole);
+  float k=clamp(uInt/1.15,.6,1.6)*uBright;
+  c=mix(uBg,(c*(.3+lum*1.15)+pow(lum,5.)*.22)*k,edge*smoothstep(.12,.5,f));
+  c+=(h(gl_FragCoord.xy+fract(uT*7.13))-.5)*uGrain;
+  gl_FragColor=vec4(c,1.);
+}`;
