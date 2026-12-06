@@ -553,19 +553,33 @@ function buildMic(r) {
   });
 }
 
-// the game's own drink, from payload.model (games/drink/model.js): same coupe, liquid shader + picture, toppings where
-// they were put, and the olive on a pick with their drink's name on the flag.
-function buildGameDrink(r) {
-  const m = buildDrinkModel(r.model), U = m.userData, own = [], K = (x) => { own.push(x); return x; };
-  const colors = (r.colors?.length ? r.colors : r.model?.top ? [r.model.top] : ['#ff3d9a', '#ffb13d']).slice(0, 4);
-  const { nodes, name, fFront, fBack } = oliveFlag(r, colors, K);
+/** The olive on a pick with the drink's name on a paper flag, sized for the game's coupe (add it to the coupe group).
+ *  Group.userData: { tick(t, dt), poke(p), dispose() }. Used by the drink game's outro, the pass and the wall. */
+export function namePick(name, colors = []) {
+  const own = [], K = (x) => { own.push(x); return x; };
+  const cols = (colors.length ? colors : ['#ff3d9a', '#ffb13d']).slice(0, 4);
+  const { nodes, fFront, fBack } = oliveFlag({ name }, cols, K);
   const g = new THREE.Group(), k = .0125; g.add(...nodes); g.scale.setScalar(k); g.position.y = .95 - 60 * k;   // martini bowl bottom -> the coupe's
-  m.add(g);
   let flut = 0;
+  g.userData = {
+    tick(t, dt = 1 / 60) { flut = Math.max(0, flut - dt * .6); [fFront, fBack].forEach((q) => { q.uniforms.uT.value = t; q.uniforms.uAmp.value = .08 + flut; }); },
+    poke(p = 1) { flut = Math.min(1.2, flut + p); },
+    dispose() { own.forEach((x) => x?.dispose?.()); },
+  };
+  return g;
+}
+
+// the game's own drink, from payload.model (games/drink/model.js): same coupe, liquid shader + picture, toppings where
+// they were put, and the olive on a pick with their drink's name on the flag (as in the game's outro).
+function buildGameDrink(r) {
+  const m = buildDrinkModel(r.model), U = m.userData;
+  const colors = (r.colors?.length ? r.colors : r.model?.top ? [r.model.top] : []);
+  const name = String(r.name || 'House special').trim().slice(0, 28);
+  const np = namePick(name, colors); m.add(np);
   return wrap('drink', m, { style: 'game', name,
-    tick(t, dt = 1 / 60) { U.tick?.(t, dt); flut = Math.max(0, flut - dt * .6); [fFront, fBack].forEach((q) => { q.uniforms.uT.value = t; q.uniforms.uAmp.value = .08 + flut; }); },
-    poke(p = 1) { U.poke?.(p); flut = Math.min(1.2, flut + p); },
-    prepare: U.prepare, dispose() { U.dispose?.(); own.forEach((x) => x?.dispose?.()); } });
+    tick(t, dt = 1 / 60) { U.tick?.(t, dt); np.userData.tick(t, dt); },
+    poke(p = 1) { U.poke?.(p); np.userData.poke(p); },
+    prepare: U.prepare, dispose() { U.dispose?.(); np.userData.dispose(); } });
 }
 
 export function buildResult(kind, payload = {}, opts = {}) {

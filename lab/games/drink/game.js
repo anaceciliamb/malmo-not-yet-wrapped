@@ -13,6 +13,7 @@ import { makeArt, gradientFor } from './art.js';
 import { backdrop, barEnv, bar, blob, disposeBlob } from './set.js';
 import { N, COUPE, makeVessel, glassMaterial, rimMaterial, captureModel, buildCane, buildBauble, buildOrange, buildRosemary, buildStar, buildJar } from './model.js';
 import { editable, bindCopy } from '../../_edit/copyedit.js';
+import { namePick } from '../../flow/d/elements.js';
 
 export const copy = editable('drink', {
   pour: 'Hold a bottle to pour.',
@@ -27,6 +28,7 @@ export const copy = editable('drink', {
   serveBtn: 'Serve',
   noname: 'No name.',
   step: 'Step',
+  end1: 'Nice one.',
   end2: '16:00. Pre-drinks.',
   again: 'Again',
 });
@@ -320,7 +322,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
   let step = 'pour', stepT = 0, t = 0, doneFired = false, endK = 0;
   let active = -1, holding = false, shotLeft = 0, kbI = 0, fullT = 0;
   const pours = [];
-  let shaken = false, grad = null, art = null, artTex = null;
+  let shaken = false, grad = null, art = null, artTex = null, flagPick = null, flagK = 0;
   const SH = { x: 0, xT: 0, v: 0, lastSign: 0, shakes: 0, dragging: false, x0: 0, base: 0, kbS: 1 };
   const T = { y: 5, vy: 0, state: 'off', t: 0 };
   const SV = { k: 0, hold: false, L0: 0, moved: 0, done: false, glugT: 0, x: 0 };
@@ -366,7 +368,9 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     try { shot = snapshot(S, [coupe.g], { dir: [0, 0.3, 1] }); } catch (_) { /* noop */ }
     glassMat.opacity = op;
     { const fresh = document.createElement('span'); l1.replaceWith(fresh); l1 = fresh; }
-    l1.textContent = name; if (name === copy.noname) l1.dataset.copy = NS + 'noname'; else delete l1.dataset.copy;
+    l1.textContent = copy.end1; l1.dataset.copy = NS + 'end1';   // the name is on the flag now
+    // the olive on a pick, with their name on the flag, drops into the glass
+    flagPick = namePick(name, sampleColors()); flagK = reduced ? 1 : 0; coupe.g.add(flagPick);
     bindCopy(root);
     go('done'); root.classList.add('dk-done');
     chime(); clink(3136, 0.07, 0.05); clink(3520, 0.05, 0.17);
@@ -475,6 +479,7 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     drag = null; hot = 0;
     mixRig.rotation.set(0, 0, 0);
     endK = 0; doneFired = false;
+    if (flagPick) { coupe.g.remove(flagPick); flagPick.userData.dispose(); flagPick = null; }
     setHint('pour');
   };
 
@@ -622,6 +627,12 @@ export default async function mount(el, { onDone = () => {}, sound, reduced = fa
     coupeRig.rotation.y = step === 'name' ? Math.sin(C.spin) * 0.45 : damp(coupeRig.rotation.y, step === 'done' ? Math.sin(t * 0.6) * 0.15 * wob : 0, 3, dt);
     const csq = C.sq * wob;
     coupe.g.scale.set(1 - csq * 0.3, 1 + csq, 1 - csq * 0.3); coupe.g.position.y = C.hop;
+    if (flagPick) {   // drops in from above with a little settle, then flutters
+      flagK = Math.min(1, flagK + dt / 0.55); const e = 1 - Math.pow(1 - flagK, 3);
+      flagPick.position.y = 0.95 - 60 * 0.0125 + (1 - e) * 1.4; flagPick.rotation.z = (1 - e) * 0.25;
+      if (flagK >= 1 && !flagPick.userData.landed) { flagPick.userData.landed = true; flagPick.userData.poke(1); clink(2637, 0.05, 0); }
+      flagPick.userData.tick(t, dt);
+    }
     coaster.scale.setScalar(damp(coaster.scale.x, step === 'done' ? 1 : 0.001, 6, dt)); coaster.visible = coaster.scale.x > 0.01;
     flash.material.opacity = damp(flash.material.opacity, 0, 2.6, dt); flash.scale.setScalar(damp(flash.scale.x, 2.0, 3, dt));
 
