@@ -38,6 +38,7 @@ document.querySelectorAll('.pl[data-place]').forEach((a) => {
 });
 if (editing) document.documentElement.classList.add('editing');   // the dev Reset shows only in ?edit
 $('#reset').title = copy.dev.resetTitle;
+if (!location.pathname.startsWith('/lab/')) $('#reset').hidden = true;   // testing only: not on the live site
 $('#reset').addEventListener('click', () => { store.reset(); clearSongCache(); location.href = location.pathname; });
 
 const rail = $('#rail'), track = $('#track'), ticksEl = $('#ticks');
