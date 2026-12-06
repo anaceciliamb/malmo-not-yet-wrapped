@@ -220,19 +220,13 @@ for (const [k, i, place, name] of STOPS) {
 // date/day feed each other's wall string; keep both inputs in step after either saves
 [dateF, dayF].forEach((f) => ['blur', 'change'].forEach((ev) => f.querySelector('input').addEventListener(ev, () => setTimeout(refreshAll, 0))));
 
-// ------------------------------------------------------------------ export / reset
+// ------------------------------------------------------------------ reset (every field saves itself as you leave it)
 function countChanges() {
   let n = 0; const w = (o) => Object.values(o || {}).forEach((v) => (typeof v === 'string' ? n++ : v && typeof v === 'object' && w(v)));
   w(load());
   $('#n-changes').textContent = !online ? `${n} text change${n === 1 ? '' : 's'}, on this device only: the shared store isn’t reachable.`
     : n ? `${n} text change${n === 1 ? '' : 's'}, live for everyone.` : 'No text changes yet.';
 }
-$('#export').addEventListener('click', async () => {
-  const txt = JSON.stringify(load(), null, 2), out = $('#export-out'), b = $('#export');
-  out.hidden = false; out.value = txt;
-  try { await navigator.clipboard.writeText(txt); b.textContent = 'Copied'; } catch { out.focus(); out.select(); b.textContent = 'Select and copy below'; }
-  setTimeout(() => (b.textContent = 'Export all'), 2200);
-});
 $('#reset').addEventListener('click', () => {
   if (!confirm(online ? 'Undo every text change, for everyone? Posters and passes stay.' : 'Undo every text change on this device? Posters stay.')) return;
   resetAll().then(() => location.reload());
