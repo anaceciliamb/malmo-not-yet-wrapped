@@ -25,7 +25,7 @@
 // half-res pass). Homes are laid out around the focus rect so nothing parks on the pass.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createFx } from '../../flow/d/fx.js';
+import { createFx, budgetDPR } from '../../flow/d/fx.js';
 import { buildResult, COATINGS, dumplingGeo } from '../../flow/d/elements.js';
 
 // ------------------------------------------------------------------ gradients
@@ -539,8 +539,8 @@ export default async function mountBg(container, opts = {}) {
 
   // ---------- three
   const renderer = new THREE.WebGLRenderer({ canvas: tCan, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  // sharper on phones (small screens can afford 2x; the ticket's print needs it), 1.5x on big screens
-  const DPR = () => Math.min(devicePixelRatio || 1, Math.max(1.5, Math.min(2, Math.sqrt(2.6e6 / Math.max(1, innerWidth * innerHeight)))));
+  // phones 2x (the ticket's print needs it); big screens capped by total pixels (see fx.js)
+  const DPR = () => budgetDPR(W, H);
   renderer.setPixelRatio(DPR()); renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
   const sizeOverlay = () => { if (oCan) { oCan.width = tCan.width; oCan.height = tCan.height; } fx?.resize(W, H); };

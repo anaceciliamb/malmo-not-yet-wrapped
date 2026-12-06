@@ -9,6 +9,10 @@ const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 const CELL = 2;          // css px per foam cell
 const G = 1500;          // px/s^2
 
+// One pixel budget for every full-screen layer: phones keep 2x, big screens draw about as many pixels as a phone
+// (a 1500px-wide laptop window lands near 1x instead of 1.5-2x). Never below 1x.
+export const budgetDPR = (w = innerWidth, h = innerHeight) => Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(1.5e6 / Math.max(1, w * h))));
+
 export function createFx(host, { getPass = () => null, onSplat = () => {} } = {}) {
   const mk = (cls) => { const c = document.createElement('canvas'); c.className = cls; Object.assign(c.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' }); host.appendChild(c); return c; };
   const foamC = mk('fx-foam'), sparkC = mk('fx-spark');
@@ -43,7 +47,7 @@ export function createFx(host, { getPass = () => null, onSplat = () => {} } = {}
     W = w; H = h; FW = Math.ceil(W / CELL) + 2; FH = Math.ceil(H / CELL) + 2;
     foamC.width = acc.width = FW; foamC.height = acc.height = FH;
     foamC.style.width = FW * CELL + 'px'; foamC.style.height = FH * CELL + 'px'; foamC.style.right = foamC.style.bottom = 'auto';
-    DPR = Math.min(devicePixelRatio || 1, 2); sparkC.width = Math.round(W * DPR); sparkC.height = Math.round(H * DPR);
+    DPR = budgetDPR(W, H); sparkC.width = Math.round(W * DPR); sparkC.height = Math.round(H * DPR);
     grain = new Float32Array(FW * FH); for (let i = 0; i < grain.length; i++) grain[i] = Math.random();
     out = fctx.createImageData(FW, FH);
   };
