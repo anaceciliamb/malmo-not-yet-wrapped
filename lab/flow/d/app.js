@@ -244,6 +244,7 @@ const openGame = (k) => {
   }));
 };
 
+let ticketOut = false;   // the karaoke ticket is in the scene
 const gotResult = (k, payload) => {
   S.results[k] = payload;
   // open the next unfinished step (in order, wrapping); nothing left -> all closed
@@ -251,8 +252,10 @@ const gotResult = (k, payload) => {
   S.open = next; if (next) S.look = next;
   save(); paintRows(); paintFoot();
   if (next) { setLook(next); rowOf(next).querySelector('.row-h').focus({ preventScroll: true }); }
-  // the mic (and the ticket) belong to the finale: they arrive with the explosion
-  if (k !== 'karaoke' || S.exploded) setTimeout(() => bg?.setResult(k, payload, { arrive: true }), reduced ? 0 : 420);
+  // the ticket arrives right away, unless karaoke is the last stop: then it lands with the explosion
+  const now = k !== 'karaoke' || S.exploded || doneCount() < 3;
+  if (k === 'karaoke') ticketOut = now;
+  if (now) setTimeout(() => bg?.setResult(k, payload, { arrive: true }), reduced ? 0 : 420);
   if (!S.exploded && doneCount() === 3) setTimeout(explode, reduced ? 200 : 1900);
 };
 
@@ -269,7 +272,7 @@ const explode = () => {
   sfx.boom();
   bg?.explode(cx, cy);
   setTimeout(() => setLook(null, 1600), reduced ? 0 : 350);
-  setTimeout(() => S.results.karaoke && bg?.setResult('karaoke', S.results.karaoke, { arrive: true }), reduced ? 0 : 650);
+  if (!ticketOut) { ticketOut = true; setTimeout(() => S.results.karaoke && bg?.setResult('karaoke', S.results.karaoke, { arrive: true }), reduced ? 0 : 650); }
   setTimeout(() => paintFoot(true), reduced ? 0 : 900);
 };
 
@@ -325,7 +328,8 @@ bg = await mountBg($('#bg'), {
   ticket: () => ({ head: copy.ticket.head, date: copy.ticket.date, line: copy.ticket.line }),
 });
 window.flowD = { bg, state: () => S, explode, get audio() { return audio; } };
-STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || S.exploded) && bg.setResult(k, S.results[k], { arrive: false }));
+ticketOut = !!S.results.karaoke && (S.exploded || doneCount() < 3);
+STEPS.forEach((k) => S.results[k] && (k !== 'karaoke' || ticketOut) && bg.setResult(k, S.results[k], { arrive: false }));
 
 // ------------------------------------------------------------------ warm the games while the page sits idle
 // fetch + parse (not run) every stop's game, so opening one is instant
